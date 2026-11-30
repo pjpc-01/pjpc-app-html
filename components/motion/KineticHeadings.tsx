@@ -78,6 +78,8 @@ export default function KineticHeadings() {
   useEffect(() => {
     if (reduce) return
     if (!pathname || pathname === "/login") return
+    // 幽灵玻璃（phantom）不要文字动效：老板要求这一套保持干净，不乱码不闪。
+    if (theme === "phantom") return
 
     const pool = theme === "glitch" ? POOL_GLITCH : theme === "scramble" ? POOL_SCRAMBLE : POOL_LIGHT
 
@@ -94,7 +96,7 @@ export default function KineticHeadings() {
         .slice(0, 6)
       nodes.forEach((el, i) => {
         el.dataset.ktBusy = "1"
-        cleanups.push(scrambleEl(el, pool, theme === "phantom" ? 560 : 720, i * 90))
+        cleanups.push(scrambleEl(el, pool, 720, i * 90))
         // 跑完标记 done，避免下一轮立刻又打一次
         timers.push(setTimeout(() => {
           delete el.dataset.ktBusy
