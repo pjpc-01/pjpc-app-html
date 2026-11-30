@@ -986,9 +986,11 @@ export default function AppShell({
         {/* Logo */}
         <div className="flex-shrink-0 px-5 py-4 border-b border-gray-200/30">
           <Link href="/" className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-gray-400 to-gray-500 shadow-lg shadow-gray-500/10">
-              <span className="text-sm font-bold text-gray-800">P</span>
-            </div>
+            <img
+              src="/logo.png"
+              alt="logo"
+              className="w-8 h-8 rounded-lg object-contain bg-white shadow-sm"
+            />
             <div className={`${!sidebarOpen ? "lg:hidden" : ""}`}>
               <h1 className="text-sm font-bold text-gray-800/90 tracking-tight">PJPC</h1>
               <p className="text-[10px] text-gray-500/50">{config.title}</p>

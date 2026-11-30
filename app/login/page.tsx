@@ -2,7 +2,6 @@
 
 import React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { GraduationCap } from 'lucide-react'
 import SecureLoginForm from '../components/systems/auth/secure-login-form'
 import { useLanguage } from '@/contexts/language-context'
 import { useCompanyProfile } from '@/lib/company-profile'
@@ -17,10 +16,12 @@ export default function LoginPage() {
       <div className="w-full max-w-md space-y-6">
         {/* Logo & Title */}
         <div className="text-center">
-          <div className="flex items-center justify-center gap-3 mb-2">
-            <div className="p-3 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 shadow-lg">
-              <GraduationCap className="h-8 w-8 text-white" />
-            </div>
+          <div className="flex items-center justify-center gap-3 mb-3">
+            <img
+              src="/logo.png"
+              alt={orgName}
+              className="h-24 w-24 rounded-2xl shadow-lg object-contain"
+            />
           </div>
           <h1 className="text-2xl font-bold text-gray-800" style={{ fontFamily: 'Nunito, sans-serif' }}>{orgName}</h1>
           <p className="text-amber-700/70 text-sm mt-1">{t("请登录您的账户")}</p>

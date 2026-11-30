@@ -54,9 +54,12 @@ export async function POST(request: NextRequest) {
       max_students, status = 'active', start_date, end_date
     } = body
 
-    if (!title || !subject || !teacher_id) {
+    // 老师不再是必填：新流程是「先建课程 → 再在时间表排课指定老师」，
+    // 表单上也写着「授课教师（可选，可在排课时指定）」。以前这里卡 teacher_id，
+    // 不选老师就 400「缺少必需字段」，课程根本录不进去。
+    if (!title || !subject) {
       return NextResponse.json(
-        { error: '缺少必需字段: title, subject, teacher_id' },
+        { error: '缺少必需字段: title, subject' },
         { status: 400 }
       )
     }
@@ -68,7 +71,7 @@ export async function POST(request: NextRequest) {
       description: description || '',
       subject,
       grade_level: grade_level || '',
-      teacher_id,
+      teacher_id: teacher_id || '',
       duration: duration || 60,
       max_students: max_students || 30,
       status,

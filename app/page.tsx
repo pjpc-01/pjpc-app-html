@@ -23,7 +23,7 @@ const TeacherWorkspace = dynamic(() => import('./teacher-workspace/page'), {
   loading: () => (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center">
       <div className="text-center">
-        <GraduationCap className="h-12 w-12 text-blue-600 mx-auto mb-4 animate-pulse" />
+        <img src="/logo.png" alt="logo" className="h-16 w-16 mx-auto mb-4 rounded-xl animate-pulse object-contain" />
         <p className="text-gray-600">Loading Teacher Workspace...</p>
       </div>
     </div>
@@ -135,7 +135,7 @@ export default function Dashboard() {
       default:
         return (
           <div className="text-center py-12">
-            <GraduationCap className="h-12 w-12 text-blue-600 mx-auto mb-4" />
+            <img src="/logo.png" alt="logo" className="h-16 w-16 mx-auto mb-4 rounded-xl object-contain" />
             <p className="text-gray-600">{t("这个账号还没分配角色，请联系管理员。")}</p>
             <Button variant="outline" className="mt-4" onClick={() => logout()}>{t("退出登录")}</Button>
           </div>

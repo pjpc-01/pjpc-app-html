@@ -41,6 +41,15 @@ export async function POST(request: NextRequest) {
   if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(method)) {
     return NextResponse.json({ success: false, error: 'method 只能是 GET / POST / PATCH / DELETE' }, { status: 400 })
   }
+  // 2026-11-27 收权：院长助理只能查，不能改。
+  // 改数据一律走网站页面（它自己的 principal-bot 账号登录后在页面上点），
+  // 这样票号/账期/去重/批量选中这些规则才会生效；这条令牌只是一条只读快通道。
+  if (method !== 'GET') {
+    return NextResponse.json(
+      { success: false, error: '这条通道只读。改数据请登录网站，在页面上操作。' },
+      { status: 403 },
+    )
+  }
   // GET 允许访问 /api/collections 本身（列集合名），其余必须带集合路径
   const barePath = path.split('?')[0].replace(/\/+$/, '')
   const isListCollections = method === 'GET' && barePath === '/api/collections'
