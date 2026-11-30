@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -37,6 +37,7 @@ import {
   Pencil,
   Save,
   Presentation,
+  Info,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
@@ -201,6 +202,14 @@ export default function CourseScheduling() {
   // 年级筛选
   const [gradeFilter, setGradeFilter] = useState('all')
 
+  // 月份：每个月一份时间表。该月没改过 → 自动沿用上个月（只读），一改就落成本月自己的快照
+  const [month, setMonth] = useState<string>(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  })
+  const [monthMeta, setMonthMeta] = useState<{ sourceMonth: string | null; inherited: boolean }>({ sourceMonth: null, inherited: false })
+  const idMapRef = useRef<Record<string, string>>({})
+
   // 弹窗状态
   const [assignCourseDialog, setAssignCourseDialog] = useState(false)
   const [targetDay, setTargetDay] = useState<DayOfWeek>('Mon')
@@ -229,7 +238,8 @@ export default function CourseScheduling() {
       const [coursesRes, teachersRes, schedulesRes] = await Promise.all([
         fetch('/api/courses'),
         fetch('/api/teachers?limit=200'),
-        pbRequest(`${PROXY_BASE}?filter=(schedule_type="course_schedule")&sort=start_time&perPage=500`),
+        // 按月取时间表：该月有自己的一份就用它，没有就沿用更早的最近一个月（返回 inherited 标记）
+        fetch(`/api/schedule/template?month=${month}`),
       ])
 
       const coursesData = await coursesRes.json()
@@ -258,7 +268,9 @@ export default function CourseScheduling() {
       }
       setTeachers(teacherList.filter((tt: Teacher) => tt.name) || [])
 
-      const pbsItems = schedulesRes?.items || []
+      const schedPayload = await schedulesRes.json()
+      setMonthMeta({ sourceMonth: schedPayload?.sourceMonth || null, inherited: !!schedPayload?.inherited })
+      const pbsItems = schedPayload?.items || []
       const DAYS_SET = new Set(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])
       const entries: CourseScheduleEntry[] = pbsItems.map((item: any) => {
         const hasRawDay = DAYS_SET.has(item.day_of_week || '')
@@ -288,7 +300,7 @@ export default function CourseScheduling() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [month])
 
   useEffect(() => {
     loadData()
@@ -371,6 +383,21 @@ export default function CourseScheduling() {
     ? scheduleEntries
     : scheduleEntries.filter(e => gradeCanon(courseMap.get(e.course_id)?.grade_level || e.course_grade) === gradeFilter)
   ).filter(e => e.isTemplate !== false)
+
+  // 渲染用时段：年级已定义的时段 + 任何模板课实际占用的时段。
+  // 不加这一步，课程放在「时段表里没有的时间」就会保存成功却永远不显示，用户以为没录进去又重录。
+  const displaySlots = useMemo(() => {
+    const base = timeSlots.map(s => ({ id: s.id, start: s.start, end: s.end }))
+    const seen = new Set(base.map(s => `${s.start}-${s.end}`))
+    filteredEntries.forEach(e => {
+      if (e.isTemplate === false || !e.start_time || !e.end_time) return
+      const k = `${e.start_time}-${e.end_time}`
+      if (seen.has(k)) return
+      seen.add(k)
+      base.push({ id: `auto-${k}`, start: e.start_time, end: e.end_time })
+    })
+    return base.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end))
+  }, [timeSlots, filteredEntries])
 
   function getCourseTitle(courseId: string): string {
     return courseMap.get(courseId)?.title || courseId.slice(0, 8)
@@ -550,6 +577,7 @@ export default function CourseScheduling() {
     }
 
     try {
+      await ensureMonthMaterialized()
       const course = courseMap.get(assignCourseId)
       await pbRequest(PROXY_BASE, {
         method: 'POST',
@@ -569,6 +597,7 @@ export default function CourseScheduling() {
           course_grade: course?.grade_level || '',
           class_id: assignCourseId,
           notes: targetDay,
+          timetable_month: month,
         }),
       })
       toast.success(t("课程已放入时间表"))
@@ -595,8 +624,9 @@ export default function CourseScheduling() {
       return
     }
     try {
+      await ensureMonthMaterialized()
       const teacher = teacherMap.get(assignTeacherId)
-      await pbRequest(`${PROXY_BASE}/${targetEntry.id}`, {
+      await pbRequest(`${PROXY_BASE}/${mapRowId(targetEntry.id)}`, {
         method: 'PATCH',
         body: JSON.stringify({
           teacher_id: assignTeacherId,
@@ -614,7 +644,8 @@ export default function CourseScheduling() {
   async function handleDelete(entry: CourseScheduleEntry) {
     if (!ensureEditing()) return
     try {
-      await pbRequest(`${PROXY_BASE}/${entry.id}`, { method: 'DELETE' })
+      await ensureMonthMaterialized()
+      await pbRequest(`${PROXY_BASE}/${mapRowId(entry.id)}`, { method: 'DELETE' })
       toast.success(t("排课已删除"))
       loadData()
     } catch (err) {
@@ -624,10 +655,11 @@ export default function CourseScheduling() {
 
   // 保存时间表 → 触发自动生成排班（时薪+有课程排班老师，本月真实日期，已过不动）
   async function handleSaveTimetable() {
+    const [yy, mm] = month.split('-').map(Number)
     const res = await fetch('/api/schedule/generate-monthly', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
+      body: JSON.stringify({ year: yy, month: mm }),
     })
     const data = await res.json()
     if (!data.success) {
@@ -636,6 +668,34 @@ export default function CourseScheduling() {
     setIsEditing(false)
     loadData()
     return data
+  }
+
+  function changeMonth(delta: number) {
+    const [y, m] = month.split('-').map(Number)
+    const d = new Date(y, m - 1 + delta, 1)
+    idMapRef.current = {}
+    setIsEditing(false)
+    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
+  }
+
+  // 该月目前只是「沿用上个月」→ 第一次真改动前，先把它落成本月自己的快照。
+  // 落盘后旧行 id 会换成本月新行的 id，用 idMap 做映射，避免 PATCH/DELETE 打到历史月份的行。
+  async function ensureMonthMaterialized(): Promise<void> {
+    if (!monthMeta.inherited) return
+    const res = await fetch('/api/schedule/materialize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ month }),
+    })
+    const data = await res.json()
+    if (!data.success) throw new Error(data.error || '生成本月课表失败')
+    idMapRef.current = data.mapping || {}
+    setMonthMeta({ sourceMonth: data.sourceMonth, inherited: false })
+    await loadData()
+  }
+
+  function mapRowId(id: string): string {
+    return idMapRef.current[id] || id
   }
 
   // 非编辑态：锁定所有改动入口
@@ -719,7 +779,7 @@ export default function CourseScheduling() {
 
   // 构建预览数据：key = `${day}|${slotIndex}`
   const previewCells: Record<string, PreviewCell[]> = {}
-  timeSlots.forEach((slot, si) => {
+  displaySlots.forEach((slot, si) => {
     DAYS.forEach(day => {
       const list = getEntries(day, slot.start, slot.end)
       if (list.length === 0) return
@@ -743,7 +803,7 @@ export default function CourseScheduling() {
         onClose={() => setShowPreview(false)}
         gradeLabel={gradeFilter === 'all' ? '全部年级' : gradeLabel(gradeFilter)}
         days={DAYS.map(d => ({ key: d, label: DAY_LABELS[d] }))}
-        slots={timeSlots.map(sl => ({ start: sl.start, end: sl.end }))}
+        slots={displaySlots.map(sl => ({ start: sl.start, end: sl.end }))}
         cells={previewCells}
       />
       {/* 标题 */}
@@ -816,6 +876,22 @@ export default function CourseScheduling() {
               <Pencil className="h-3.5 w-3.5 mr-1" />{t("编辑")}
             </Button>
           )}
+          {/* 月份切换：每个月一份课表，没改过就沿用上个月 */}
+          <div className="flex items-center gap-1 rounded-md border border-gray-200 bg-white px-1 py-0.5">
+            <button
+              onClick={() => changeMonth(-1)}
+              className="rounded px-1.5 text-sm text-gray-500 hover:bg-gray-50"
+              title={t("上个月")}
+            >‹</button>
+            <span className="min-w-[84px] text-center text-xs font-semibold text-gray-800">
+              {month.split('-')[0]}{t("年")}{Number(month.split('-')[1])}{t("月")}
+            </span>
+            <button
+              onClick={() => changeMonth(1)}
+              className="rounded px-1.5 text-sm text-gray-500 hover:bg-gray-50"
+              title={t("下个月")}
+            >›</button>
+          </div>
           <GraduationCap className="h-4 w-4 text-gray-400" />
           <Select value={gradeFilter} onValueChange={setGradeFilter}>
             <SelectTrigger className="w-[150px]">
@@ -834,6 +910,15 @@ export default function CourseScheduling() {
       </div>
 
       {/* 每周课程表网格 — 行=时间段（左竖排），列=星期（顶横排）。手机端在容器内横滑，不顶破整页 */}
+      {monthMeta.inherited && monthMeta.sourceMonth && (
+        <div className="mb-2 flex items-center gap-2 rounded-md bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">
+          <Info className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            {t("本月沿用")} {monthMeta.sourceMonth.split('-')[0]}{t("年")}{Number(monthMeta.sourceMonth.split('-')[1])}{t("月")}
+            {t("的课表（这月一改动就会自动存成这月自己的，之前的月份不受影响）")}
+          </span>
+        </div>
+      )}
       <div className="overflow-x-auto -mx-1 px-1">
       <div className="grid gap-px bg-gray-200 rounded-lg overflow-hidden w-max min-w-full">
         {/* 表头行：左列标题 + 星期横排 */}
@@ -855,7 +940,7 @@ export default function CourseScheduling() {
         </div>
 
         {/* 每行一个时间段 */}
-        {timeSlots.map(slot => (
+        {displaySlots.map(slot => (
           <div
             key={`row-${slot.id}`}
             className="grid items-stretch"

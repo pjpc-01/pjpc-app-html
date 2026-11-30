@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getPocketBase } from '@/lib/pocketbase'
 import { authenticateAdmin } from '@/lib/auth-utils'
+import { resolveTimetable } from '@/lib/timetable-month'
 
 const DAY_INDEX: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -30,12 +31,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, message: '没有在职老师，无需生成排班', generated: 0 })
     }
 
-    // 2) 找课程排班（时间表），仅限这些时薪老师的
-    const courseSchedules = await pb.collection('schedules').getFullList({
-      filter: 'schedule_type = "course_schedule"',
-      sort: 'day_of_week,start_time',
-    })
-    const timetable = courseSchedules.filter((s: any) => s.teacher_id && schedulerTeacherIds.has(s.teacher_id))
+    // 2) 找该月的时间表：本月有自己的一份就用它，没有就自动沿用更早的最近一个月
+    //    （以前这里读全表所有 course_schedule，连已生成的月度记录一起读，重复且会把历史月份混进来）
+    const bodyEarly = await request.clone().json().catch(() => ({} as any))
+    const nowEarly = new Date()
+    const yEarly = Number(bodyEarly?.year) > 0 ? Number(bodyEarly.year) : nowEarly.getFullYear()
+    const mEarly = Number(bodyEarly?.month) > 0 ? Number(bodyEarly.month) : nowEarly.getMonth() + 1
+    const targetMonth = `${yEarly}-${String(mEarly).padStart(2, '0')}`
+    const resolved = await resolveTimetable(pb, targetMonth)
+    const timetable = resolved.records.filter((s: any) => s.teacher_id && schedulerTeacherIds.has(s.teacher_id))
 
     // 3) 生成哪个月：body 可传 {year, month(1-12)}，不传就是当前月
     //    整月铺满（1 号到月末）—— 原来「从今天起」会把月初漏掉（10 月 1~5 号就是这样没排的）

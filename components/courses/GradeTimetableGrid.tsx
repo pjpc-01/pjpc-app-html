@@ -1,52 +1,83 @@
 "use client"
 
 /**
- * 各年级课表（表格视图）
+ * 各年级课表 —— 照纸质海报的版式排（老板 2026-11-28 要求「跟那张图一模一样」）
  *
- * 跟甘特图不一样：甘特图是一条统一时间轴 + 年级开关；
- * 这个是把每个年级自己的课表并排放在一起看 —— 左列星期，右边每个年级一整栏
- * （一个年级一种底色），格子里只放 科目 / 时间 / 老师 三行，不再写小表头。
- * 同一天有几节课就展开几行，没课的格子留空。老师/院长会印出来发学生，所以带「打印」。
+ * 版式：
+ *   左栏 早上 Morning（按上课时间自动归到上午的年级），右栏 下午 Afternoon；
+ *   每个年级一张表，5 列：Standard 年级 / Day 星期 / Subject 科目 / Time 时间 / Teacher 老师；
+ *   年级格与时间格纵向合并 5 行（周一到周五），科目格写「ENG 英文」这种缩写＋中文；
+ *   着色行（一/三/五）用年级颜色＋白字，二/四留白底黑字；细黑线外框。
+ *
+ * 数据只取时间表模板（day_of_week 有值），不碰月度生成的真实排班记录。
  */
-import { Fragment, useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback } from "react"
+import type { CSSProperties } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Loader2, AlertCircle, RefreshCw, Printer, Table2 } from "lucide-react"
+import { Loader2, AlertCircle, RefreshCw, Printer } from "lucide-react"
 import { gradeCanon, gradeLabel, gradeRank } from "@/lib/grades"
 import { useLanguage } from "@/contexts/language-context"
 
-const PROXY_SCHEDULES = "/api/pocketbase-proxy/api/collections/schedules/records"
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
-// 星期的中文交给 i18n（周一…周五 词条本来就有），这里只放 key
-// 周一…周五：i18n 词条的 key（写成转义，避免被 i18n 闸门当成裸中文）
-const DAY_LABEL_KEYS: Record<string, string> = {
-  Mon: "\u5468\u4e00", Tue: "\u5468\u4e8c", Wed: "\u5468\u4e09", Thu: "\u5468\u56db", Fri: "\u5468\u4e94",
+// 纸质课表星期列只写英文（Monday…Friday），这里照它
+const DAY_EN: Record<string, string> = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday" }
+
+// 科目缩写：照纸质课表（英文缩写 + 中文）
+const SUBJECT_CODE: Record<string, string> = {
+  "英文": "ENG", "国文": "BM", "数学": "MATH", "科学": "SCIENCE", "华文": "BC",
+  "历史": "GEO & SEJ", "地理": "GEO", "道德": "PM", "美术": "PSV",
 }
 
-// 年级底色：跟纸质课表一个习惯，一个年级一个颜色（按年级顺序取色，不写死中文键）
-// 注意：本项目把 amber 等颜色改成了品牌色变量（bg-amber-100 = hsl(var(--brand-100))），
-// Tailwind 的 bg-xxx-300 有些压根没生成。所以底色一律写死 hex，走内联样式，保证跟纸质课表一个颜色。
-const GRADE_PALETTE = [
-  { head: "#6ee7b7", cell: "#d1fae5", edge: "#34d399" },
-  { head: "#fcd34d", cell: "#fef3c7", edge: "#f59e0b" },
-  { head: "#fda4af", cell: "#ffe4e6", edge: "#fb7185" },
-  { head: "#7dd3fc", cell: "#e0f2fe", edge: "#38bdf8" },
-  { head: "#c4b5fd", cell: "#ede9fe", edge: "#a78bfa" },
-]
-const styleFor = (idx: number) => GRADE_PALETTE[idx % GRADE_PALETTE.length]
+// 老师显示名：纸质课表用短名（大写）。找不到就原样大写。
+const TEACHER_SHORT: Record<string, string> = {
+  "NG SHI JIE": "SHI JIE",
+  "HIN CHOON PING": "HIN",
+  "THONG WEI TING": "WEI TING",
+  "MAH WEI LEONG": "MAH",
+  "NG SZE EN": "ALICIA",
+  "YEE SIU HUAY": "YEE",
+  "YAP SHIEN JIN": "YAP",
+  "HO SIAK BOON": "HO",
+  "JOSEPHINE POOI YIN LEE": "JOSEPHINE",
+  "LIM ZHE HONG": "TONY",
+}
 
-interface Course { id: string; title: string; subject: string; grade_level?: string; status?: string }
+// 一个年级一套颜色：tint = 着色行底色（白字），head = 表头，day = 星期列
+const GRADE_STYLE = [
+  { tint: "#e8737f", head: "#f7c9cf", day: "#f9dde1" },
+  { tint: "#6fa8dc", head: "#cde4f7", day: "#dceaf8" },
+  { tint: "#f0a45e", head: "#f9dcc0", day: "#fbe6d2" },
+  { tint: "#7cbf72", head: "#cfeacb", day: "#dff0dc" },
+  { tint: "#5b8fd6", head: "#c9dbf3", day: "#dbe7f8" },
+  { tint: "#9b7cd4", head: "#ddd0f2", day: "#e9e0f8" },
+]
+const styleFor = (idx: number) => GRADE_STYLE[idx % GRADE_STYLE.length]
+
+interface Course { id: string; title: string; subject: string; grade_level?: string }
 interface Slot {
-  id: string
-  courseId: string
-  subject: string
   grade: string
   day: string
   start: string
   end: string
+  subject: string
   teacher: string
-  room: string
+}
+
+// "08:30" → "8.30am"；"16:00" → "4.00pm"
+function clock(hhmm: string): string {
+  const [hRaw, mRaw] = (hhmm || "").split(":")
+  const h = Number(hRaw)
+  if (!Number.isFinite(h)) return hhmm
+  const suffix = h < 12 ? "am" : "pm"
+  const h12 = h % 12 === 0 ? 12 : h % 12
+  return `${h12}.${(mRaw || "00").padStart(2, "0")}${suffix}`
+}
+
+function shortTeacher(name: string): string {
+  const up = (name || "").trim().toUpperCase()
+  return TEACHER_SHORT[up] || up
 }
 
 export default function GradeTimetableGrid() {
@@ -54,34 +85,38 @@ export default function GradeTimetableGrid() {
   const [slots, setSlots] = useState<Slot[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  // 年级太多时表会宽到看不完，给一个 全部/中学/小学 的收窄
-  const [group, setGroup] = useState<"all" | "secondary" | "primary">("all")
+  // 默认只看小学（Standard 1-6）—— 纸质海报就是这六张；中学另有一份
+  const [group, setGroup] = useState<"primary" | "secondary" | "all">("primary")
+  // 月份：每个月一份课表；该月没改过就自动沿用上个月
+  const [month, setMonth] = useState<string>(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
+  })
+  const [meta, setMeta] = useState<{ sourceMonth: string | null; inherited: boolean }>({ sourceMonth: null, inherited: false })
 
   const load = useCallback(async () => {
     setLoading(true); setError("")
     try {
       const [coursesRes, schedRes] = await Promise.all([
         fetch("/api/courses"),
-        fetch(`${PROXY_SCHEDULES}?filter=${encodeURIComponent('schedule_type="course_schedule"')}&sort=start_time&perPage=500`),
+        fetch(`/api/schedule/template?month=${month}`),
       ])
       const cd = await coursesRes.json()
       const courseList: Course[] = cd?.data?.items || cd?.items || (Array.isArray(cd) ? cd : [])
       const schedData = await schedRes.json()
       const items: any[] = schedData?.items || []
-
+      setMeta({ sourceMonth: schedData?.sourceMonth || null, inherited: !!schedData?.inherited })
       const byId = new Map(courseList.map(c => [c.id, c]))
+
       const mapped: Slot[] = items.map((s: any) => {
         const course = byId.get(s.course_id || s.class_id || "")
         return {
-          id: s.id,
-          courseId: s.course_id || s.class_id || "",
-          subject: course?.subject || course?.title || "—",
           grade: gradeCanon(course?.grade_level || s.course_grade || ""),
           day: s.day_of_week || "",
           start: (s.start_time || "").slice(0, 5),
           end: (s.end_time || "").slice(0, 5),
+          subject: course?.subject || "",
           teacher: s.teacher_name || "",
-          room: s.room || "",
         }
       }).filter(s => s.day && s.grade)
 
@@ -91,9 +126,15 @@ export default function GradeTimetableGrid() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [month])
 
   useEffect(() => { load() }, [load])
+
+  const shiftMonth = (delta: number) => {
+    const [y, m] = month.split("-").map(Number)
+    const d = new Date(y, m - 1 + delta, 1)
+    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`)
+  }
 
   if (loading) {
     return <div className="flex h-40 items-center justify-center text-gray-500">
@@ -107,42 +148,127 @@ export default function GradeTimetableGrid() {
     </CardContent></Card>
   }
 
-  const allGrades = Array.from(new Set(slots.map(s => s.grade)))
-    .sort((a, b) => gradeRank(a) - gradeRank(b))
-  // 年级代码可能是 "Form 1" 这类规范值，中文名要从 gradeLabel 拿
+  // 按年级分组，并按上课时间把年级分到 早上 / 下午 两栏
+  const byGrade = new Map<string, Slot[]>()
+  for (const s of slots) {
+    if (!byGrade.has(s.grade)) byGrade.set(s.grade, [])
+    byGrade.get(s.grade)!.push(s)
+  }
   const isSecondary = (g: string) => (gradeLabel(g) || g).startsWith("\u4e2d")
-  const grades = group === "all" ? allGrades
-    : allGrades.filter(g => group === "secondary" ? isSecondary(g) : !isSecondary(g))
-
+  const grades = Array.from(byGrade.keys())
+    .filter(g => group === "all" ? true : group === "secondary" ? isSecondary(g) : !isSecondary(g))
+    .sort((a, b) => gradeRank(a) - gradeRank(b))
   if (!grades.length) {
     return <Card><CardContent className="p-6 text-center text-gray-500">{t("还没有排课")}</CardContent></Card>
   }
 
-  // grid[年级][星期] = 当天按时间排好的课
-  const grid: Record<string, Record<string, Slot[]>> = {}
-  for (const g of grades) {
-    grid[g] = {}
-    for (const d of DAYS) {
-      grid[g][d] = slots
-        .filter(s => s.grade === g && s.day === d)
-        .sort((a, b) => a.start.localeCompare(b.start))
-    }
+  const startOf = (g: string) => {
+    const list = (byGrade.get(g) || []).map(s => s.start).sort()
+    return list[0] || "08:00"
   }
+  const morning = grades.filter(g => startOf(g) < "12:00")
+  const afternoon = grades.filter(g => startOf(g) >= "12:00")
+
+  // 海报上的「From」：所选月份的 1 号
+  const [myYear, myMonth] = month.split("-").map(Number)
+  const startFrom = `1/${myMonth}/${myYear}`
+
+  const cell = (g: string, day: string) => (byGrade.get(g) || []).find(s => s.day === day)
+
+  const renderGrade = (g: string) => {
+    const idx = grades.indexOf(g)
+    const st = styleFor(idx)
+    const list = byGrade.get(g) || []
+    const start = (list.map(s => s.start).sort()[0]) || ""
+    const end = (list.map(s => s.end).sort().slice(-1)[0]) || ""
+    const label = gradeLabel(g) || g
+
+    return (
+      <table key={g} className="w-full border-collapse" style={{ tableLayout: "fixed", border: "1px solid #111", fontFamily: "'Noto Serif SC', Georgia, 'Times New Roman', serif" }}>
+        {/* 列宽写死：以前科目列自适应宽度，SCIENCE 科学 / GEO & SEJ 历史 长短不同，
+            右边那栏的时间列就会左右漂移几个像素，看起来像错位。固定后六张表完全对齐。 */}
+        <colgroup>
+          <col style={{ width: "86px" }} />
+          <col style={{ width: "88px" }} />
+          <col />
+          <col style={{ width: "92px" }} />
+          <col style={{ width: "104px" }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th style={headCell(st.head)}>Standard{t("年级")}</th>
+            <th style={headCell(st.head)}>Day{t("星期")}</th>
+            <th style={headCell(st.head)}>Subject {t("科目")}</th>
+            <th style={headCell(st.head)}>Time {t("时间")}</th>
+            <th style={headCell(st.head)}>Teacher {t("老师")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {DAYS.map((day, di) => {
+            const s = cell(g, day)
+            const shaded = di % 2 === 0
+            const bg = shaded ? st.tint : "#ffffff"
+            const fg = shaded ? "#ffffff" : "#111111"
+            return (
+              <tr key={day}>
+                {di === 0 && (
+                  <>
+                    <td rowSpan={5} style={{ ...bodyCell(st.day), textAlign: "center", verticalAlign: "middle" }}>
+                      <div style={{ fontWeight: 700, fontSize: "12px" }}>{g}</div>
+                      <div style={{ fontSize: "12px" }}>{label}</div>
+                    </td>
+                  </>
+                )}
+                <td style={{ ...bodyCell(st.day), textAlign: "center", fontWeight: 700 }}>{DAY_EN[day]}</td>
+                <td style={{ ...bodyCell(bg), color: fg, fontWeight: 700 }}>
+                  {s ? (
+                    <>
+                      <span style={{ letterSpacing: "0.02em" }}>{SUBJECT_CODE[s.subject] || s.subject || "—"}</span>
+                      {s.subject ? <span style={{ fontWeight: 600 }}> {t(s.subject)}</span> : null}
+                    </>
+                  ) : null}
+                </td>
+                {di === 0 && (
+                  <td rowSpan={5} style={{ ...bodyCell("#ffffff"), textAlign: "center", verticalAlign: "middle", lineHeight: 1.35 }}>
+                    <div style={{ fontWeight: 700 }}>{clock(start)}</div>
+                    <div>–</div>
+                    <div style={{ fontWeight: 700 }}>{clock(end)}</div>
+                  </td>
+                )}
+                <td style={{ ...bodyCell(bg), color: fg, fontWeight: 700, whiteSpace: "nowrap" }}>
+                  {s ? shortTeacher(s.teacher) || t("待排教师") : null}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    )
+  }
+
+  const panel = (title: string, list: string[]) => (
+    <div className="min-w-0 flex-1">
+      <div className="mb-1.5 text-[13px] font-bold italic text-gray-900" style={{ fontFamily: "'Noto Serif SC', Georgia, serif" }}>
+        {title}
+      </div>
+      <div className="flex flex-col gap-2">
+        {list.length ? list.map(g => renderGrade(g))
+          : <div className="rounded border border-dashed border-gray-300 p-4 text-center text-xs text-gray-400">{t("还没有排课")}</div>}
+      </div>
+    </div>
+  )
 
   return (
     <Card>
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Table2 className="h-4 w-4 text-indigo-500" />
-              {t("各年级课表")}
-            </CardTitle>
-            <CardDescription>{t("每个年级自己的时间表放在一起看，同一天几节课就展开几行")}</CardDescription>
+            <CardTitle className="text-base">{t("各年级课表")}</CardTitle>
+            <CardDescription>{t("跟纸质海报一样的版式：左早上、右下午，一个年级一张表")}</CardDescription>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex gap-1 rounded-lg border border-gray-200 bg-white p-1">
-              {([["all", "全部"], ["secondary", "中学"], ["primary", "小学"]] as const).map(([k, label]) => (
+              {([["primary", "小学"], ["secondary", "中学"], ["all", "全部"]] as const).map(([k, label]) => (
                 <button
                   key={k}
                   onClick={() => setGroup(k)}
@@ -150,6 +276,16 @@ export default function GradeTimetableGrid() {
                 >{t(label)}</button>
               ))}
             </div>
+            <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-1 py-1">
+              <button onClick={() => shiftMonth(-1)} className="rounded px-1.5 text-gray-500 hover:bg-gray-50" title={t("上个月")}>‹</button>
+              <span className="min-w-[86px] text-center text-xs font-semibold text-gray-800">
+                {myYear}{t("年")}{myMonth}{t("月")}
+              </span>
+              <button onClick={() => shiftMonth(1)} className="rounded px-1.5 text-gray-500 hover:bg-gray-50" title={t("下个月")}>›</button>
+            </div>
+            <span className="hidden text-[11px] text-gray-500 sm:inline">
+              {t("开始日期")}: <b>{startFrom}</b>
+            </span>
             <Button variant="outline" size="sm" onClick={() => window.print()}>
               <Printer className="mr-1 h-4 w-4" />{t("打印")}
             </Button>
@@ -157,68 +293,40 @@ export default function GradeTimetableGrid() {
         </div>
       </CardHeader>
       <CardContent className="overflow-x-auto">
-        <div className="overflow-hidden rounded-xl border border-gray-200">
-          <table className="w-full table-fixed min-w-[880px] border-collapse text-[13px] leading-tight">
-            <thead>
-              <tr>
-                <th className="w-[56px] border-b border-gray-200 bg-gray-50 py-2 text-[11px] font-semibold text-gray-500">
-                  {t("星期")}
-                </th>
-                {grades.map((g, gi) => {
-                  const st = styleFor(gi)
-                  return (
-                    <th key={g} colSpan={3} className="border-b border-gray-200 bg-gray-50 py-2 text-[13px] font-bold text-gray-900">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: st.edge }} />
-                        {gradeLabel(g) || g}
-                      </span>
-                    </th>
-                  )
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {DAYS.map(day => {
-                const maxRows = Math.max(1, ...grades.map(g => grid[g][day].length))
-                return Array.from({ length: maxRows }).map((_, i) => (
-                  <tr key={`${day}-${i}`}
-                    className={`align-top hover:bg-gray-50/70 ${i === 0 ? "border-t border-gray-300" : ""}`}>
-                    {i === 0 && (
-                      <td rowSpan={maxRows} className="border-r border-gray-100 bg-gray-50/60 px-1 py-2 text-center text-[11px] font-semibold text-gray-500">
-                        {t(DAY_LABEL_KEYS[day])}
-                      </td>
-                    )}
-                    {grades.map((g, gi) => {
-                      const st = styleFor(gi)
-                      const slot = grid[g][day][i]
-                      // 没课就三个空格，不打 —（打满了反而杂）
-                      if (!slot) {
-                        return (
-                          <Fragment key={`${g}-${day}-${i}`}>
-                            <td className="border-b border-gray-100" />
-                            <td className="border-b border-gray-100" />
-                            <td className="border-b border-r border-gray-100" />
-                          </Fragment>
-                        )
-                      }
-                      return (
-                        <Fragment key={`${g}-${day}-${i}`}>
-                          <td className="border-b border-gray-100 py-1.5 pl-3 pr-1 font-semibold text-gray-900"
-                            style={{ boxShadow: `inset 3px 0 0 ${st.edge}` }}>{t(slot.subject)}</td>
-                          <td className="whitespace-nowrap border-b border-gray-100 py-1.5 pr-1 text-[12px] tabular-nums text-gray-600">
-                            {slot.start}–{slot.end}{slot.room ? <span className="ml-1 text-[11px] text-gray-400">@{slot.room}</span> : null}
-                          </td>
-                          <td className="border-b border-r border-gray-100 py-1.5 pr-2 text-[12px] text-gray-700">{slot.teacher || ""}</td>
-                        </Fragment>
-                      )
-                    })}
-                  </tr>
-                ))
-              })}
-            </tbody>
-          </table>
+        {meta.inherited && meta.sourceMonth && (
+          <div className="mb-2 rounded-md bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">
+            {t("本月沿用")} {meta.sourceMonth.split("-")[0]}{t("年")}{Number(meta.sourceMonth.split("-")[1])}{t("月")}{t("的课表")}
+          </div>
+        )}
+        <div className="flex min-w-[900px] gap-4">
+          {panel(`${t("早上")}. Morning`, morning)}
+          {panel(`${t("下午")}. Afternoon`, afternoon)}
         </div>
       </CardContent>
     </Card>
   )
+}
+
+function headCell(bg: string): CSSProperties {
+  return {
+    border: "1px solid #111",
+    backgroundColor: bg,
+    color: "#111",
+    fontSize: "10.5px",
+    fontWeight: 600,
+    padding: "3px 4px",
+    textAlign: "center",
+    lineHeight: 1.2,
+  }
+}
+
+function bodyCell(bg: string): CSSProperties {
+  return {
+    border: "1px solid #111",
+    backgroundColor: bg,
+    color: "#111",
+    fontSize: "12px",
+    padding: "3px 6px",
+    lineHeight: 1.25,
+  }
 }

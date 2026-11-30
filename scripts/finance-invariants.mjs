@@ -154,12 +154,17 @@ for (const c of credits) {
   const used = money(c.usedAmount || 0)
   const remaining = money(c.remaining ?? c.amount)
   const st = String(c.status || '')
+  // 作废/退款：额度整笔核销，余额必须为 0；不再要求 amount = used + remaining
+  // （2026-11-30：卢友佳那笔 110 作废后 remaining 归 0，等式必然不成立，原规则会误报）
+  if (st === 'void' || st === 'refunded') {
+    if (remaining > 0.005) fails.push({ rule: 10, msg: `抵扣 ${c.id}（${c.studentName || ''}）已作废/退款，却还留着 ${remaining} 可用` })
+    continue
+  }
   if (Math.abs(money(used + remaining) - amount) > 0.01) {
     fails.push({ rule: 10, msg: `抵扣 ${c.id}（${c.studentName || ''}）金额 ${amount} ≠ 已抵 ${used} + 剩余 ${remaining}` })
   }
   if (st === 'unused' && remaining <= 0.005) fails.push({ rule: 10, msg: `抵扣 ${c.id}（${c.studentName || ''}）标未抵扣，但余额已经是 ${remaining}` })
   if (st === 'used' && remaining > 0.005) fails.push({ rule: 10, msg: `抵扣 ${c.id}（${c.studentName || ''}）标已抵完，还剩 ${remaining}` })
-  if ((st === 'void' || st === 'refunded') && remaining > 0.005) fails.push({ rule: 10, msg: `抵扣 ${c.id}（${c.studentName || ''}）已作废/退款，却还留着 ${remaining} 可用` })
   const logSum = money((Array.isArray(c.usageLog) ? c.usageLog : []).reduce((s, x) => s + Number(x.amount || 0), 0))
   if (Math.abs(logSum - used) > 0.01) fails.push({ rule: 10, msg: `抵扣 ${c.id}（${c.studentName || ''}）流水合计 ${logSum} ≠ 已抵 ${used}` })
 }
