@@ -240,6 +240,33 @@
     ③ 2 门课程标题尾随空格 → 已 trim（`'Form 2 BC '`→`Form 2 BC`、`'STANDARD 3 BC '`→`STANDARD 3 BC`）
 - ✅ 已解决：凭证编号体系、资产负债表简版、26 张发票补账期、票号重复已重编 + 唯一索引
 
+### 🆕 2026-11-30 每周体检新发现（待处理）
+
+**只读全站体检（dev-check + 45 页真浏览器 + Back/筛选 + 智能会计师 + 死代码 + 用法扫描）**
+
+- ✅ **本轮全绿**：45 页 0 控制台错 / 0 失败请求 / 0 stuckLoading / 0 横向溢出；3001+8090 正常；Back 唯一报警 `/finance/expenses`（about:blank）仍是脚本点到 `target=_blank` 凭证图片的假阳性。
+- 🟡 **多收抵扣只在新票上生效，批量开票漏抵 RM1,268**
+  - `student_credits` 13 笔：11-25 起 3 笔已 `used`（抵扣首次在真票上跑通）；剩 10 笔 `unused/available`、合计 RM1,268，对应学生的 12 月票（11-27 批量开 113 张）已按全款开出 —— 李凯文 68 / 周旭学 100 / 张宝橦 100 / 叶凯恒 50 / 曾令丰 120 / 刘紫仪 180 / 张艺谋 180 / 曾扆晨 180 / 曾扆谦 180 / 卢友佳 110。
+  - 11-29 23:19 两张票作废后额度自动退回 `unused`（机制是对的），但退回后没人重跑抵扣 → 家长下期还是全款票。
+  - 建议：批量开票前先跑一遍 `credits/apply`，或发票页加「重算抵扣」按钮。
+- 🟡 **家长门户 117 个账号上线 3 天只有 1 次登录**
+  - `users` 里 `role=parent` 117 个（11-27 建，全 `verified`）；`_authOrigins` 11-27 之后只有 1 条（家长）。
+  - 45 页巡检不含 `/parent`、`/my`，家长端等于没测过；`users` 没有 `lastLogin` 字段，家长有没有回来看不出。
+  - 建议：登录时写 `lastLogin`；ux-audit 加一条「用家长账号浏览 `/parent`」。
+- 🟡 **本周 84 笔删除，79 笔没写操作人**
+  - `delete:course_time_slots` 27 / `delete:roll_call` 9 / `delete:invoices` 7 / `delete:payments` 7 / `delete:users` 7 / `delete:point_logs` 4 / `delete:students` 4 …`user_name` 全空。
+  - 好消息：发票硬删已被 hook 拦成软删，且 11-26 12:41 修好「撤销点名被误判成发票硬删」（之后 0 次报错）。剩下的是**谁删的**仍查不到。
+- 🟡 **build 期间断站本周累计约 3.5 小时**
+  - 11-26 约 62 分、11-27 约 61 分、11-28 约 26 分；单次多为 1~5 分钟（stop→start 间隔 1~5 分），都在白天。
+  - 次生现象：每次重启后老页面报 `Server Reference ID ... Received "x"`（今天 08:45 四条，刷新即好，无实害）。
+  - 建议：白天 build 到独立 `distDir` 再原子切换；或统一走 `scripts/build-and-restart.sh` 并避开 09:00~18:00。
+- 🟡 **排课改动全在工作区，没入库**
+  - `git status`：26 个改动 + 新增 `app/api/schedule/materialize/`、`app/api/schedule/template/`、`lib/timetable-month.ts`、`pb_migrations/1795877957_updated_schedules.js`；最后提交停在 11-27 15:37。
+  - 11-24 刚出过 git 对象损坏（靠 `f43115e6` 重提交救回），这批改动再丢一次就白做。
+- 🟡 **动效组件孤儿增加到 4 个**：本周新增 `KineticHeadline.tsx`（单数，页面用的是 `KineticHeadings.tsx`）、`LetterRise.tsx`，加旧 `ScrambleText.tsx`、`FlipCounter.tsx`，全库 0 import；`components/ui/use-toast.ts` 也还在。
+- ℹ️ **「未收」口径提醒**：12 月 113 张 + 2027-01 6 张已提前开票（RM82,751），未收 5,120 → 75,830.25，约 8 成是未到期账期。报表/仪表板若要显示「欠款」，必须只算已到期账期。
+- ℹ️ **未动（沿用上周）**：10 月 5 张未清（`INV-202609-074` 570 / `161` 33 / `202610-026` 725 / `030` 900 / `179` 240，共 RM2,468）；`teacher_salary_records` 表根本没有 `centerId` 字段（64 单全空，分行损益永久算不出）；在职 22 人 13 人没 EPF/SOCSO 号、7 人没银行账号；`monthly_closings` / `debt_payments` / `bank_transactions` / `daily_logs` 仍 0 条。
+
 ### 🆕 2026-11-23 每周体检新发现（待处理）
 
 **只读全站体检（dev-check + 45 页真浏览器 + Back/筛选 + 智能会计师 + 死代码 + 用法扫描）**
