@@ -21,6 +21,7 @@ import { GRADE_CANON_ALL, GRADE_LABEL } from "@/lib/grades"
 import ReportSettingsManager, { type ReportSettingsPreset } from "@/app/components/report/ReportSettingsManager"
 import { REPORT_EN_DEFAULT } from "@/lib/pdf-generator"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
+import { pbEsc } from '@/lib/pb-filter'
 
 // ── 报告「填写进度」：11 个框，哪些填了、哪些还空着 ──
 const REPORT_FIELDS: [string, string][] = [
@@ -215,7 +216,7 @@ export default function StudentReportsPage() {
     try {
       // 检查该学生是否已有今年报告
       const year = new Date().getFullYear()
-      const res = await fetch(`/api/pocketbase-proxy/api/collections/student_reports/records?filter=(studentId="${student.id}"%26%26year=${year})&sort=-year&perPage=1`)
+      const res = await fetch(`/api/pocketbase-proxy/api/collections/student_reports/records?filter=(studentId="${pbEsc(student.id)}"%26%26year=${year})&sort=-year&perPage=1`)
       const data = await res.json()
       if (data.items && data.items.length > 0) {
         router.push(`/student-report/${data.items[0].id}`)

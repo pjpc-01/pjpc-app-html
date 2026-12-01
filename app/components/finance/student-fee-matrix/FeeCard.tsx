@@ -19,6 +19,7 @@ import { Fee } from "@/types/fees"
 import { Student } from "@/hooks/useStudents"
 import type { StudentAdjustment } from "@/hooks/useStudentFees"
 import { useLanguage } from "@/contexts/language-context";
+import { pbEsc } from '@/lib/pb-filter'
 
 const ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
   GraduationCap, BookOpen, Package, CalendarDays, Utensils, Bus,
@@ -74,7 +75,7 @@ export const FeeCard = ({
   useEffect(() => {
     if (loadedRef.current) return
     loadedRef.current = true
-    fetch(`/api/pocketbase-proxy/api/collections/student_fees/records?perPage=1&filter=(student_id="${studentId}")`, { cache: 'no-store' })
+    fetch(`/api/pocketbase-proxy/api/collections/student_fees/records?perPage=1&filter=(student_id="${pbEsc(studentId)}")`, { cache: 'no-store' })
       .then(r => r.json()).then(d => {
         if (d.items?.[0]?.fee_items) {
           const items = typeof d.items[0].fee_items === 'string' ? JSON.parse(d.items[0].fee_items) : d.items[0].fee_items
@@ -94,7 +95,7 @@ export const FeeCard = ({
     setDayQuantities(prev => ({ ...prev, [feeId]: newQty }))
     setSavingQty(prev => new Set(prev).add(feeId))
     try {
-      const r = await fetch(`/api/pocketbase-proxy/api/collections/student_fees/records?perPage=1&filter=(student_id="${studentId}")`, { cache: 'no-store' })
+      const r = await fetch(`/api/pocketbase-proxy/api/collections/student_fees/records?perPage=1&filter=(student_id="${pbEsc(studentId)}")`, { cache: 'no-store' })
       const d = await r.json()
       // 本卡片上其它按天计费项目的天数（本地状态优先）
       const qtyOf = (id: string) => (id === feeId ? newQty : (dayQuantities[id] || 1))

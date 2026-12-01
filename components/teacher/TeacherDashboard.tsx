@@ -57,6 +57,7 @@ import { useLanguage } from "@/contexts/language-context"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { pbEsc } from '@/lib/pb-filter'
 
 interface TeacherStats {
   totalStudents: number
@@ -131,7 +132,7 @@ export default function TeacherDashboard({ teacherId }: TeacherDashboardProps) {
       const j = async (u: string) => { try { const r = await fetch(u); return await r.json() } catch { return null } }
 
       // 今日课表（该老师的排课）
-      const sch = await j(`${B}/collections/schedules/records?perPage=100&sort=start_time&filter=` + esc(`teacher_id="${teacherId}" && ${dayRange}`))
+      const sch = await j(`${B}/collections/schedules/records?perPage=100&sort=start_time&filter=` + esc(`teacher_id="${pbEsc(teacherId)}" && ${dayRange}`))
       const list = (sch?.items || []).map((x: any) => ({
         id: x.id,
         time: x.start_time || '',
@@ -147,7 +148,7 @@ export default function TeacherDashboard({ teacherId }: TeacherDashboardProps) {
       // 我教的年级（来自 courses.grade_level，按 GRADE 归一化）
       // 年级归一统一走 @/lib/grades（原来自己写了一份 GRADE_MAP）
       const normG = (g: any) => gradeCanon(g)
-      const myCourses = await j(`${B}/collections/courses/records?perPage=200&filter=` + esc(`teacher_id="${teacherId}"`))
+      const myCourses = await j(`${B}/collections/courses/records?perPage=200&filter=` + esc(`teacher_id="${pbEsc(teacherId)}"`))
       const myGrades = Array.from(new Set((myCourses?.items || []).map((c: any) => normG(c.grade_level)).filter(Boolean)))
 
       // 今日学生出勤数

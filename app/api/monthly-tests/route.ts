@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { reportSubjectsForGrade } from '@/lib/report-subjects'
+import { pbEsc } from '@/lib/pb-filter'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
 
     // A) 单个学生整年月测（成绩单）
     if (sid) {
-      const rows = await get(`monthly_test_scores/records?perPage=300&sort=month,subject&filter=${encodeURIComponent(`studentId="${sid}" && year=${year}`)}`)
+      const rows = await get(`monthly_test_scores/records?perPage=300&sort=month,subject&filter=${encodeURIComponent(`studentId="${pbEsc(sid)}" && year=${year}`)}`)
       return NextResponse.json({ success: true, year, studentId: sid, rows: rows.items || [] })
     }
 

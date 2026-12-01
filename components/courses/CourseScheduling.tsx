@@ -43,6 +43,7 @@ import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import TimetablePreview, { type PreviewCell } from '@/components/courses/TimetablePreview'
 import { Label } from '@/components/ui/label'
+import { pbEsc } from '@/lib/pb-filter'
 
 // ============================================================
 // 类型定义
@@ -346,7 +347,7 @@ export default function CourseScheduling() {
       return
     }
     try {
-      const res = await pbRequest(`${SLOT_BASE}?filter=${encodeURIComponent(`grade="${grade}"`)}&sort=sort&perPage=50`)
+      const res = await pbRequest(`${SLOT_BASE}?filter=${encodeURIComponent(`grade="${pbEsc(grade)}"`)}&sort=sort&perPage=50`)
       const items = res?.items || []
       const slots: TimeSlot[] = items.map((it: any, i: number) => ({
         id: it.id,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { gradeCanon } from '@/lib/grades'
+import { pbEsc } from '@/lib/pb-filter'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
@@ -51,8 +52,8 @@ export async function GET(request: NextRequest) {
 
     // 2) 今日课程（先按 teacher_id，再按姓名兜底）
     const [byId, byName, courses, subs, att, notices] = await Promise.all([
-      get(`schedules/records?perPage=300&fields=id,course_id,course_title,date,day_of_week,start_time,end_time,room,center,teacher_name&filter=${encodeURIComponent(`teacher_id="${tid}"`)}`),
-      get(`schedules/records?perPage=300&fields=id,course_id,course_title,date,day_of_week,start_time,end_time,room,center,teacher_name&filter=${encodeURIComponent(`teacher_name="${teacher.name || ''}"`)}`),
+      get(`schedules/records?perPage=300&fields=id,course_id,course_title,date,day_of_week,start_time,end_time,room,center,teacher_name&filter=${encodeURIComponent(`teacher_id="${pbEsc(tid)}"`)}`),
+      get(`schedules/records?perPage=300&fields=id,course_id,course_title,date,day_of_week,start_time,end_time,room,center,teacher_name&filter=${encodeURIComponent(`teacher_name="${pbEsc(teacher.name || '')}"`)}`),
       get(`courses/records?perPage=300&fields=id,title,grade_level`),
       get(`homework_submissions/records?perPage=200&sort=-created&filter=${encodeURIComponent('status="submitted"')}&fields=id,homeworkId,studentId,status,submittedDate`),
       get(`student_attendance/records?perPage=200&filter=${encodeURIComponent(`date>="${today} 00:00:00" && date<="${today} 23:59:59"`)}&fields=id,student_id,student_name,status,date`),

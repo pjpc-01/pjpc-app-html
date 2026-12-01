@@ -4,6 +4,7 @@ import { formatGrade } from '@/lib/utils'
 import { gradeCanon } from '@/lib/grades'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { applyPoints } from '@/lib/points'
+import { pbEqParam } from '@/lib/pb-filter'
 
 const PB_URL = 'http://127.0.0.1:8090'
 
@@ -243,7 +244,7 @@ async function handlePointsIntegration(
   }
   try {
     // Try center-specific first
-    let settingsUrl = `${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=center="${encodeURIComponent(center)}"`
+    let settingsUrl = `${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center)}`
     let settingsRes = await fetch(settingsUrl, { headers: { Authorization: token } }).then(r => r.json())
     if (!settingsRes.items?.[0]?.config) {
       // Fallback to default

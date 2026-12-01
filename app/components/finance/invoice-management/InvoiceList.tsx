@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { formatGrade } from "@/lib/utils"
 import { useLanguage } from "@/contexts/language-context"
+import { pbEsc } from '@/lib/pb-filter'
 
 /**
  * 旧批次的票号用的是「开票月」，跟账期差一个月（例：8 月开票、账期 9 月 → INV-202608-xxx）。
@@ -107,9 +108,9 @@ export function InvoiceList({
   const cascadeChildren = async (invoiceId: string, mode: "restore" | "purge") => {
     const P = "/api/pocketbase-proxy/api/collections"
     try {
-      const pays = await (await fetch(`${P}/payments/records?perPage=200&filter=${encodeURIComponent(`invoiceId="${invoiceId}"`)}`)).json()
+      const pays = await (await fetch(`${P}/payments/records?perPage=200&filter=${encodeURIComponent(`invoiceId="${pbEsc(invoiceId)}"`)}`)).json()
       for (const pay of pays?.items || []) {
-        const recs = await (await fetch(`${P}/receipts/records?perPage=200&filter=${encodeURIComponent(`paymentId="${pay.id}"`)}`)).json()
+        const recs = await (await fetch(`${P}/receipts/records?perPage=200&filter=${encodeURIComponent(`paymentId="${pbEsc(pay.id)}"`)}`)).json()
         for (const rc of recs?.items || []) {
           if (mode === "purge") await fetch(`${P}/receipts/records/${rc.id}`, { method: "DELETE" })
           else await fetch(`${P}/receipts/records/${rc.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deleted: false }) })

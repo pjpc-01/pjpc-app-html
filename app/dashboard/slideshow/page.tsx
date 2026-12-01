@@ -14,6 +14,7 @@ import ExamTargetsWidget from "@/components/dashboard/ExamTargetsWidget"
 import { useLanguage } from "@/contexts/language-context"
 import { withThumb } from "@/lib/utils"
 import { GlitchTitle, GlitchTransition, GlitchContent, SlideProgress } from "@/components/motion/SlideGlitch"
+import { pbEsc } from '@/lib/pb-filter'
 
 // ─── Types ──────────────────────────────────────────────────────────
 interface Student {
@@ -645,7 +646,7 @@ function DashboardContent() {
     const loadFromPB = async () => {
       try {
         // try fetch existing per-center record
-        const res = await fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records?filter=${encodeURIComponent(`center="${key}"`)}&perPage=1`)
+        const res = await fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records?filter=${encodeURIComponent(`center="${pbEsc(key)}"`)}&perPage=1`)
         const data = await res.json()
         const rec = data?.items?.[0]
         if (rec) {
