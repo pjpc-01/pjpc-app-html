@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { fetchSecureData, createRecord, updateRecord, deleteRecord } from '@/lib/secure-api-client'
 import { Receipt } from '@/lib/pocketbase-schema'
+import { localDateKey } from '@/lib/date-utils'
 
 export interface ReceiptFilters {
   status: string
@@ -156,7 +157,7 @@ export const useReceipts = () => {
   }, [receipts])
 
   const generateReceiptFromPayment = useCallback(async (paymentId: string, paymentData: { amount: number }, invoiceData: { studentId: string; invoiceNumber: string }): Promise<Receipt> => {
-    const currentDate = new Date().toISOString().split('T')[0]
+    const currentDate = localDateKey()
     
     return createReceipt({
       paymentId,

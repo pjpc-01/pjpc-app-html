@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useState, useEffect, useCallback } from "react"
 import PageLayout from "@/components/layouts/PageLayout"
@@ -256,7 +257,7 @@ export default function StudentReportsPage() {
         studentId: student.id,
         term: "Term 1",
         year: now.getFullYear(),
-        report_date: now.toISOString().split('T')[0],
+        report_date: localDateKey(now),
         language: createLang,
         growth_message: growthMessage,
         subjects,

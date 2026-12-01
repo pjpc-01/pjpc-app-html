@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getPocketBase, authenticateAdmin } from '@/lib/pocketbase'
+import { localDateKey } from '@/lib/date-utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest) {
       description: content || '',
       category: type,
       center: center || 'all',
-      date: publish_date || new Date().toISOString().split('T')[0],
+      date: publish_date || localDateKey(),
     })
 
     return NextResponse.json({ success: true, data: record })

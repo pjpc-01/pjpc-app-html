@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -107,8 +108,8 @@ const createDefaultPreset = (overrides?: Partial<InvoiceSettingsPreset>): Invoic
   late_payment_grace_days: 0,
   thanksGreeting: "",
   isDefault: true,
-  createdAt: new Date().toISOString().split('T')[0],
-  updatedAt: new Date().toISOString().split('T')[0],
+  createdAt: localDateKey(),
+  updatedAt: localDateKey(),
   ...overrides
 })
 
@@ -524,7 +525,7 @@ export default function InvoiceSettingsManager({ onSettingsChange, activePresetI
 
   // Update current settings and persist to PB
   const updateSettings = async (updates: Partial<InvoiceSettingsPreset>) => {
-    const merged = { ...settingsRef.current, ...updates, updatedAt: new Date().toISOString().split('T')[0] }
+    const merged = { ...settingsRef.current, ...updates, updatedAt: localDateKey() }
     settingsRef.current = merged
     setSettings(merged)
     const updated = presets.map(p => p.id === activeId ? merged : p)

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import PocketBase from 'pocketbase'
+import { localDateKey } from '@/lib/date-utils'
 
 const pb = new PocketBase(process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://192.168.0.59:8090')
 
@@ -107,7 +108,7 @@ export function useAttendance(centerId?: string) {
 
   // 获取今日考勤统计
   const getTodayStats = () => {
-    const today = new Date().toISOString().split('T')[0]
+    const today = localDateKey()
     const todayRecords = attendanceRecords.filter(record => 
       record.timestamp.startsWith(today)
     )

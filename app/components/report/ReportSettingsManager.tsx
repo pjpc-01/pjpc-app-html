@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -92,8 +93,8 @@ const createDefaultPreset = (overrides?: Partial<ReportSettingsPreset>): ReportS
   summary: "本学期，我在学习和生活中都取得了一定的进步，但也认识到自己的不足。在未来的日子里，我将以更高的标准要求自己，不断超越自我，实现自己的目标，成为更好的自己！",
   sections: DEFAULT_SECTIONS,
   isDefault: true,
-  createdAt: new Date().toISOString().split('T')[0],
-  updatedAt: new Date().toISOString().split('T')[0],
+  createdAt: localDateKey(),
+  updatedAt: localDateKey(),
   ...overrides
 })
 
@@ -501,7 +502,7 @@ export default function ReportSettingsManager({ onSettingsChange, activePresetId
   }
 
   const updateSettings = async (updates: Partial<ReportSettingsPreset>) => {
-    const ns = { ...settings, ...updates, updatedAt: new Date().toISOString().split('T')[0] }
+    const ns = { ...settings, ...updates, updatedAt: localDateKey() }
     setSettings(ns)
     setPresets(prev => prev.map(p => p.id === activeId ? ns : p))
     try { await savePreset(ns) } catch (e) { console.error('Save failed:', e) }

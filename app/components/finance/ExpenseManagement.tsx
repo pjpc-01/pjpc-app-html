@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import React, { useState, useRef } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -94,7 +95,7 @@ export default function ExpenseManagement() {
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [newExpense, setNewExpense] = useState({
-    date: new Date().toISOString().split('T')[0],
+    date: localDateKey(),
     category: "",
     description: "",
     amount: "",
@@ -128,7 +129,7 @@ export default function ExpenseManagement() {
       setIsAddDialogOpen(false)
       receiptFileCleanup()
       setNewExpense({
-        date: new Date().toISOString().split('T')[0],
+        date: localDateKey(),
         category: "",
         description: "",
         amount: "",
@@ -252,7 +253,7 @@ export default function ExpenseManagement() {
             const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" })
             const url = URL.createObjectURL(blob)
             const a = document.createElement("a")
-            a.href = url; a.download = `expenses_${new Date().toISOString().slice(0, 10)}.csv`
+            a.href = url; a.download = `expenses_${localDateKey()}.csv`
             a.click(); URL.revokeObjectURL(url)
           }}>
             <Download className="h-4 w-4" /> {t("导出账单")}

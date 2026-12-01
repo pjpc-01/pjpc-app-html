@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
@@ -75,7 +76,7 @@ export default function TodayPanel({ teacherId }: { teacherId?: string }) {
             person_name: s.name,
             center: s.center || data?.teacher?.center || "",
             method: "manual",
-            notes: `点名 ${rollGrade} ${new Date().toISOString().slice(0, 10)}`,
+            notes: `点名 ${rollGrade} ${localDateKey()}`,
           }),
         })
         if (r.ok) ok++; else fail++

@@ -3,6 +3,7 @@
 
 import jsPDF from "jspdf"
 import "jspdf-autotable"
+import { localDateKey } from '@/lib/date-utils'
 
 // ============================================================
 // P&L 损益报表
@@ -224,7 +225,7 @@ export function exportAgingPDF(data: AgingData) {
     },
   })
 
-  doc.save(`AR_Aging_${new Date().toISOString().split("T")[0]}.pdf`)
+  doc.save(`AR_Aging_${localDateKey()}.pdf`)
 }
 
 // ============================================================

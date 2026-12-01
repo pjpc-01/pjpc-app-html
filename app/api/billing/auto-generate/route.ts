@@ -3,6 +3,7 @@ import { requireRoles } from '@/lib/api-auth'
 import { round2 } from '@/lib/finance-calc'
 import { buildInvoiceLines, resolveInvoicePeriod } from '@/lib/invoice-build'
 import { applyCreditsToInvoice } from '@/lib/credits'
+import { getAdminToken } from '@/lib/pb-admin-token'
 
 // 定期账单自动生成 API
 // 为所有有活跃学生费用的学生生成当月账单
@@ -10,19 +11,9 @@ import { applyCreditsToInvoice } from '@/lib/credits'
 // 应用 per-student discount / six_month_pay / late_payment_fee
 
 const PB_URL = process.env.NEXT_PUBLIC_POCKETBASE_URL || "http://127.0.0.1:8090"
-const ADMIN_EMAIL = process.env.POCKETBASE_ADMIN_EMAIL || (process.env.POCKETBASE_ADMIN_EMAIL || process.env.ADMIN_EMAIL || "***REMOVED***")
-const ADMIN_PASSWORD = process.env.POCKETBASE_ADMIN_PASSWORD || (process.env.POCKETBASE_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || "")
 
-async function getAdminToken() {
-  const res = await fetch(`${PB_URL}/api/collections/_superusers/auth-with-password`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ identity: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
-  })
-  if (!res.ok) throw new Error("Admin auth failed")
-  const data = await res.json()
-  return data.token
-}
+
+
 
 let _invoiceSeq = 0
 async function getNextInvoiceNumber(token: string, period: string): Promise<string> {

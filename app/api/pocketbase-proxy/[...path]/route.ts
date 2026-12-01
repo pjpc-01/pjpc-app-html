@@ -1,31 +1,11 @@
 import { roleHas } from '@/lib/role-perms'
+import { getAdminTokenOrNull } from '@/lib/pb-admin-token'
 import { rateLimit, clientIp } from '@/lib/rate-limit'
 import { NextRequest, NextResponse } from 'next/server'
 
 const POCKETBASE_URL = 'http://127.0.0.1:8090'
-const ADMIN_EMAIL = (process.env.POCKETBASE_ADMIN_EMAIL || process.env.ADMIN_EMAIL || '***REMOVED***')
-const ADMIN_PASSWORD = (process.env.POCKETBASE_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || '')
 
-// Token cache — avoid re-auth on every request
-let cachedToken: string | null = null
-let tokenExpiry = 0
-
-async function getAdminToken() {
-  const now = Date.now()
-  if (cachedToken && now < tokenExpiry) return cachedToken
-
-  const response = await fetch(`${POCKETBASE_URL}/api/collections/_superusers/auth-with-password`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ identity: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
-  })
-  if (!response.ok) return null
-  const data = await response.json()
-  cachedToken = data.token
-  tokenExpiry = now + 120_000 // 2 min cache
-  return data.token
-}
-
+// 管理员 token 统一走 lib/pb-admin-token（凭据只在那里读；失败返回 null，不抛）
 // Auth endpoints that must NOT be overridden with admin token
 const AUTH_ENDPOINTS = [
   '/api/collections/users/auth-with-password',
@@ -100,7 +80,7 @@ async function writeProxyAudit(opts: {
   before?: any
 }) {
   try {
-    const tok = await getAdminToken()
+    const tok = await getAdminTokenOrNull()
     if (!tok) return
     const { method, collection, recordId, actor, request, changes, before } = opts
     const verb = method === 'POST' ? 'create' : method === 'PATCH' ? 'update' : 'delete'
@@ -154,7 +134,7 @@ async function attachActorToAudit(opts: {
 }) {
   const verb = opts.method === 'POST' ? 'create' : opts.method === 'PATCH' ? 'update' : 'delete'
   try {
-    const tok = await getAdminToken()
+    const tok = await getAdminTokenOrNull()
     if (!tok) return
     const ip = String(opts.request.headers.get('x-forwarded-for') || opts.request.headers.get('x-real-ip') || '')
       .split(',')[0].trim().slice(0, 60)
@@ -297,7 +277,7 @@ type ParentScope = { parentId: string; childIds: string[]; invoiceIds: string[] 
 
 async function getParentScope(email: string): Promise<ParentScope> {
   if (!email) return null
-  const tok = await getAdminToken()
+  const tok = await getAdminTokenOrNull()
   if (!tok) return null
   const auth = { Authorization: `Bearer ${tok}` }
   try {
@@ -442,7 +422,7 @@ async function proxyRequest(method: string, request: NextRequest) {
         if (field) {
           if (rid) {
             // 单条详情：先确认这条是不是他本人
-            const tok = await getAdminToken()
+            const tok = await getAdminTokenOrNull()
             const chk = await fetch(`${POCKETBASE_URL}/api/collections/${col}/records/${rid[1]}`, {
               headers: { Authorization: `Bearer ${tok}` },
             })
@@ -510,7 +490,7 @@ async function proxyRequest(method: string, request: NextRequest) {
             const field = PARENT_SCOPE_FIELD[col]
             if (selfRid) {
               // 单条详情：先核对这条是不是自己孩子的
-              const tok = await getAdminToken()
+              const tok = await getAdminTokenOrNull()
               const chk = await fetch(`${POCKETBASE_URL}/api/collections/${col}/records/${selfRid}`, {
                 headers: { Authorization: `Bearer ${tok}` },
               })
@@ -551,7 +531,7 @@ async function proxyRequest(method: string, request: NextRequest) {
         selfScope = { field, ownId }
         const rid = (pbPath.match(/\/records\/([^/?#]+)\/?$/) || [])[1]
         if (rid) {
-          const tok = await getAdminToken()
+          const tok = await getAdminTokenOrNull()
           const chk = await fetch(`${POCKETBASE_URL}/api/collections/${col}/records/${rid}`, {
             headers: { Authorization: `Bearer ${tok}` },
           })
@@ -584,7 +564,7 @@ async function proxyRequest(method: string, request: NextRequest) {
     }
 
     // Non-auth endpoints: use admin token
-    const token = await getAdminToken()
+    const token = await getAdminTokenOrNull()
     if (!token) return NextResponse.json({ error: 'Auth failed' }, { status: 500 })
     headers['Authorization'] = `Bearer ${token}`
   }
@@ -642,7 +622,7 @@ async function proxyRequest(method: string, request: NextRequest) {
   const auditIdMatch = pbPath.match(/\/records\/([^/?#]+)/)
   if ((method === 'PATCH' || method === 'DELETE') && auditCol && auditIdMatch) {
     try {
-      const tokForBefore = await getAdminToken()
+      const tokForBefore = await getAdminTokenOrNull()
       if (tokForBefore) {
         const rBefore = await fetch(`${POCKETBASE_URL}/api/collections/${auditCol}/records/${auditIdMatch[1]}`, {
           headers: { Authorization: `Bearer ${tokForBefore}` },

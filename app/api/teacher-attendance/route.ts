@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getPocketBase } from '@/lib/pocketbase-optimized'
+import { localDateKey } from '@/lib/date-utils'
 
 export async function POST(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
     } else {
       // 教师智能签到/签退逻辑（完全按照学生逻辑）
       console.log('🔍 进入教师签到/签退逻辑')
-      const today = new Date(timestamp || new Date()).toISOString().split('T')[0]
+      const today = localDateKey(new Date(timestamp || new Date()))
       const checkinTimestamp = new Date(timestamp || new Date()).toISOString()
       console.log('🔍 时间参数:', { today, checkinTimestamp })
       
@@ -217,7 +218,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const centerId = searchParams.get('center')
-    const date = searchParams.get('date') || new Date().toISOString().split('T')[0]
+    const date = searchParams.get('date') || localDateKey()
     const startDate = searchParams.get('startDate')
     const endDate = searchParams.get('endDate')
     const teacherName = searchParams.get('teacherName')

@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 /**
  * 贡献兑换（老师/管理员）。
@@ -258,7 +259,7 @@ export default function ContributionManagementPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  const today = () => new Date().toISOString().slice(0, 10)
+  const today = () => localDateKey()
 
   const exportRank = () => {
     const v = rankCenter ? (rank.groups || []).find((g: any) => g.center === rankCenter) : rank.overall

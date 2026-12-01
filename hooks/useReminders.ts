@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react'
 import { Invoice } from './useInvoices'
+import { localDateKey } from '@/lib/date-utils'
 
 export interface Reminder {
   id: string
@@ -112,7 +113,7 @@ export const useReminders = (invoices: Invoice[]) => {
         return {
           ...reminder,
           status: 'sent',
-          sentDate: new Date().toISOString().split('T')[0],
+          sentDate: localDateKey(),
           attempts: reminder.attempts + 1
         }
       }
@@ -138,14 +139,14 @@ export const useReminders = (invoices: Invoice[]) => {
   }, [reminders])
 
   const getScheduledReminders = useCallback(() => {
-    const today = new Date().toISOString().split('T')[0]
+    const today = localDateKey()
     return reminders.filter(reminder => 
       reminder.status === 'scheduled' && reminder.scheduledDate <= today
     )
   }, [reminders])
 
   const getOverdueInvoicesForReminders = useCallback(() => {
-    const today = new Date().toISOString().split('T')[0]
+    const today = localDateKey()
     return invoices.filter(invoice => {
       const isOverdue = invoice.dueDate < today
       const hasPendingReminders = reminders.some(r => 
@@ -161,7 +162,7 @@ export const useReminders = (invoices: Invoice[]) => {
     
     overdueInvoices.forEach(invoice => {
       // Schedule immediate reminder for overdue invoices
-      scheduleReminder(invoice.id, 'final-reminder', today.toISOString().split('T')[0])
+      scheduleReminder(invoice.id, 'final-reminder', localDateKey(today))
     })
 
     // Schedule upcoming reminders for invoices due soon
@@ -176,7 +177,7 @@ export const useReminders = (invoices: Invoice[]) => {
       const reminderDate = new Date(dueDate.getTime() - 7 * 24 * 60 * 60 * 1000)
       
       if (reminderDate >= today) {
-        scheduleReminder(invoice.id, 'first-reminder', reminderDate.toISOString().split('T')[0])
+        scheduleReminder(invoice.id, 'first-reminder', localDateKey(reminderDate))
       }
     })
   }, [invoices, getOverdueInvoicesForReminders, scheduleReminder])

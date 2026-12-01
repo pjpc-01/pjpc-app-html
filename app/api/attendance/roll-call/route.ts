@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
+import { localDateKey } from '@/lib/date-utils'
 
 /**
  * 点名（roll_call）—— 跟刷卡打卡（student_attendance）是两套东西。
@@ -77,7 +78,7 @@ export async function GET(request: NextRequest) {
     const addDays = (day: string, n: number) => {
       const dt = new Date(`${day}T00:00:00.000Z`)
       dt.setUTCDate(dt.getUTCDate() + n)
-      return dt.toISOString().slice(0, 10)
+      return localDateKey(dt)
     }
     let filter = `date >= "${startDate} 00:00:00.000Z" && date < "${addDays(endDate, 1)} 00:00:00.000Z"`
     if (center) filter += ` && center="${center}"`
@@ -127,7 +128,7 @@ export async function POST(request: NextRequest) {
     const addDays = (day: string, n: number) => {
       const dt = new Date(`${day}T00:00:00.000Z`)
       dt.setUTCDate(dt.getUTCDate() + n)
-      return dt.toISOString().slice(0, 10)
+      return localDateKey(dt)
     }
     const existingRes = await fetch(
       `${PB_URL}/api/collections/roll_call/records?perPage=500&filter=${encodeURIComponent(
@@ -217,7 +218,7 @@ export async function PATCH(request: NextRequest) {
     const addDays = (day: string, n: number) => {
       const dt = new Date(`${day}T00:00:00.000Z`)
       dt.setUTCDate(dt.getUTCDate() + n)
-      return dt.toISOString().slice(0, 10)
+      return localDateKey(dt)
     }
     const existRes = await fetch(
       `${PB_URL}/api/collections/roll_call/records?perPage=5&filter=${encodeURIComponent(
