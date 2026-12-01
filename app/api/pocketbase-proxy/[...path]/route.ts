@@ -58,6 +58,8 @@ async function getSession(request: NextRequest): Promise<Session> {
   const token = m[1].trim()
   const hit = sessionCache.get(token)
   if (hit && Date.now() < hit.exp) return hit.s
+  // token → 会话 的缓存没有自然淘汰，长跑几个月会一直涨；超过 2000 条就整体清一次
+  if (sessionCache.size > 2000) sessionCache.clear()
   try {
     const r = await fetch(`${POCKETBASE_URL}/api/collections/users/auth-refresh`, {
       method: 'POST',
