@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useState, useEffect, useCallback, useRef, Suspense } from "react"
 import { useRouter } from "next/navigation"
@@ -430,7 +431,7 @@ function SlideshowOverlay({
 
   // 从 activities 集合拉取即将到来的活动（本中心 or 全中心）
   useEffect(() => {
-    const todayStr = new Date().toISOString().slice(0, 10)
+    const todayStr = localDateKey()
     // 直接读全中心活动，前端过滤
     fetch(`/api/pocketbase-proxy/api/collections/activities/records?filter=${encodeURIComponent(`date >= "${todayStr}"`)}&sort=date&perPage=100`)
       .then(r => r.json())

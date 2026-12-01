@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import React, { useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -41,7 +42,7 @@ export default function NewHomeworkPage() {
     grade: "",
     centerId: centerFromUrl && centerFromUrl !== "all" ? centerFromUrl : "",
     teacherId: "",
-    assignedDate: new Date().toISOString().split("T")[0],
+    assignedDate: localDateKey(),
     dueDate: "",
     status: "active",
   })

@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import React, { useState, useRef, useEffect } from "react"
 import PageLayout from "@/components/layouts/PageLayout"
@@ -60,7 +61,7 @@ export default function ClaimFormPage() {
 
   const openNew = () => {
     setEditId(null)
-    setForm({ claimant: userProfile?.name || "", position: "", center: "", claim_no: "", fill_date: new Date().toISOString().split("T")[0], period: "", items: [emptyItem()], total: 0, notes: "", status: "draft", created_by: user?.id || "", created_by_name: userProfile?.name || "", supervisor_comment: "", finance_comment: "", supervisor_at: "", finance_at: "" })
+    setForm({ claimant: userProfile?.name || "", position: "", center: "", claim_no: "", fill_date: localDateKey(), period: "", items: [emptyItem()], total: 0, notes: "", status: "draft", created_by: user?.id || "", created_by_name: userProfile?.name || "", supervisor_comment: "", finance_comment: "", supervisor_at: "", finance_at: "" })
     setFiles([])
     setOpen(true)
   }
@@ -88,7 +89,7 @@ export default function ClaimFormPage() {
       // 报销编号自动生成：CLM-YYYYMM-流水
       let claim_no = form.claim_no
       if (!editId && !claim_no) {
-        const ym = String(form.fill_date || new Date().toISOString().split("T")[0]).slice(0, 7).replace("-", "")
+        const ym = String(form.fill_date || localDateKey()).slice(0, 7).replace("-", "")
         const used = claims
           .filter(c => String(c.claim_no || "").startsWith(`CLM-${ym}-`))
           .map(c => Number(String(c.claim_no).split("-").pop()) || 0)

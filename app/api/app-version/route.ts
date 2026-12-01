@@ -17,12 +17,14 @@ import { NextResponse } from 'next/server'
 // 网页这边的版本（build 时写入，方便排查「他看到的为什么是旧的」）
 const WEB_VERSION = process.env.NEXT_PUBLIC_WEB_VERSION || '2026.11.26'
 
-// 最新原生版本（每次出 APK 都要改这两个）
-const LATEST_VERSION_CODE = 5
-const LATEST_VERSION_NAME = '0.2.3'
-
-// 低于这个 versionCode 就强制更新（整屏拦住）
-const MIN_SUPPORTED_VERSION_CODE = 1
+// 最新原生版本 / 下载地址：统一从 lib/app-release.ts 取（安装页也读同一份）
+import {
+  LATEST_VERSION_CODE,
+  LATEST_VERSION_NAME,
+  MIN_SUPPORTED_VERSION_CODE,
+  APK_URL,
+  RELEASE_URL,
+} from '@/lib/app-release'
 
 // 强制更新开关：临时出问题时可以关掉，只提示不拦
 const ENFORCE_MIN_VERSION = true
@@ -30,9 +32,6 @@ const ENFORCE_MIN_VERSION = true
 // 每天维护窗口（+08）
 const MAINTENANCE = { enabled: true, from: '01:00', to: '06:15' }
 
-const APK_URL =
-  `https://github.com/pjpc-01/pjpc-app-html/releases/download/v${LATEST_VERSION_NAME}/app-release.apk`
-const RELEASE_URL = 'https://github.com/pjpc-01/pjpc-app-html/releases/latest'
 
 function inMaintenance(now = new Date()): boolean {
   if (!MAINTENANCE.enabled) return false

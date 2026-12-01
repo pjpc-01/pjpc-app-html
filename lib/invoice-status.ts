@@ -7,6 +7,7 @@
  *
  * 兼容 camelCase（hook 映射后）与 snake_case（PB 原始记录）。
  */
+import { localDateKey } from '@/lib/date-utils'
 export function isInvoiceOverdue(inv: any, todayISO?: string): boolean {
   if (!inv) return false
   const status = String(inv.status || '').toLowerCase()
@@ -14,7 +15,7 @@ export function isInvoiceOverdue(inv: any, todayISO?: string): boolean {
   if (status === 'paid' || status === 'cancelled' || status === 'draft' || status === 'carried_forward') return false
   const due = inv.dueDate || inv.due_date
   if (!due) return false
-  const today = todayISO || new Date().toISOString().slice(0, 10)
+  const today = todayISO || localDateKey()
   return String(due).slice(0, 10) < String(today).slice(0, 10)
 }
 
@@ -22,7 +23,7 @@ export function isInvoiceOverdue(inv: any, todayISO?: string): boolean {
 export function daysOverdue(inv: any, todayISO?: string): number {
   const due = inv?.dueDate || inv?.due_date
   if (!due || !isInvoiceOverdue(inv, todayISO)) return 0
-  const today = todayISO || new Date().toISOString().slice(0, 10)
+  const today = todayISO || localDateKey()
   const ms = new Date(String(today).slice(0, 10)).getTime() - new Date(String(due).slice(0, 10)).getTime()
   return Math.max(0, Math.round(ms / 86400000))
 }

@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useState, useEffect } from "react"
 import { useBankAccounts, useBankTransactions, type BankAccount, type BankTransaction } from "@/hooks/useBankAccounts"
@@ -113,8 +114,8 @@ export default function BankReconciliation() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           bankAccountId: selectedAccountId,
-          startDate: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
-          endDate: new Date().toISOString().split("T")[0],
+          startDate: localDateKey(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)),
+          endDate: localDateKey(),
           startingBalance: accounts.find(a => a.id === selectedAccountId)?.currentBalance || 0,
         })
       })

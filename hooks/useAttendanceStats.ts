@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { localDateKey } from '@/lib/date-utils'
 
 interface AttendanceStats {
   todayPresent: number
@@ -27,7 +28,7 @@ export function useAttendanceStats() {
     try {
       setStats(prev => ({ ...prev, loading: true, error: null }))
 
-      const today = new Date().toISOString().split('T')[0]
+      const today = localDateKey()
       const startOfWeek = new Date()
       startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay())
       const endOfWeek = new Date()

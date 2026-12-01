@@ -12,6 +12,7 @@ import { useLanguage } from "@/contexts/language-context"
 import { toLocalMonthKey } from "@/lib/utils"
 import { buildInvoiceLines, resolveInvoicePeriod } from "@/lib/invoice-build"
 import { gradeRank } from "@/lib/grades"
+import { localDateKey } from '@/lib/date-utils'
 
 export const StudentFeeMatrix = () => {
   const { t } = useLanguage()
@@ -125,7 +126,7 @@ export const StudentFeeMatrix = () => {
       studentNumber: student.student_id || '',
       totalAmount: total, items, status: 'issued',
       period,
-      issueDate: new Date().toISOString().split('T')[0],
+      issueDate: localDateKey(),
       // 到期日跟批量开票一致：账期月 7 号（12 月学费 → 12-07），不再用「今天+15天」
       dueDate: `${period}-07`,
       notes: `${Number(period.slice(5, 7))}月学费`,

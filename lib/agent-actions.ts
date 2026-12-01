@@ -12,6 +12,7 @@
  */
 import { getAdminToken } from './pb-admin-token'
 import { applyCreditsToInvoice } from './credits'
+import { localDateKey } from '@/lib/date-utils'
 
 const PB_URL = process.env.POCKETBASE_URL || process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090'
 const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
@@ -158,7 +159,7 @@ export async function runAgentAction(action: string, params: Record<string, any>
         method: 'PATCH',
         body: JSON.stringify({
           deleted: true,
-          notes: [inv.notes, `【院长助理作废】${reason}（${new Date().toISOString().slice(0, 10)}）`].filter(Boolean).join(' ｜ '),
+          notes: [inv.notes, `【院长助理作废】${reason}（${localDateKey()}）`].filter(Boolean).join(' ｜ '),
         }),
       })
       await appendReport(action, `作废发票 ${inv.invoiceNumber}（票面 ${inv.totalAmount}）`, reason)
@@ -197,7 +198,7 @@ export async function runAgentAction(action: string, params: Record<string, any>
         method: 'POST',
         body: JSON.stringify({
           receiptNumber,
-          receipt_date: new Date().toISOString().slice(0, 10) + ' 00:00:00.000Z',
+          receipt_date: localDateKey() + ' 00:00:00.000Z',
           totalAmount: amount,
           status: 'issued',
           studentId: orig.studentId,

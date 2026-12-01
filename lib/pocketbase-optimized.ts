@@ -1,10 +1,5 @@
+import { PB_ADMIN_EMAIL, PB_ADMIN_PASSWORD } from './pb-admin-token'
 import PocketBase from 'pocketbase'
-
-// 环境变量检查
-console.log("🔍 环境变量检查:")
-console.log("PocketBase URL:", process.env.POCKETBASE_URL)
-console.log("Admin Email:", process.env.POCKETBASE_ADMIN_EMAIL)
-console.log("Admin Password Exists:", !!process.env.POCKETBASE_ADMIN_PASSWORD)
 
 // 全局PocketBase实例缓存
 let pb: PocketBase | null = null
@@ -46,16 +41,9 @@ export async function getPocketBase(): Promise<PocketBase> {
   if (!pb.authStore.isValid) {
     console.log('🔑 认证已过期，重新进行管理员认证...')
     
-    let adminEmail = process.env.POCKETBASE_ADMIN_EMAIL
-    let adminPassword = process.env.POCKETBASE_ADMIN_PASSWORD
-    
-    // 如果环境变量有问题，使用硬编码凭据作为fallback
-    if (!adminEmail || !adminPassword || adminEmail.includes('') || adminPassword.includes('')) {
-      console.log('⚠️ 环境变量有问题，使用备用凭据')
-      adminEmail = (process.env.POCKETBASE_ADMIN_EMAIL || process.env.ADMIN_EMAIL || '***REMOVED***')
-      adminPassword = (process.env.POCKETBASE_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || '')
-    }
-    
+    const adminEmail = PB_ADMIN_EMAIL
+    const adminPassword = PB_ADMIN_PASSWORD
+
     if (!adminEmail || !adminPassword) {
       throw new Error('管理员凭据未配置，请检查环境变量')
     }

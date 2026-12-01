@@ -4,6 +4,7 @@ import { getPocketBase } from '@/lib/pocketbase'
 import { authenticateAdmin } from '@/lib/auth-utils'
 import { TeacherSalaryStructure, TeacherSalaryRecord } from '@/lib/pocketbase-schema'
 import { getSocsoEmployee, getSocsoEmployer, getEisContribution } from '@/lib/perkeso-rates'
+import { localDateKey } from '@/lib/date-utils'
 
 // 获取教师薪资结构
 export async function GET(request: NextRequest) {
@@ -221,7 +222,7 @@ export async function POST(request: NextRequest) {
         pcb_amount: data.pcb_amount ?? 0,
         no_statutory: data.no_statutory ?? false,
         salary_type: data.salary_type || 'monthly',
-        effective_date: data.effective_date || new Date().toISOString().slice(0, 10),
+        effective_date: data.effective_date || localDateKey(),
         end_date: data.end_date,
         status: 'active',
         notes: data.notes

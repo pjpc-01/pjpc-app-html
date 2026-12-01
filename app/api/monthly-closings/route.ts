@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
+import { getAdminToken as pbToken } from '@/lib/pb-admin-token'
 
 // ─────────────────────────────────────────────────────────────
 // 月度结账（月结 / 关账）
@@ -11,19 +12,6 @@ import { requireRoles } from '@/lib/api-auth'
 
 const PB = 'http://127.0.0.1:8090'
 
-async function pbToken(): Promise<string> {
-  const res = await fetch(`${PB}/api/collections/_superusers/auth-with-password`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      identity: process.env.POCKETBASE_ADMIN_EMAIL,
-      password: process.env.POCKETBASE_ADMIN_PASSWORD,
-    }),
-    cache: 'no-store',
-  })
-  if (!res.ok) throw new Error('PocketBase 登录失败')
-  return (await res.json()).token
-}
 
 async function pbGet(path: string, token: string) {
   const res = await fetch(`${PB}${path}`, { headers: { Authorization: token }, cache: 'no-store' })

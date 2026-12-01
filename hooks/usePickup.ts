@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react'
 import { fetchSecureData } from '@/lib/secure-api-client'
+import { localDateKey } from '@/lib/date-utils'
 
 export interface PickupRecord {
   id: string
@@ -30,7 +31,7 @@ export const usePickup = () => {
     try {
       setLoading(true)
       setError(null)
-      const today = new Date().toISOString().split('T')[0]
+      const today = localDateKey()
       const data = await fetchSecureData<PickupRecord[]>('pickup_records', {
         fullList: true,
         filter: `pickup_date = "${today}"`,

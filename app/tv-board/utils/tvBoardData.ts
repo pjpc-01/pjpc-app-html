@@ -2,6 +2,7 @@ import { isSameCenter, getDobDate, normalizeCenter } from '../utils'
 import { sortByPointsThenId, sortByStudentId } from './sorting'
 import { tvLog } from './logger'
 import { STUDENTS_PER_PAGE, SLIDE_TYPES } from '../constants'
+import { localDateKey } from '@/lib/date-utils'
 
   // 学生积分数据处理
   export function buildStudentPoints(students: any[], points: any[], center: string) {
@@ -275,7 +276,7 @@ export function buildBirthdayList(students: any[], center: string, points: any[]
           student_id: x.s.student_id, 
           center: x.s.center, 
           dob: x.s.dob, 
-          parsedDate: x.d?.toISOString().slice(0,10),
+          parsedDate: x.d ? localDateKey(x.d) : '',
           hasDate, 
           hasStringMatch, 
           isMatch,

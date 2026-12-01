@@ -1,21 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
+import { getAdminToken } from '@/lib/pb-admin-token'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
-async function getAdminToken(): Promise<string> {
-  const res = await fetch(`${PB_URL}/api/collections/_superusers/auth-with-password`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ identity: (process.env.POCKETBASE_ADMIN_EMAIL || process.env.ADMIN_EMAIL || '***REMOVED***'), password: (process.env.POCKETBASE_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || '') }),
-  })
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(`Auth failed: ${res.status} ${text.slice(0, 100)}`)
-  }
-  const data = await res.json()
-  return data.token
-}
 
 export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])

@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import React, { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -281,7 +282,7 @@ export default function PaymentManagement() {
         paymentId: payment.id,
         studentId: selectedInvoice.studentId,
         totalAmount: amount,
-        receipt_date: new Date().toISOString().split('T')[0],
+        receipt_date: localDateKey(),
         status: 'issued',
         notes: `收据 - ${selectedInvoice.invoiceNumber}`
       })
