@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useEffect, useState, useMemo, useCallback } from "react"
 import Link from "next/link"
@@ -41,7 +42,7 @@ function fmtDate(y: number, m: number, d: number): string {
 }
 
 function todayStr(): string {
-  return new Date().toISOString().split("T")[0]
+  return localDateKey()
 }
 
 // ─────────────────────────────────────────────

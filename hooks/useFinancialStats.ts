@@ -8,6 +8,7 @@ import {
   buildCenterMaps, inCenterScope, centerOfInvoice, centerOfInvoiceId,
   centerOfExpense, centerOfSalary, salaryAllocation,
 } from '@/lib/center-scope'
+import { localDateKey } from '@/lib/date-utils'
 
 export interface Transaction {
   id: string
@@ -208,7 +209,7 @@ export const useFinancialStats = (centerCode?: string) => {
       let receivable = 0
       let pendingCount = 0, overdueCount = 0, pendingAmt = 0, overdueAmt = 0
       const today = new Date(); today.setHours(0, 0, 0, 0)
-      const todayISO = new Date().toISOString().slice(0, 10)
+      const todayISO = localDateKey()
       for (const i of fInvoices) {
         if (i?.deleted) continue
         const amt = Number(i.totalAmount ?? i.total_amount) || 0

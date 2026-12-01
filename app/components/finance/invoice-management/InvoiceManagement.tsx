@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 import { isInvoiceOverdue } from '@/lib/invoice-status'
 
 import { useState, useMemo, useEffect } from "react"
@@ -968,7 +969,7 @@ Prospek Cemerlang`,
           onMarkSent={async (id, sent) => {
             await updateInvoice(id, {
               sent,
-              sent_at: sent ? new Date().toISOString().slice(0, 10) : '',
+              sent_at: sent ? localDateKey() : '',
             } as any)
           }}
           onViewInvoice={(inv) => {

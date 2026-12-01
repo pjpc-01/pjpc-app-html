@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import React, { useState } from "react"
 import { useParams, useRouter } from "next/navigation"
@@ -79,7 +80,7 @@ export default function InventoryItemDetailPage() {
         notes: txForm.notes || undefined,
         supplier: txForm.supplier || undefined,
         reference: txForm.reference || undefined,
-        date: new Date().toISOString().split("T")[0],
+        date: localDateKey(),
       })
       // Update stock on item
       const newStock = stockType === "stock_in" ? (item!.stock + qty) : (item!.stock - qty)

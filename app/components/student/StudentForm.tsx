@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -117,7 +118,7 @@ export default function StudentForm({
     pickupMethod: 'parent',
     pickup_persons: [] as { name: string; phone: string; relation: string }[],
     // 接送安排 - 已改由 /pickup 页面管理（不再在表单填写）
-    registrationDate: new Date().toISOString().split('T')[0],
+    registrationDate: localDateKey(),
     tuitionStatus: 'pending',
             birthCertificate: null,
         avatar: null
@@ -177,7 +178,7 @@ export default function StudentForm({
         pickupMethod: student.pickupMethod || 'parent',
         pickup_persons: student.pickup_persons || [],
         // 接送安排 - 已改由 /pickup 页面管理（不再在表单填写）
-        registrationDate: student.registrationDate || new Date().toISOString().split('T')[0],
+        registrationDate: student.registrationDate || localDateKey(),
         tuitionStatus: student.tuitionStatus || 'pending',
         points_enabled: student.points_enabled ?? true,
         birthCertificate: student.birthCertificate || null,
@@ -213,7 +214,7 @@ export default function StudentForm({
         emergency_contacts: [] as { name: string; phone: string; relation: string }[],
         healthInfo: '',
         pickupMethod: 'parent',
-        registrationDate: new Date().toISOString().split('T')[0],
+        registrationDate: localDateKey(),
         tuitionStatus: 'pending',
         points_enabled: true,
         birthCertificate: null
@@ -312,7 +313,7 @@ export default function StudentForm({
         healthInfo: formData.healthInfo || '',
         pickupMethod: formData.pickupMethod || 'parent',
         pickup_persons: formData.pickup_persons || [],
-        registrationDate: formData.registrationDate || new Date().toISOString().split('T')[0],
+        registrationDate: formData.registrationDate || localDateKey(),
         tuitionStatus: formData.tuitionStatus || 'pending',
       }
       // Pass the actual File object if a new avatar was selected

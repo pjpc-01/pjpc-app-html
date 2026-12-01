@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -131,13 +132,13 @@ export default function ReminderManagement() {
   }
 
   const handleScheduleReminder = (invoiceId: string, templateId: string) => {
-    scheduleReminder(invoiceId, templateId, new Date().toISOString().split('T')[0])
+    scheduleReminder(invoiceId, templateId, localDateKey())
   }
 
   const handleSendReminderViaTemplate = (invoiceId: string, type: 'email' | 'sms') => {
     const defaultTemplate = templates.find(t => t.type === type)
     if (defaultTemplate) {
-      scheduleReminder(invoiceId, defaultTemplate.id as string, new Date().toISOString().split('T')[0])
+      scheduleReminder(invoiceId, defaultTemplate.id as string, localDateKey())
       const scheduled = getScheduledReminders().find(r => r.invoiceId === invoiceId)
       if (scheduled) sendReminder(scheduled.id)
     }

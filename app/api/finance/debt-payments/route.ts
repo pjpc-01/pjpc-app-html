@@ -1,6 +1,7 @@
 import { requireRoles } from '@/lib/api-auth'
 import { NextRequest, NextResponse } from "next/server"
 import { getAdminToken } from "@/lib/pb-admin-token"
+import { localDateKey } from '@/lib/date-utils'
 
 const PB_URL = process.env.POCKETBASE_URL || process.env.NEXT_PUBLIC_POCKETBASE_URL || "http://127.0.0.1:8090"
 const enc = (s: string) => encodeURIComponent(s)
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
     if (amount <= 0) return NextResponse.json({ success: false, error: "amount must be > 0" }, { status: 400 })
     const payload = {
       debtId: b.debtId,
-      date: b.date || new Date().toISOString().slice(0, 10),
+      date: b.date || localDateKey(),
       amount,
       note: b.note || "",
       deleted: false,

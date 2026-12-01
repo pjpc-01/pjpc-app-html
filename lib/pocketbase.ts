@@ -1,3 +1,4 @@
+import { PB_ADMIN_EMAIL, PB_ADMIN_PASSWORD } from './pb-admin-token'
 import PocketBase from 'pocketbase'
 
 const detectNetworkEnvironment = async () => {
@@ -307,10 +308,7 @@ export const authenticateAdmin = async (): Promise<void> => {
 
   authLock = true
   try {
-    await pb.collection('_superusers').authWithPassword(
-      process.env.POCKETBASE_ADMIN_EMAIL || (process.env.POCKETBASE_ADMIN_EMAIL || process.env.ADMIN_EMAIL || '***REMOVED***'),
-      process.env.POCKETBASE_ADMIN_PASSWORD || ''
-    )
+    await pb.collection('_superusers').authWithPassword(PB_ADMIN_EMAIL, PB_ADMIN_PASSWORD)
     isAuthenticated = true
   } catch (error) {
     isAuthenticated = false

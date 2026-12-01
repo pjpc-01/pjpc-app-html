@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
+import { localDateKey } from '@/lib/date-utils'
 
 const PB_URL = 'http://127.0.0.1:8090'
 
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest) {
     const addDays = (day: string, n: number) => {
       const dt = new Date(`${day}T00:00:00.000Z`)
       dt.setUTCDate(dt.getUTCDate() + n)
-      return dt.toISOString().slice(0, 10)
+      return localDateKey(dt)
     }
     const lo = `${loDay} 00:00:00.000Z`
     const hiExclusive = `${addDays(hiDay, 1)} 00:00:00.000Z`

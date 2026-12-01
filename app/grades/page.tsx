@@ -52,7 +52,8 @@ export default function GradesManagementPage() {
   const [reportTerm, setReportTerm] = useState("midterm")
   const [year, setYear] = useState(CURRENT_YEAR)
   const [grades, setGrades] = useState<GradeRecord[]>([])
-  const [allGrades, setAllGrades] = useState<GradeRecord[]>([]) // all subjects for analysis
+  const [allGrades, setAllGrades] = useState<GradeRecord[]>([]) // all subjects for analysis（跟着「录入分析」的 term）
+  const [reportGrades, setReportGrades] = useState<GradeRecord[]>([]) // 跟着「成绩报表」的 reportTerm —— 两个 term 各存一份，别混用
   const [stats, setStats] = useState<GradeStats | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editScore, setEditScore] = useState("")
@@ -81,14 +82,17 @@ export default function GradesManagementPage() {
   useEffect(() => { fetchStudents() }, [])
 
   const loadGrades = useCallback(async () => {
-    const [data, allData] = await Promise.all([
+    const [data, allData, reportData] = await Promise.all([
       getClassGrades(term, year, subject),
       getClassGrades(term, year),
+      // 「成绩报表」的 term 和「录入分析」是各自独立的：以前都拿 allData，切到 final 就一片空白
+      reportTerm === term ? Promise.resolve(null) : getClassGrades(reportTerm, year),
     ])
     setGrades(data)
     setAllGrades(allData)
+    setReportGrades(reportData === null ? allData : reportData)
     setStats(getStats(data, subject))
-  }, [term, year, subject, getClassGrades, getStats])
+  }, [term, reportTerm, year, subject, getClassGrades, getStats])
 
   useEffect(() => { loadGrades() }, [loadGrades])
 
@@ -155,14 +159,14 @@ export default function GradesManagementPage() {
 
   const studentSubjectMap = useMemo(() => {
     const map: Record<string, Record<string, {score:number;letter:string}>> = {}
-    for (const g of allGrades) {
+    for (const g of reportGrades) {
       if (g.term !== reportTerm) continue
       if (g.score == null) continue
       if (!map[g.studentId]) map[g.studentId] = {}
       map[g.studentId][g.subject] = { score: g.score!, letter: g.grade_letter }
     }
     return map
-  }, [allGrades, reportTerm])
+  }, [reportGrades, reportTerm])
 
   const studentRanking = useMemo(() => {
     const map: Record<string, { scores: number[]; grade: string; name: string }> = {}

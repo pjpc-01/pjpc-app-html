@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import React, { useState, useEffect } from "react"
 import { useParentPortal } from "@/hooks/useParentPortal"
@@ -128,7 +129,7 @@ export default function ParentPaymentsPage() {
                         <div className="flex flex-wrap gap-x-3 text-xs text-gray-500">
                           {inv.period && <span>{t("账期")} {inv.period}</span>}
                           {inv.dueDate && (
-                            <span className={due > 0 && String(inv.dueDate).slice(0, 10) < new Date().toISOString().slice(0, 10) ? "text-red-600" : ""}>
+                            <span className={due > 0 && String(inv.dueDate).slice(0, 10) < localDateKey() ? "text-red-600" : ""}>
                               {t("到期")} {String(inv.dueDate).slice(0, 10)}
                             </span>
                           )}

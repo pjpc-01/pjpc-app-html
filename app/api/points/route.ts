@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
       let card: any = null
       for (const v of variants.all) {
         const cardRes = await fetch(
-          `${PB_URL}/api/collections/nfc_cards/records?perPage=1&expand=studentId&filter=card_uid="${v}"`,
+          `${PB_URL}/api/collections/nfc_cards/records?perPage=1&expand=studentId&filter=${encodeURIComponent(`card_uid="${v}"`)}`,
           { headers: { Authorization: token } }
         ).then(r => r.json())
         if (cardRes.items?.length) {

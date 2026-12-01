@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getPocketBase, authenticateAdmin } from '@/lib/pocketbase'
+import { localDateKey } from '@/lib/date-utils'
 
 // 根据绩效评估调整薪资结构
 export async function POST(request: NextRequest) {
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
       eis_rate: structure.eis_rate,
       tax_rate: structure.tax_rate,
       salary_type: structure.salary_type,
-      effective_date: new Date().toISOString().split('T')[0],
+      effective_date: localDateKey(),
       status: 'active',
       notes: `基于绩效评估调整 - 评分: ${overallScore}/10, 调整类型: ${adjustment_type}`,
       created_by
@@ -77,7 +78,7 @@ export async function POST(request: NextRequest) {
     // 停用旧结构
     await pb.collection('teacher_salary_structures').update(structure.id, {
       status: 'inactive',
-      end_date: new Date().toISOString().split('T')[0]
+      end_date: localDateKey()
     })
 
     // 创建新结构

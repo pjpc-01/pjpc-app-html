@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useState } from "react"
 import PageLayout from "@/components/layouts/PageLayout"
@@ -38,7 +39,7 @@ export default function MyLeavePage() {
           end_date: end,
           reason,
           status: "pending",
-          applied_date: new Date().toISOString().slice(0, 10),
+          applied_date: localDateKey(),
         }),
       })
       if (!r.ok) {

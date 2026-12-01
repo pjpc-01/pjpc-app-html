@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
+import { getAdminToken } from '@/lib/pb-admin-token'
 
 export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
@@ -12,15 +13,8 @@ export async function GET(request: NextRequest) {
   const includeInactive = searchParams.get('includeInactive') === '1'
   
   try {
-    // Auth with local PocketBase
-    const authRes = await fetch('http://127.0.0.1:8090/api/collections/_superusers/auth-with-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identity: process.env.POCKETBASE_ADMIN_EMAIL || (process.env.POCKETBASE_ADMIN_EMAIL || process.env.ADMIN_EMAIL || '***REMOVED***'), password: process.env.POCKETBASE_ADMIN_PASSWORD || '' }),
-    })
-    const authData = await authRes.json()
-    const token = authData.token
-    if (!token) throw new Error('Auth failed')
+    // PB 管理员 token 统一走 lib/pb-admin-token（凭据只在那里读）
+    const token = await getAdminToken()
 
     // Build filter. 默认隐藏停职教师(status="inactive")，除非 includeInactive=1
     let filter = ''
@@ -80,14 +74,8 @@ export async function POST(request: NextRequest) {
     console.log('🔧 API: creating teacher from form data:', body)
 
     // Auth
-    const authRes = await fetch('http://127.0.0.1:8090/api/collections/_superusers/auth-with-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identity: process.env.POCKETBASE_ADMIN_EMAIL || (process.env.POCKETBASE_ADMIN_EMAIL || process.env.ADMIN_EMAIL || '***REMOVED***'), password: process.env.POCKETBASE_ADMIN_PASSWORD || '' }),
-    })
-    const authData = await authRes.json()
-    const token = authData.token
-    if (!token) throw new Error('Auth failed')
+    // PB 管理员 token 统一走 lib/pb-admin-token（凭据只在那里读）
+    const token = await getAdminToken()
 
     // Map form fields to PB teacher fields
     const get = (...keys: string[]) => {

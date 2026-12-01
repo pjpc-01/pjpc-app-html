@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -64,7 +65,7 @@ export default function DebtManagement() {
   const [payOpen, setPayOpen] = useState(false)
   const [payTarget, setPayTarget] = useState<Debt | null>(null)
   const [payments, setPayments] = useState<Payment[]>([])
-  const [payForm, setPayForm] = useState<any>({ date: new Date().toISOString().slice(0, 10), amount: "", note: "" })
+  const [payForm, setPayForm] = useState<any>({ date: localDateKey(), amount: "", note: "" })
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -90,7 +91,7 @@ export default function DebtManagement() {
 
   const openNew = () => {
     setEditing(null)
-    setForm({ name: "", type: "", principal: "", monthlyAmount: "", paymentDay: "", startDate: new Date().toISOString().slice(0, 10), dueDate: "", status: "active", note: "", voucher_no: "" })
+    setForm({ name: "", type: "", principal: "", monthlyAmount: "", paymentDay: "", startDate: localDateKey(), dueDate: "", status: "active", note: "", voucher_no: "" })
     setEditOpen(true)
   }
 
@@ -125,7 +126,7 @@ export default function DebtManagement() {
 
   const openPay = async (d: Debt) => {
     setPayTarget(d)
-    setPayForm({ date: new Date().toISOString().slice(0, 10), amount: d.monthlyAmount ? String(d.monthlyAmount) : "", note: "" })
+    setPayForm({ date: localDateKey(), amount: d.monthlyAmount ? String(d.monthlyAmount) : "", note: "" })
     setPayOpen(true)
     const r = await fetch(`/api/finance/debt-payments?debtId=${d.id}`, { cache: "no-store" })
     const j = await r.json()

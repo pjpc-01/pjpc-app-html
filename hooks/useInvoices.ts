@@ -3,6 +3,7 @@ import { round2, sumLines } from '@/lib/finance-calc'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchSecureData, createRecord, updateRecord, deleteRecord } from '@/lib/secure-api-client'
 import { toLocalMonthKey, defaultInvoiceDates } from "@/lib/utils"
+import { localDateKey } from '@/lib/date-utils'
 
 export interface Invoice {
   id: string
@@ -285,7 +286,7 @@ export const useInvoices = () => {
   }, [generateInvoicesForAllStudents])
 
   const checkOverdueInvoices = useCallback(async () => {
-    const today = new Date().toISOString().split('T')[0]
+    const today = localDateKey()
     const overdueInvoices = invoices.filter(invoice => 
       invoice.status === 'issued' && invoice.dueDate < today
     )

@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useState, useMemo, useEffect } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
@@ -442,7 +443,7 @@ export default function StudentManagementPage() {
         studentId: student.id,
         term: "Term 1",
         year: now.getFullYear(),
-        report_date: now.toISOString().split('T')[0],
+        report_date: localDateKey(now),
         growth_message: growthMessage,
         subjects,
         activities: [],

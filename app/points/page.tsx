@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
@@ -192,7 +193,7 @@ export default function PointsPage() {
   }
 
   const todayTotal = txLogs
-    .filter(l => l.created?.startsWith(new Date().toISOString().slice(0, 10)))
+    .filter(l => l.created?.startsWith(localDateKey()))
     .reduce((s, l) => s + l.amount, 0)
 
   return (

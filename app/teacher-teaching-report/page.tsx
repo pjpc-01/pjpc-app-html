@@ -1,4 +1,5 @@
 "use client"
+import { localDateKey } from '@/lib/date-utils'
 
 import { useState, useEffect, useCallback } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -127,7 +128,7 @@ const emptyReport = (teacherId: string, teacherName: string, center: string): Te
   teacher_name: teacherName,
   subject: "",
   grade: "",
-  date: new Date().toISOString().split("T")[0],
+  date: localDateKey(),
   assessment_period: "",
   teaching_content: "",
   progress_status: "",

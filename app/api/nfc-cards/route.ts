@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { normalizeCardUid, getCardUidSearchTerms } from '@/lib/utils'
 import { getAdminToken } from '@/lib/pb-admin-token'
+import { localDateKey } from '@/lib/date-utils'
 
 const PB_URL = 'http://127.0.0.1:8090'
 
@@ -117,7 +118,7 @@ export async function POST(request: NextRequest) {
       card_uid,
       status: 'active',
       type: personType,
-      issued_date: new Date().toISOString().split('T')[0],
+      issued_date: localDateKey(),
       notes: notes || '',
     }
 
