@@ -4,6 +4,7 @@ import { round2 } from '@/lib/finance-calc'
 import { buildInvoiceLines, resolveInvoicePeriod } from '@/lib/invoice-build'
 import { applyCreditsToInvoice } from '@/lib/credits'
 import { getAdminToken } from '@/lib/pb-admin-token'
+import { pbEsc } from '@/lib/pb-filter'
 
 // 定期账单自动生成 API
 // 为所有有活跃学生费用的学生生成当月账单
@@ -121,7 +122,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
 
     // 3. 获取所有未付清的旧 invoice（非本期，状态为 issued/partially_paid/overdue）
     const prevInvoicesRes = await fetch(
-      `${PB_URL}/api/collections/invoices/records?perPage=1000&filter=(period!="${period}"%26%26(status="issued"||status="partially_paid"||status="overdue"))`,
+      `${PB_URL}/api/collections/invoices/records?perPage=1000&filter=(period!="${pbEsc(period)}"%26%26(status="issued"||status="partially_paid"||status="overdue"))`,
       { headers }
     )
     // ⚠️ 必须排除 period 为空、以及已删除的 invoice：
@@ -187,7 +188,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
 
     // 5. 检查本月已存在的 invoice（避免重复）
     const existingInvoicesRes = await fetch(
-      `${PB_URL}/api/collections/invoices/records?perPage=500&filter=(period="${period}")`,
+      `${PB_URL}/api/collections/invoices/records?perPage=500&filter=(period="${pbEsc(period)}")`,
       { headers }
     )
     const existingInvoices = existingInvoicesRes.ok ? (await existingInvoicesRes.json()).items : []

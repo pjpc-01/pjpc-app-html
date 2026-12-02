@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
+import { pbEsc } from '@/lib/pb-filter'
 
 // 财务核对：只读接口
 // 目的：① 系统「财务核对」页面自己用 ② 给 principal-agent 一个只读通道（x-pjpc-read-token）
@@ -110,7 +111,7 @@ export async function GET(request: NextRequest) {
     if (view === 'invoice') {
       if (!no) return NextResponse.json({ success: false, error: '缺少 no 参数（发票号）' }, { status: 400 })
       const found = await pb(
-        `/api/collections/invoices/records?perPage=10&filter=${encodeURIComponent(`invoiceNumber="${no}"`)}`,
+        `/api/collections/invoices/records?perPage=10&filter=${encodeURIComponent(`invoiceNumber="${pbEsc(no)}"`)}`,
         token
       )
       const invs = found.items || []

@@ -1,3 +1,4 @@
+import { pbEsc } from '@/lib/pb-filter'
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /** 成就计算单源 —— /api/achievements 和 /api/student/home 共用，避免两边算出不同结果。 */
@@ -35,7 +36,7 @@ export async function computeEarned(token: string, sid: string) {
   const firstRedeem = await pbGet(token, 'reward_redemptions/records?perPage=1&sort=created')
   if (firstRedeem.items?.[0]?.student === sid) earned.add('first_redeem')
 
-  const logs = await pbGet(token, 'contribution_logs/records?perPage=500&filter=' + encodeURIComponent(`kind="donate" && student="${sid}"`))
+  const logs = await pbGet(token, 'contribution_logs/records?perPage=500&filter=' + encodeURIComponent(`kind="donate" && student="${pbEsc(sid)}"`))
   const contributed = (logs.items || []).reduce((a: number, x: any) => a + Number(x.points || 0), 0)
   if (contributed >= 100) earned.add('contributor_100')
   if (contributed >= 500) earned.add('contributor_500')
@@ -44,17 +45,17 @@ export async function computeEarned(token: string, sid: string) {
 
   let attendance = 0
   for (const key of [sid, code].filter(Boolean)) {
-    const att = await pbGet(token, 'student_attendance/records?perPage=1&fields=id&filter=' + encodeURIComponent(`student_id="${key}" && status="present"`))
+    const att = await pbGet(token, 'student_attendance/records?perPage=1&fields=id&filter=' + encodeURIComponent(`student_id="${pbEsc(key)}" && status="present"`))
     attendance = Math.max(attendance, Number(att.totalItems || 0))
   }
   if (attendance >= 30) earned.add('attendance_30')
 
-  const hw = await pbGet(token, 'homework_submissions/records?perPage=1&fields=id&filter=' + encodeURIComponent(`studentId="${sid}"`))
+  const hw = await pbGet(token, 'homework_submissions/records?perPage=1&fields=id&filter=' + encodeURIComponent(`studentId="${pbEsc(sid)}"`))
   const homework = Number(hw.totalItems || 0)
   if (homework >= 10) earned.add('homework_10')
 
   // 管理员手动授予的（student_achievements）
-  const manual = await pbGet(token, 'student_achievements/records?perPage=100&fields=achievement_code&filter=' + encodeURIComponent(`student="${sid}"`))
+  const manual = await pbGet(token, 'student_achievements/records?perPage=100&fields=achievement_code&filter=' + encodeURIComponent(`student="${pbEsc(sid)}"`))
   for (const m of manual.items || []) {
     if (m.achievement_code) earned.add(String(m.achievement_code))
   }

@@ -4,6 +4,7 @@ import { requirePermission } from '@/lib/role-perms'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { notify } from '@/lib/notify'
 import { getAchievementDefs, pbGet } from '@/lib/achievements'
+import { pbEsc } from '@/lib/pb-filter'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
     if (!def) return NextResponse.json({ success: false, error: '没有这个成就' }, { status: 404 })
 
     // 已经拿过就别重复发
-    const exist = await pbGet(token, `student_achievements/records?perPage=1&filter=${encodeURIComponent(`student="${sid}" && achievement_code="${code}"`)}`)
+    const exist = await pbGet(token, `student_achievements/records?perPage=1&filter=${encodeURIComponent(`student="${pbEsc(sid)}" && achievement_code="${pbEsc(code)}"`)}`)
     if ((exist.items || []).length > 0) {
       return NextResponse.json({ success: false, error: '这个学生已经有这个成就了' }, { status: 400 })
     }

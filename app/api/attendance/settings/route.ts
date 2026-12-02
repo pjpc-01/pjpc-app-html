@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { gradeCanon } from '@/lib/grades'
+import { pbEqParam } from '@/lib/pb-filter'
 
 const PB_URL = 'http://127.0.0.1:8090'
 
@@ -62,7 +63,7 @@ export async function GET(request: NextRequest) {
     const center = searchParams.get('center') || 'default'
 
     const res = await fetch(
-      `${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=center="${encodeURIComponent(center)}"`,
+      `${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center)}`,
       { headers: { Authorization: token } }
     ).then(r => r.json())
 
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest) {
     }
 
     const existing = await fetch(
-      `${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=center="${encodeURIComponent(center)}"`,
+      `${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center)}`,
       { headers: { Authorization: token } }
     ).then(r => r.json())
 

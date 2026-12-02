@@ -3,6 +3,7 @@ import { requireRoles } from '@/lib/api-auth'
 import { requirePermission } from '@/lib/role-perms'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { pbGet, refundItemContributions, releaseItemContributions } from '@/lib/contribution'
+import { pbEsc } from '@/lib/pb-filter'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
@@ -49,7 +50,7 @@ export async function DELETE(request: NextRequest) {
         if (donated > 0) {
           const d = await pbGet(
             token,
-            `contribution_logs/records?perPage=200&filter=${encodeURIComponent(`item="${id}" && kind="donate"`)}`
+            `contribution_logs/records?perPage=200&filter=${encodeURIComponent(`item="${pbEsc(id)}" && kind="donate"`)}`
           )
           donors = new Set((d.items || []).map((x: any) => x.student)).size
         }
@@ -65,7 +66,7 @@ export async function DELETE(request: NextRequest) {
       } else {
         const d = await pbGet(
           token,
-          `reward_redemptions/records?perPage=200&filter=${encodeURIComponent(`item="${id}" && status="pending"`)}`
+          `reward_redemptions/records?perPage=200&filter=${encodeURIComponent(`item="${pbEsc(id)}" && status="pending"`)}`
         )
         const n = (d.items || []).length
         if (n > 0) {
@@ -167,7 +168,7 @@ export async function PATCH(request: NextRequest) {
       }
       const released = await pbGet(
         token,
-        `contribution_logs/records?perPage=20&filter=${encodeURIComponent(`item="${id}" && kind="donate" && status != "pending"`)}`
+        `contribution_logs/records?perPage=20&filter=${encodeURIComponent(`item="${pbEsc(id)}" && kind="donate" && status != "pending"`)}`
       )
       if ((released.items || []).length > 0) {
         return NextResponse.json({

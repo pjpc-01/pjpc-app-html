@@ -4,6 +4,7 @@ import { generateIdentifierVariants } from '@/lib/uid-normalizer'
 import { applyPoints } from '@/lib/points'
 import { validatePointsDelta } from '@/lib/points-guard'
 import { getAdminToken } from '@/lib/pb-admin-token'
+import { pbEsc } from '@/lib/pb-filter'
 
 const PB_URL = 'http://127.0.0.1:8090'
 
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
       let card: any = null
       for (const v of variants.all) {
         const cardRes = await fetch(
-          `${PB_URL}/api/collections/nfc_cards/records?perPage=1&expand=studentId&filter=${encodeURIComponent(`card_uid="${v}"`)}`,
+          `${PB_URL}/api/collections/nfc_cards/records?perPage=1&expand=studentId&filter=${encodeURIComponent(`card_uid="${pbEsc(v)}"`)}`,
           { headers: { Authorization: token } }
         ).then(r => r.json())
         if (cardRes.items?.length) {

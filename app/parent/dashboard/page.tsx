@@ -23,6 +23,7 @@ import {
 import { useLanguage } from "@/contexts/language-context"
 import Link from "next/link"
 import PageHelpButton from "@/components/help/PageHelpButton"
+import { pbEsc } from '@/lib/pb-filter'
 
 function ChildCard({ child }: { child: any }) {
   const { t } = useLanguage()
@@ -33,7 +34,7 @@ function ChildCard({ child }: { child: any }) {
   useEffect(() => {
     let alive = true
     fetch(
-      `/api/pocketbase-proxy/api/collections/student_attendance/records?perPage=30&sort=-date&filter=${encodeURIComponent(`student_id="${child.id}"`)}`
+      `/api/pocketbase-proxy/api/collections/student_attendance/records?perPage=30&sort=-date&filter=${encodeURIComponent(`student_id="${pbEsc(child.id)}"`)}`
     )
       .then((r) => r.json())
       .then((d) => {

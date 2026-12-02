@@ -83,6 +83,7 @@ import StudentDetails from "../student/StudentDetails"
 import StudentList from "../student/StudentList"
 import AdvancedFilters from "../student/AdvancedFilters"
 import StudentAnalytics from "../student/StudentAnalytics"
+import { pbEsc } from '@/lib/pb-filter'
 
 // 学生头像文件名 → 走代理的文件 URL（页面里原来直接引用了不存在的函数名）
 const studentAvatarUrl = (st: any): string | undefined => {
@@ -395,7 +396,7 @@ export default function StudentManagementPage() {
   const handleViewReport = async (student: Student) => {
     // Check if a report already exists for this student
     try {
-      const res = await fetch(`/api/pocketbase-proxy/api/collections/student_reports/records?filter=(studentId="${student.id}")&sort=-year&perPage=1`)
+      const res = await fetch(`/api/pocketbase-proxy/api/collections/student_reports/records?filter=(studentId="${pbEsc(student.id)}")&sort=-year&perPage=1`)
       const data = await res.json()
       if (data.items && data.items.length > 0) {
         router.push(`/student-report/${data.items[0].id}`)

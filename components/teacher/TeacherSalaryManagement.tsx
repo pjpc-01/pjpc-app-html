@@ -47,6 +47,8 @@ import { formatDate } from "@/lib/utils"
 import { toast } from "sonner"
 import { downloadPayslipPDF, generatePayslipPDF, generatePayslipHTML } from "@/lib/pdf-generator"
 import PayslipSettingsManager, { type PayslipSettingsPreset } from "@/app/components/report/PayslipSettingsManager"
+import SalaryOverview from "@/components/teacher/salary/SalaryOverview"
+import SalaryDeleteDialogs from "@/components/teacher/salary/SalaryDeleteDialogs"
 
 const formatCurrency = (amount: number) => {
   return `RM ${(amount || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -1157,131 +1159,12 @@ export default function TeacherSalaryManagement() {
         </Button>
       </div>
 
-      {/* 统计卡片 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-        {/* 本月（当前月）应发薪资 —— 按薪资结构总额计算 */}
-        <Card className="border-blue-200 bg-blue-50/40">
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Calendar className="h-8 w-8 text-blue-600" />
-              <div className="ml-4 min-w-0">
-                <p className="text-sm font-medium text-gray-600">{t("本月应发薪资（按结构）")}</p>
-                <p className="text-2xl font-bold text-blue-700">
-                  {monthlyExpected.loading ? '计算中...' : formatCurrency(monthlyExpected.total)}
-                </p>
-                <p className="text-[11px] text-gray-500 mt-0.5">
-                  {t("月薪")} {monthlyExpected.monthlyCount} {t("人")} {formatCurrency(monthlyExpected.monthly)} {t("· 时薪")} {monthlyExpected.hourlyCount} {t("人")} {formatCurrency(monthlyExpected.hourly)}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <DollarSign className="h-8 w-8 text-green-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{t("总薪资支出")}</p>
-                <p className="text-2xl font-bold text-gray-900">{formatCurrency(stats.totalGrossSalary)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Calculator className="h-8 w-8 text-blue-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{t("净薪资支出")}</p>
-                <p className="text-2xl font-bold text-gray-900">{formatCurrency(stats.totalNetSalary)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <TrendingUp className="h-8 w-8 text-purple-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{t("平均薪资")}</p>
-                <p className="text-2xl font-bold text-gray-900">{formatCurrency(stats.averageSalary)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <FileText className="h-8 w-8 text-orange-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{t("薪资记录数")}</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.recordCount}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 全局薪资参数设置 */}
-      <Card className="mb-6 border-blue-200 bg-blue-50/30">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Settings className="h-4 w-4" />
-            {t("薪资参数设置")}
-          </CardTitle>
-          <CardDescription>{t("设置 EPF、SOCSO、EIS、所得税等默认扣款比率，新建薪资结构时自动应用")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div>
-              <Label htmlFor="global_epf">{t("EPF 雇员比率 (%)")}</Label>
-              <Input
-                id="global_epf"
-                type="number"
-                step="0.1"
-                min="0"
-                max="100"
-                value={(globalRates.epf * 100).toFixed(1)}
-                onChange={(e) => updateGlobalRates({ epf: (parseFloat(e.target.value) || 0) / 100 })}
-                className="bg-white"
-              />
-              <p className="text-xs text-gray-500 mt-1">{t("雇员公积金")}</p>
-            </div>
-            <div>
-              <Label htmlFor="global_tax">{t("PCB 税率 (%)")}</Label>
-              <Input
-                id="global_tax"
-                type="number"
-                step="0.1"
-                min="0"
-                max="100"
-                value={(globalRates.tax * 100).toFixed(1)}
-                onChange={(e) => updateGlobalRates({ tax: (parseFloat(e.target.value) || 0) / 100 })}
-                className="bg-white"
-              />
-              <p className="text-xs text-gray-500 mt-1">{t("每月预扣税（0=不扣）")}</p>
-            </div>
-            <div>
-              <Label htmlFor="global_epf_employer">{t("EPF 雇主比率 (%)")}</Label>
-              <Input
-                id="global_epf_employer"
-                type="number"
-                step="0.1"
-                min="0"
-                max="100"
-                value={(globalRates.epf_employer * 100).toFixed(1)}
-                onChange={(e) => updateGlobalRates({ epf_employer: (parseFloat(e.target.value) || 0) / 100 })}
-                className="bg-white"
-              />
-              <p className="text-xs text-gray-500 mt-1">{t("雇主公积金")}</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <SalaryOverview
+        monthlyExpected={monthlyExpected}
+        stats={stats}
+        globalRates={globalRates}
+        updateGlobalRates={updateGlobalRates}
+      />
 
       {/* 薪资结构 */}
       <section id="structures">
@@ -2389,181 +2272,47 @@ export default function TeacherSalaryManagement() {
         </DialogContent>
       </Dialog>
 
-      {/* 删除薪资结构确认对话框 */}
-      <Dialog open={isStructureDeleteDialogOpen} onOpenChange={(open) => {
-        if (!open) handleCancelDeleteStructure()
-      }}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
-              <Trash2 className="h-5 w-5" />
-              {t("确认删除薪资结构")}
-            </DialogTitle>
-            <DialogDescription>
-              <div className="space-y-2 mt-2">
-                <p>{t("确定要删除这个薪资结构吗？此操作不可撤销。")}</p>
-                <p className="text-xs text-red-500">{t("⚠️ 相关教师的薪资计算将受到此操作影响。")}</p>
-              </div>
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="flex justify-end gap-2 pt-4">
-            <Button variant="outline" onClick={handleCancelDeleteStructure}>
-              {t("取消")}
-            </Button>
-            <Button variant="destructive" onClick={handleConfirmDeleteStructure}>
-              {t("删除")}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* 删除薪资记录确认对话框 */}
-      <Dialog open={isRecordDeleteDialogOpen} onOpenChange={(open) => {
-        if (!open) handleCancelDeleteRecord()
-      }}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
-              <Trash2 className="h-5 w-5" />
-              {t("确认删除薪资记录")}
-            </DialogTitle>
-            <DialogDescription>
-              <div className="space-y-2 mt-2">
-                <p>{t("确定要删除这条薪资记录吗？此操作不可撤销。")}</p>
-                <p className="text-xs text-red-500">{t("⚠️ 已删除的薪资记录将无法恢复。")}</p>
-              </div>
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="flex justify-end gap-2 pt-4">
-            <Button variant="outline" onClick={handleCancelDeleteRecord}>
-              {t("取消")}
-            </Button>
-            <Button variant="destructive" onClick={handleConfirmDeleteRecord}>
-              {t("删除")}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Batch Delete Structures Dialog */}
-      <Dialog open={isStructureBatchDeleteOpen} onOpenChange={setIsStructureBatchDeleteOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
-              <Trash2 className="h-5 w-5" />
-              {t("批量删除薪资结构")}
-            </DialogTitle>
-            <DialogDescription>
-              <div className="space-y-2 mt-2">
-                <p className="text-sm">
-                  {t("确定要删除选中的")} <span className="font-bold text-red-600">{structureSelectedIds.size}</span> {t("条薪资结构吗？")}
-                </p>
-                <div className="bg-red-50 border border-red-200 rounded-md p-3 max-h-40 overflow-y-auto">
-                  <ul className="text-xs space-y-0.5">
-                    {[...structureSelectedIds].map(id => {
-                      const s = salaryStructures.find(st => st.id === id)
-                      return s ? (
-                        <li key={id} className="text-red-700">
-                          • {s.expand?.teacher_id?.name || s.teacher_id} — {formatCurrency(s.base_salary)} ({s.salary_type === 'monthly' ? '月薪' : s.salary_type === 'hourly' ? '时薪' : '佣金'})
-                        </li>
-                      ) : null
-                    })}
-                  </ul>
-                </div>
-                <p className="text-xs text-red-500 mt-2">{t("⚠️ 此操作不可撤销！")}</p>
-              </div>
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="flex justify-end gap-2 pt-4">
-            <Button 
-              variant="outline" 
-              onClick={() => setIsStructureBatchDeleteOpen(false)}
-              disabled={isStructureBatchDeleting}
-            >
-              {t("取消")}
-            </Button>
-            <Button 
-              variant="destructive" 
-              onClick={handleBatchDeleteStructures}
-              disabled={isStructureBatchDeleting}
-            >
-              {isStructureBatchDeleting ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  {t("删除中...")}
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  {t("删除")} {structureSelectedIds.size} {t("条薪资结构")}
-                </>
-              )}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Batch Delete Records Dialog */}
-      <Dialog open={isRecordBatchDeleteOpen} onOpenChange={setIsRecordBatchDeleteOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
-              <Trash2 className="h-5 w-5" />
-              {t("批量删除薪资记录")}
-            </DialogTitle>
-            <DialogDescription>
-              <div className="space-y-2 mt-2">
-                <p className="text-sm">
-                  {t("确定要删除选中的")} <span className="font-bold text-red-600">{recordSelectedIds.size}</span> {t("条薪资记录吗？")}
-                </p>
-                <div className="bg-red-50 border border-red-200 rounded-md p-3 max-h-40 overflow-y-auto">
-                  <ul className="text-xs space-y-0.5">
-                    {[...recordSelectedIds].map(id => {
-                      const r = salaryRecords.find(rec => rec.id === id)
-                      return r ? (
-                        <li key={id} className="text-red-700">
-                          • {r.expand?.teacher_id?.name || r.teacher_id} — {r.year}{t("年")}{r.month}{t("月 (")}{formatCurrency(r.net_salary)})
-                        </li>
-                      ) : null
-                    })}
-                  </ul>
-                </div>
-                <p className="text-xs text-red-500 mt-2">{t("⚠️ 此操作不可撤销！")}</p>
-              </div>
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="flex justify-end gap-2 pt-4">
-            <Button 
-              variant="outline" 
-              onClick={() => setIsRecordBatchDeleteOpen(false)}
-              disabled={isRecordBatchDeleting}
-            >
-              {t("取消")}
-            </Button>
-            <Button 
-              variant="destructive" 
-              onClick={handleBatchDeleteRecords}
-              disabled={isRecordBatchDeleting}
-            >
-              {isRecordBatchDeleting ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  {t("删除中...")}
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  {t("删除")} {recordSelectedIds.size} {t("条薪资记录")}
-                </>
-              )}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <SalaryDeleteDialogs
+        structureDelete={{
+          open: isStructureDeleteDialogOpen,
+          onCancel: handleCancelDeleteStructure,
+          onConfirm: handleConfirmDeleteStructure,
+        }}
+        recordDelete={{
+          open: isRecordDeleteDialogOpen,
+          onCancel: handleCancelDeleteRecord,
+          onConfirm: handleConfirmDeleteRecord,
+        }}
+        structureBatch={{
+          open: isStructureBatchDeleteOpen,
+          onOpenChange: setIsStructureBatchDeleteOpen,
+          count: structureSelectedIds.size,
+          deleting: isStructureBatchDeleting,
+          onConfirm: handleBatchDeleteStructures,
+          labels: [...structureSelectedIds]
+            .map(id => {
+              const s = salaryStructures.find(st => st.id === id)
+              if (!s) return ''
+              const typeLabel = s.salary_type === 'monthly' ? '月薪' : s.salary_type === 'hourly' ? '时薪' : '佣金'
+              return `${s.expand?.teacher_id?.name || s.teacher_id} — ${formatCurrency(s.base_salary)} (${typeLabel})`
+            })
+            .filter(Boolean),
+        }}
+        recordBatch={{
+          open: isRecordBatchDeleteOpen,
+          onOpenChange: setIsRecordBatchDeleteOpen,
+          count: recordSelectedIds.size,
+          deleting: isRecordBatchDeleting,
+          onConfirm: handleBatchDeleteRecords,
+          labels: [...recordSelectedIds]
+            .map(id => {
+              const r = salaryRecords.find(rec => rec.id === id)
+              if (!r) return ''
+              return `${r.expand?.teacher_id?.name || r.teacher_id} — ${r.year}${t("年")}${r.month}${t("月 (")}${formatCurrency(r.net_salary)})`
+            })
+            .filter(Boolean),
+        }}
+      />
     </div>
   )
 }

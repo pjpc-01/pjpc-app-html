@@ -2,6 +2,7 @@ import { roleHas } from '@/lib/role-perms'
 import { getAdminTokenOrNull } from '@/lib/pb-admin-token'
 import { rateLimit, clientIp } from '@/lib/rate-limit'
 import { NextRequest, NextResponse } from 'next/server'
+import { pbEsc } from '@/lib/pb-filter'
 
 const POCKETBASE_URL = 'http://127.0.0.1:8090'
 
@@ -282,7 +283,7 @@ async function getParentScope(email: string): Promise<ParentScope> {
   const auth = { Authorization: `Bearer ${tok}` }
   try {
     const pr = await fetch(
-      `${POCKETBASE_URL}/api/collections/parents/records?perPage=1&filter=${encodeURIComponent(`email="${email.replace(/"/g, '')}"`)}`,
+      `${POCKETBASE_URL}/api/collections/parents/records?perPage=1&filter=${encodeURIComponent(`email="${pbEsc(email.replace(/"/g, ''))}"`)}`,
       { headers: auth },
     )
     if (!pr.ok) return null
@@ -290,7 +291,7 @@ async function getParentScope(email: string): Promise<ParentScope> {
     if (!parent) return null
 
     const sr = await fetch(
-      `${POCKETBASE_URL}/api/collections/student_parents/records?perPage=200&filter=${encodeURIComponent(`parentId="${parent.id}"`)}`,
+      `${POCKETBASE_URL}/api/collections/student_parents/records?perPage=200&filter=${encodeURIComponent(`parentId="${pbEsc(parent.id)}"`)}`,
       { headers: auth },
     )
     if (!sr.ok) return { parentId: parent.id, childIds: [], invoiceIds: [] }
