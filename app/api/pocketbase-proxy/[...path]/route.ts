@@ -2,6 +2,7 @@ import { roleHas } from '@/lib/role-perms'
 import { getAdminTokenOrNull } from '@/lib/pb-admin-token'
 import { rateLimit, clientIp } from '@/lib/rate-limit'
 import { NextRequest, NextResponse } from 'next/server'
+import { getParentScope } from '@/lib/parent-scope'
 import { pbEsc } from '@/lib/pb-filter'
 
 const POCKETBASE_URL = 'http://127.0.0.1:8090'
@@ -274,43 +275,9 @@ const PARENT_SCOPE_FIELD: Record<string, string> = {
 /** 家长可以整表读的公共数据（课程/中心/活动这类不含个人隐私） */
 const PARENT_OPEN_READ = new Set(['courses', 'centers', 'activities', 'report_settings', 'course_time_slots'])
 
-type ParentScope = { parentId: string; childIds: string[]; invoiceIds: string[] } | null
-
-async function getParentScope(email: string): Promise<ParentScope> {
-  if (!email) return null
-  const tok = await getAdminTokenOrNull()
-  if (!tok) return null
-  const auth = { Authorization: `Bearer ${tok}` }
-  try {
-    const pr = await fetch(
-      `${POCKETBASE_URL}/api/collections/parents/records?perPage=1&filter=${encodeURIComponent(`email="${pbEsc(email.replace(/"/g, ''))}"`)}`,
-      { headers: auth },
-    )
-    if (!pr.ok) return null
-    const parent = (await pr.json())?.items?.[0]
-    if (!parent) return null
-
-    const sr = await fetch(
-      `${POCKETBASE_URL}/api/collections/student_parents/records?perPage=200&filter=${encodeURIComponent(`parentId="${pbEsc(parent.id)}"`)}`,
-      { headers: auth },
-    )
-    if (!sr.ok) return { parentId: parent.id, childIds: [], invoiceIds: [] }
-    const childIds = ((await sr.json())?.items || [])
-      .map((x: any) => String(x.studentId || ''))
-      .filter(Boolean)
-    if (childIds.length === 0) return { parentId: parent.id, childIds: [], invoiceIds: [] }
-
-    const childFilter = childIds.map((id: string) => `studentId="${id}"`).join('||')
-    const ir = await fetch(
-      `${POCKETBASE_URL}/api/collections/invoices/records?perPage=500&fields=id&filter=${encodeURIComponent(`(${childFilter}) && status!="cancelled" && deleted!=true`)}`,
-      { headers: auth },
-    )
-    const invoiceIds = ir.ok ? ((await ir.json())?.items || []).map((x: any) => String(x.id)) : []
-    return { parentId: parent.id, childIds, invoiceIds }
-  } catch {
-    return null
-  }
-}
+// 家长账号 → 家长资料 → 孩子 → 发票，解析逻辑统一在 lib/parent-scope.ts
+// （2026-12-02：以前只按 parents.email 查，而 117 个家长账号里有 75 个是
+//  「手机号@parent.pjpc」、parents.email 是空的 → 查不到 → 全部 403。现在带手机号兜底。）
 
 /** 把「属于我孩子」的条件拼进查询串 */
 function withScopeFilter(pbPath: string, search: string, expr: string): string {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getPocketBase } from '@/lib/pocketbase'
 import { authenticateAdmin } from '@/lib/auth-utils'
 import { requireRoles } from '@/lib/api-auth'
+import { getParentScope } from '@/lib/parent-scope'
 import { roleHas } from '@/lib/role-perms'
 
 const ALL_ROLES = ['admin', 'teacher', 'office_admin', 'student', 'parent']
@@ -34,11 +35,13 @@ export async function GET(request: NextRequest) {
     const kiosk = isKiosk(request)
     let role = 'kiosk'
     let selfStudentId = ''
+    let accountEmail = ''
     if (!kiosk) {
       const gate = await requireRoles(request, ALL_ROLES)
       if ('error' in gate) return gate.error
       role = gate.session.role
       selfStudentId = String(gate.session.studentId || '')
+      accountEmail = String(gate.session.email || '')
       // 有账号的老师/行政：要「学生请假（审批）」这个开关
       if (['teacher', 'office_admin'].includes(role) && !(await roleHas(role, 'education.student_leave'))) {
         return NextResponse.json({ success: false, error: '没有权限：学生请假（审批）' }, { status: 403 })
@@ -58,6 +61,21 @@ export async function GET(request: NextRequest) {
     if (role === 'student') studentId = selfStudentId
     if (role === 'student' && !studentId) {
       return NextResponse.json({ success: true, data: [], total: 0, page: 1, totalPages: 0 })
+    }
+
+    // 家长只能看自己孩子的请假：以前 role=parent 完全没管住，带上别人的
+    // student_id 就能读到别人孩子的请假记录（连同展开的学生档案）
+    let parentChildIds: string[] | null = null
+    if (role === 'parent') {
+      const scope = await getParentScope(accountEmail)
+      parentChildIds = scope?.childIds || []
+      if (parentChildIds.length === 0) {
+        return NextResponse.json({ success: true, data: [], total: 0, page: 1, totalPages: 0 })
+      }
+      if (studentId && !parentChildIds.includes(String(studentId))) {
+        return NextResponse.json({ success: false, error: '只能查看自己孩子的请假' }, { status: 403 })
+      }
+      if (!studentId) studentId = parentChildIds[0]
     }
     const status = searchParams.get('status')
     const year = searchParams.get('year')
@@ -101,12 +119,14 @@ export async function POST(request: NextRequest) {
     const kiosk = isKiosk(request)
     let role = 'kiosk'
     let selfStudentId = ''
+    let accountEmail = ''
     if (!kiosk) {
       const gate = await requireRoles(request, ALL_ROLES)
       if ('error' in gate) return gate.error
       role = gate.session.role
       selfStudentId = String(gate.session.studentId || '')
-      if (role !== 'student') {
+      accountEmail = String(gate.session.email || '')
+      if (role !== 'student' && role !== 'parent') {
         const staff = await guardStaff(request)
         if ('error' in staff) return staff.error
       }
@@ -118,9 +138,17 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { student_id, leave_type, start_date, end_date, reason, status, notes } = body
 
-    // 学生只能提交自己的请假，状态固定 pending 之外也要跟自己的 id 一致
+    // 学生只能提交自己的请假
     if (role === 'student' && String(student_id || '') !== selfStudentId) {
       return NextResponse.json({ success: false, error: '只能提交自己的请假' }, { status: 403 })
+    }
+    // 家长只能替自己的孩子请假（以前 role=parent 走到 guardStaff 直接被 403，等于家长端请不了假）
+    if (role === 'parent') {
+      const scope = await getParentScope(accountEmail)
+      const childIds = scope?.childIds || []
+      if (!childIds.includes(String(student_id || ''))) {
+        return NextResponse.json({ success: false, error: '只能替自己的孩子请假' }, { status: 403 })
+      }
     }
     if (!student_id || !start_date || !end_date) {
       return NextResponse.json({ success: false, error: '缺少必需字段: student_id / start_date / end_date' }, { status: 400 })

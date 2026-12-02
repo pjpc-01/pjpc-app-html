@@ -21,7 +21,7 @@ const STATUS_MAP: Record<string, { label: string; color: "default" | "secondary"
 
 export default function ParentPaymentsPage() {
   const { t } = useLanguage()
-  const { children, loading } = useParentPortal()
+  const { children, loading, error: portalError } = useParentPortal()
   const searchParams = useSearchParams()
   const childId = searchParams?.get("child")
 
@@ -95,7 +95,12 @@ export default function ParentPaymentsPage() {
       </div>
       <p className="text-gray-500">{t("查看孩子的学费缴纳情况")}</p>
 
-      {fetching ? (
+      {portalError ? (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{portalError}</AlertDescription>
+        </Alert>
+      ) : fetching ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
         </div>

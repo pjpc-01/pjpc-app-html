@@ -3,6 +3,8 @@
  * 页面把中文包进 t("...") 即可，查不到就原样返回中文，绝不露键名。
  */
 export const ZH_TO_EN: Record<string, string> = {
+  "请假申请已提交并生效": "Leave request submitted and in effect",
+  "为孩子提交请假申请，提交后立即生效": "Submit a leave request for your child; it takes effect immediately",
   "这张票已经收满了，再收一笔会变成多收（自动转成下期抵扣）。如果不是家长真的多付，别在这里改金额。": "This invoice is already fully paid. Collecting more becomes an overpayment (auto-carried to next period). Only change the amount here if the parent really paid extra.",
   "已结转": "Carried Forward",
   "未缴": "Unpaid",

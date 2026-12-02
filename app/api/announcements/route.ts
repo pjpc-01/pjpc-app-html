@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic'
 // 公告数据源统一为 activities 集合（PB 没有 announcements 表）。
 // TV 看板 / 教育概览都从 activities 读活动与公告。
 export async function GET(request: NextRequest) {
-  const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
+  // parent 也要读：家长端「公告」页就是打这个接口，不加家长等于那页永远空白
+  const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin', 'parent'])
   if ('error' in gate) return gate.error
   try {
     const pb = await getPocketBase()
@@ -29,7 +30,13 @@ export async function GET(request: NextRequest) {
       sort: '-date',
     })
 
-    const items = acts.items.map((a: any) => ({
+    // 家长只看公告类：activities 里同时存着「预约参观」这类招生记录，
+    // 带的是别人的姓名和电话，推给家长既是内容错也是隐私问题。
+    const visible = gate.session.role === 'parent'
+      ? acts.items.filter((a: any) => String(a.category || '').trim() && String(a.category) !== '其他')
+      : acts.items
+
+    const items = visible.map((a: any) => ({
       id: a.id,
       title: a.title || '',
       content: a.description || '',
@@ -61,7 +68,8 @@ export async function GET(request: NextRequest) {
 
 // 新建公告 = 新建活动（写入 activities）
 export async function POST(request: NextRequest) {
-  const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
+  // parent 也要读：家长端「公告」页就是打这个接口，不加家长等于那页永远空白
+  const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin', 'parent'])
   if ('error' in gate) return gate.error
   try {
     const pb = await getPocketBase()
