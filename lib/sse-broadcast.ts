@@ -4,9 +4,15 @@ import { authenticateAdmin } from '@/lib/auth-utils'
 // 全局连接管理
 const connections = new Set<ReadableStreamDefaultController>()
 
-// 注册 SSE 连接
+// 并发上限：这个端点是公开可连的，浏览器每开一个标签就占一条流。
+// 没有上限时被反复刷新或外部脚本狂连会把连接堆在内存里，而且每次连接都会触发
+// 一次 checkForUpdates()（admin 登录 + 两次 PB 查询）→ 等于给外部一个放大器。
+const MAX_CONNECTIONS = 40
+
 export function registerSSEConnection(controller: ReadableStreamDefaultController) {
+  if (connections.size >= MAX_CONNECTIONS) return false
   connections.add(controller)
+  return true
 }
 
 // 移除 SSE 连接
@@ -20,7 +26,14 @@ export function getConnectionCount(): number {
 }
 
 // 检查数据更新并广播
+let lastCheckAt = 0
+const MIN_CHECK_INTERVAL_MS = 8000
+
 export async function checkForUpdates() {
+  // 同一秒内被十几个客户端同时触发时，只跑一次（每次都要 admin 登录 + 两次 PB 查询）
+  const now = Date.now()
+  if (now - lastCheckAt < MIN_CHECK_INTERVAL_MS) return
+  lastCheckAt = now
   try {
     console.log('[SSE] 检查数据更新...')
     

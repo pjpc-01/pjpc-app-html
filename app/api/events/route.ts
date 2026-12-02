@@ -7,8 +7,13 @@ export async function GET(request: NextRequest) {
   // 创建Server-Sent Events流
   const stream = new ReadableStream({
     start(controller) {
+      // 超过并发上限就直接回一条提示，不再占用连接、也不再触发 checkForUpdates
+      if (!registerSSEConnection(controller)) {
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'rejected', message: '连接数已满' })}\n\n`))
+        controller.close()
+        return
+      }
       console.log('[SSE] 客户端连接成功')
-      registerSSEConnection(controller)
       
       // 发送连接确认
       const connectData = {
