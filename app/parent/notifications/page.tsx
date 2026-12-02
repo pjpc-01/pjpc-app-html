@@ -86,7 +86,7 @@ export default function ParentNotificationsPage() {
                     </p>
                     <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
                       <Calendar className="h-3 w-3" />
-                      {new Date(ann.created).toLocaleDateString("zh-CN")}
+                      {new Date(ann.date || ann.created || Date.now()).toLocaleDateString("zh-CN")}
                       {ann.centerId && <span>· {ann.centerName || ""}</span>}
                     </div>
                   </div>

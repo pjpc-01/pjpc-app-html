@@ -355,6 +355,10 @@ export default function PaymentManagement() {
       const remaining = selectedInvoice.totalAmount - calculatePaidAmount(selectedInvoiceId)
       if (remaining > 0) {
         setPaymentAmount(String(remaining))
+      } else {
+        // 收满了必须清空，否则会把上一张票的金额留在输入框里，
+        // 手一快就多收一笔（多收会转成下期抵扣，但没必要制造）
+        setPaymentAmount("")
       }
     }
   }, [selectedInvoiceId])
@@ -508,6 +512,14 @@ export default function PaymentManagement() {
                       RM {(selectedInvoice ? selectedInvoice.totalAmount - calculatePaidAmount(selectedInvoiceId) : 0).toLocaleString()}
                     </span>
                   </div>
+                  {selectedInvoice && selectedInvoice.totalAmount - calculatePaidAmount(selectedInvoiceId) <= 0 && (
+                    <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 p-2">
+                      <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+                      <p className="text-xs text-amber-800">
+                        {t("这张票已经收满了，再收一笔会变成多收（自动转成下期抵扣）。如果不是家长真的多付，别在这里改金额。")}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

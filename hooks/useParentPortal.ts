@@ -33,6 +33,9 @@ export function useParentPortal(): PortalData {
 
   const fetchChildren = useCallback(async () => {
     if (!user?.id) {
+      // 没登录就别显示「暂无孩子信息」——那会让家长以为孩子没登记，其实是掉登录了
+      setError('登录已过期，请重新登录')
+      setChildren([])
       setLoading(false)
       return
     }
@@ -41,8 +44,35 @@ export function useParentPortal(): PortalData {
     setError(null)
 
     try {
-      // 1. Find parent record linked to this user
-      // 注意：parents 集合没有 userId 字段（原写法 filter=userId='...' 恒 400）→ 改用 email 关联
+      // 统一走服务端解析（邮箱查不到会用手机号兜底）：
+      // 以前这里自己拼 parents?filter=email=…，而 117 个家长账号里 75 个是
+      // 「手机号@parent.pjpc」、parents.email 为空 → 拿不到孩子 → 全站空白。
+      const meRes = await fetch('/api/parent/me')
+      const me = await meRes.json().catch(() => null)
+      if (meRes.ok && me?.success) {
+        setParentId(me.parentId || '')
+        setParentName(me.parentName || userProfile?.name || '')
+        setChildren(Array.isArray(me.children) ? me.children : [])
+        setLoading(false)
+        return
+      }
+      if (meRes.status === 401) {
+        // 登录过期：以前这里会继续往下走，最后显示「暂无孩子信息，请联系管理员关联」，
+        // 家长以为孩子没登记，其实是掉登录了
+        setError('登录已过期，请重新登录')
+        setChildren([])
+        setLoading(false)
+        return
+      }
+      if (meRes.status === 403 || meRes.status === 400) {
+        // 服务端已经说清楚「没绑定家长资料 / 没关联孩子」，照原话说给用户看
+        setError(me?.error || '这个账号还没绑定家长资料，请联系中心')
+        setChildren([])
+        setLoading(false)
+        return
+      }
+
+      // 兜底：接口异常时退回原来的浏览器端查法
       const parentFilter = user.email ? `email="${user.email}"` : `name="${userProfile?.name || ''}"`
       const parentRes = await fetch(
         `/api/pocketbase-proxy/api/collections/parents/records?filter=${encodeURIComponent(parentFilter)}&perPage=1`

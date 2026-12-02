@@ -292,3 +292,62 @@ export async function creditTotalForStudent(studentId: string, token?: string): 
   const list = await availableCredits(studentId, token)
   return round2(list.reduce((s, c) => s + c.remaining, 0))
 }
+
+
+/**
+ * 补抵：把「票已经开出去了，钱才记进抵扣」这种情况补上。
+ *
+ * 开票那一刻会自动抵（applyCreditsToInvoice），但如果抵扣是开票之后才记账的
+ * （家长按原价付款 → 记 student_credits 时票已经发出去好几天了），就没有任何东西
+ * 会回头去抵 —— 2026-12 就是这样积了 5 笔 RM628。
+ *
+ * 规则（刻意保守，只碰完全没有收款痕迹的票）：
+ *  - 只抵 status = "issued"（一分钱都没收过）的票；partially_paid / paid 一律不碰
+ *  - 只抵账期 >= 抵扣来源账期的票（不回头改历史月份）
+ *  - 一个学生只抵最早那一张未付票，剩下的留着下个月
+ */
+export async function sweepUnusedCredits(token?: string): Promise<{
+  applied: number
+  details: { studentName: string; invoiceNumber: string; applied: number }[]
+  skipped: number
+}> {
+  const tk = token || (await getAdminToken())
+  const filter = encodeURIComponent('status="unused" && deleted=false')
+  const data = await pbJSON(`/api/collections/student_credits/records?perPage=500&filter=${filter}`, tk)
+
+  const byStudent = new Map<string, { name: string; minPeriod: string }>()
+  for (const c of data.items || []) {
+    if (round2(c.remaining ?? c.amount) <= 0.005) continue
+    const prev = byStudent.get(c.studentId)
+    const p = String(c.sourcePeriod || '')
+    if (!prev) byStudent.set(c.studentId, { name: c.studentName || c.studentId, minPeriod: p })
+    else if (p && (!prev.minPeriod || p < prev.minPeriod)) prev.minPeriod = p
+  }
+
+  let applied = 0
+  let skipped = 0
+  const details: { studentName: string; invoiceNumber: string; applied: number }[] = []
+
+  for (const [studentId, info] of byStudent) {
+    try {
+      const invFilter = encodeURIComponent(`studentId="${studentId}" && deleted!=true && status="issued"`)
+      const inv = await pbJSON(`/api/collections/invoices/records?perPage=100&filter=${invFilter}`, tk)
+      const candidates = (inv.items || [])
+        .filter((i: any) => !info.minPeriod || String(i.period || '') >= info.minPeriod)
+        .sort((a: any, b: any) => String(a.period || '').localeCompare(String(b.period || '')))
+      const target = candidates[0]
+      if (!target) { skipped += 1; continue }
+      const res = await applyCreditsToInvoice(target.id, tk)
+      if (res.applied > 0) {
+        applied = round2(applied + res.applied)
+        details.push({ studentName: info.name, invoiceNumber: target.invoiceNumber, applied: res.applied })
+      } else {
+        skipped += 1
+      }
+    } catch (err) {
+      skipped += 1
+    }
+  }
+
+  return { applied, details, skipped }
+}
