@@ -3,6 +3,19 @@
  * 页面把中文包进 t("...") 即可，查不到就原样返回中文，绝不露键名。
  */
 export const ZH_TO_EN: Record<string, string> = {
+  "这个家长已经有账号了": "This parent already has an account",
+  "这位家长还关联着": "This parent is still linked to",
+  "个学生，先解除关联再删": "student(s). Unlink them first.",
+  "账号": "Account",
+  "密码": "Password",
+  "登录账号": "Login account",
+  "未建账号": "No account",
+  "缺电话": "No phone",
+  "家长登录账号": "Parent login account",
+  "这串密码只显示这一次，关掉就看不到了。请复制后发给家长。": "This password is shown only once. Copy it and send it to the parent.",
+  "家长打开 pjpcapp.com 登录后即可查看孩子的缴费、成绩、出勤。": "The parent can sign in at pjpcapp.com to view payments, grades and attendance.",
+  "完成": "Done",
+  "已复制": "Copied",
   "请假申请已提交并生效": "Leave request submitted and in effect",
   "为孩子提交请假申请，提交后立即生效": "Submit a leave request for your child; it takes effect immediately",
   "这张票已经收满了，再收一笔会变成多收（自动转成下期抵扣）。如果不是家长真的多付，别在这里改金额。": "This invoice is already fully paid. Collecting more becomes an overpayment (auto-carried to next period). Only change the amount here if the parent really paid extra.",

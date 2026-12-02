@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useEffect } from "react"
 import Link from "next/link"
 import PageLayout from "@/components/layouts/PageLayout"
 import { useParents, Parent } from "@/hooks/useParents"
@@ -34,6 +34,8 @@ import {
   Mail,
   GraduationCap,
   Eye,
+  KeyRound,
+  Copy,
 } from "lucide-react"
 
 export default function ParentManagementPage() {
@@ -44,6 +46,60 @@ export default function ParentManagementPage() {
   const [editing, setEditing] = useState<Parent | null>(null)
   const [saving, setSaving] = useState(false)
   const [showStudents, setShowStudents] = useState<Parent | null>(null)
+
+  // 家长登录账号：以前这一页只有家长资料，看不出谁有账号、账号是什么，
+  // 院长发不出账号 → 家长永远进不了家长端。现在按邮箱把 users(role=parent) 对上来。
+  const [accounts, setAccounts] = useState<Record<string, { id: string; email: string }>>({})
+  const [credential, setCredential] = useState<{ name: string; email: string; password: string } | null>(null)
+  const [accountBusy, setAccountBusy] = useState<string>("")
+
+  const accountEmailFor = (p: Parent) => {
+    const email = String(p.email || "").trim()
+    if (email && email.includes("@")) return email.toLowerCase()
+    const digits = String(p.phone || "").replace(/\D/g, "")
+    return digits ? `${digits}@parent.pjpc` : ""
+  }
+
+  const loadAccounts = async () => {
+    try {
+      const res = await fetch("/api/pocketbase-proxy/api/collections/users/records?perPage=500&filter=" + encodeURIComponent('role="parent"'))
+      const data = await res.json().catch(() => null)
+      const map: Record<string, { id: string; email: string }> = {}
+      for (const u of data?.items || []) map[String(u.email || "").toLowerCase()] = { id: u.id, email: u.email }
+      setAccounts(map)
+    } catch {
+      setAccounts({})
+    }
+  }
+
+  useEffect(() => { loadAccounts() }, [])
+
+  const handleAccount = async (p: Parent, action: "create" | "reset") => {
+    setAccountBusy(p.id)
+    try {
+      const res = await fetch("/api/parents/account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ parentId: p.id, action }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data?.success) {
+        toast.error(data?.error || t("操作失败"))
+        return
+      }
+      if (data.existed && !data.reset) {
+        toast.info(data.message || t("这个家长已经有账号了"))
+        await loadAccounts()
+        return
+      }
+      setCredential({ name: p.name, email: data.email, password: data.password })
+      await loadAccounts()
+    } catch {
+      toast.error(t("操作失败"))
+    } finally {
+      setAccountBusy("")
+    }
+  }
 
   // Form state
   const [form, setForm] = useState({
@@ -118,6 +174,11 @@ export default function ParentManagementPage() {
   }
 
   const handleDelete = async (id: string) => {
+    const target = parents.find((x) => x.id === id)
+    if (target && (target.studentCount || 0) > 0) {
+      toast.error(t("这位家长还关联着") + " " + (target.studentCount || 0) + " " + t("个学生，先解除关联再删"))
+      return
+    }
     if (!confirm(t("确定删除此家长记录？"))) return
     try {
       await fetch(`/api/pocketbase-proxy/api/collections/parents/records/${id}`, { method: "DELETE" })
@@ -164,11 +225,11 @@ export default function ParentManagementPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t('student.name')}</TableHead>
-                    <TableHead>{t('student.relationship')}</TableHead>
+                    <TableHead className="whitespace-nowrap">{t('student.relationship')}</TableHead>
                     <TableHead>{t('report.phone')}</TableHead>
-                    <TableHead>Email</TableHead>
                     <TableHead>{t("职业")}</TableHead>
-                    <TableHead>{t("学生数")}</TableHead>
+                    <TableHead className="whitespace-nowrap">{t("学生数")}</TableHead>
+                    <TableHead>{t("登录账号")}</TableHead>
                     <TableHead>{t('teacher.status')}</TableHead>
                     <TableHead className="text-right">{t('teacher.actions')}</TableHead>
                   </TableRow>
@@ -177,15 +238,25 @@ export default function ParentManagementPage() {
                   {filtered.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="font-medium">{p.name}</TableCell>
-                      <TableCell>{p.relationship}</TableCell>
+                      <TableCell className="whitespace-nowrap">{p.relationship}</TableCell>
                       <TableCell className="font-mono text-sm">{p.phone}</TableCell>
-                      <TableCell className="text-sm">{p.email || "-"}</TableCell>
                       <TableCell className="text-sm">{p.occupation || "-"}</TableCell>
                       <TableCell>
                         <span className="inline-flex items-center gap-1 text-amber-700">
                           <GraduationCap className="h-3.5 w-3.5" />
                           {p.studentCount || 0}
                         </span>
+                      </TableCell>
+                      <TableCell className="text-xs whitespace-nowrap">
+                        {(() => {
+                          const em = accountEmailFor(p)
+                          const acc = accounts[em]
+                          return acc ? (
+                            <span className="font-mono text-emerald-700">{acc.email}</span>
+                          ) : (
+                            <span className="text-gray-400">{em ? t("未建账号") : t("缺电话")}</span>
+                          )
+                        })()}
                       </TableCell>
                       <TableCell>
                         <Badge variant={p.status === "active" ? "default" : "secondary"}>
@@ -197,6 +268,9 @@ export default function ParentManagementPage() {
                           actions={[
                             { label: t("编辑"), icon: Edit, onClick: () => openEdit(p) },
                             { label: t("关联学生"), icon: GraduationCap, onClick: () => setShowStudents(p) },
+                            accounts[accountEmailFor(p)]
+                              ? { label: t("重设密码"), icon: KeyRound, onClick: () => handleAccount(p, "reset") }
+                              : { label: t("建账号"), icon: KeyRound, onClick: () => handleAccount(p, "create") },
                             { label: t("删除"), icon: Trash2, onClick: () => handleDelete(p.id), destructive: true },
                           ]}
                         />
@@ -309,6 +383,55 @@ export default function ParentManagementPage() {
             </div>
           ) : (
             <p className="text-center text-muted-foreground py-4">{t("暂未关联学生")}</p>
+          )}
+        </DialogContent>
+      </Dialog>
+      {/* 账号/密码结果弹窗 —— 密码只在这一次显示，库里是哈希，关掉就没了 */}
+      <Dialog open={!!credential} onOpenChange={(o) => !o && setCredential(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5" />
+              {t("家长登录账号")}
+            </DialogTitle>
+            <DialogDescription>
+              {t("这串密码只显示这一次，关掉就看不到了。请复制后发给家长。")}
+            </DialogDescription>
+          </DialogHeader>
+          {credential && (
+            <div className="space-y-3">
+              <div>
+                <Label className="text-xs text-muted-foreground">{t("家长")}</Label>
+                <p className="font-medium">{credential.name}</p>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">{t("账号")}</Label>
+                <p className="font-mono text-sm break-all">{credential.email}</p>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">{t("密码")}</Label>
+                <div className="flex items-center gap-2">
+                  <p className="font-mono text-lg tracking-wider">{credential.password}</p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(`${credential.email} / ${credential.password}`)
+                      toast.success(t("已复制"))
+                    }}
+                  >
+                    <Copy className="h-3.5 w-3.5 mr-1" />
+                    {t("复制")}
+                  </Button>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t("家长打开 pjpcapp.com 登录后即可查看孩子的缴费、成绩、出勤。")}
+              </p>
+              <div className="flex justify-end">
+                <Button onClick={() => setCredential(null)}>{t("完成")}</Button>
+              </div>
+            </div>
           )}
         </DialogContent>
       </Dialog>
