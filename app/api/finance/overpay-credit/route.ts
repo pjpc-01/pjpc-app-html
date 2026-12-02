@@ -96,7 +96,9 @@ export async function POST(request: NextRequest) {
         amount: excess,
         remaining: excess,
         usedAmount: 0,
-        status: 'available',
+        // ⚠️ 必须是 'unused'：lib/credits.ts 的 availableCredits 只认 unused，
+        // 写成 'available' 的额度永远查不到，等于钱记了但抵不掉。
+        status: 'unused',
         sourceInvoiceId: invoiceId,
         sourceInvoiceNumber: inv.invoiceNumber || '',
         sourcePeriod: inv.period || '',
@@ -104,6 +106,19 @@ export async function POST(request: NextRequest) {
         note: `多收转抵扣（发票 ${inv.invoiceNumber || invoiceId} 实收 ${paid.toFixed(2)} / 应付 ${face.toFixed(2)}）`,
       }),
     })
+
+    // 票已经开出去、这笔多收才记进来 → 立刻补抵到该学生最早那张未付票
+    try {
+      const { applyCreditsToInvoice } = await import('@/lib/credits')
+      const invFilter = encodeURIComponent(`studentId="${inv.studentId}" && deleted!=true && status="issued"`)
+      const pending = await pb(`/api/collections/invoices/records?perPage=100&filter=${invFilter}`, token)
+      const target = (pending?.items || [])
+        .filter((i: any) => String(i.period || '') >= String(inv.period || ''))
+        .sort((a: any, b: any) => String(a.period || '').localeCompare(String(b.period || '')))[0]
+      if (target) await applyCreditsToInvoice(target.id, token)
+    } catch (e) {
+      console.warn('[overpay-credit] 立即补抵失败，留给 sweep 处理', e)
+    }
 
     return NextResponse.json({ success: true, excess, creditId: created?.id || '' })
   } catch (e: any) {

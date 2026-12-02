@@ -91,7 +91,7 @@ export default function ParentLeavePage() {
       })
       const data = await res.json()
       if (res.ok && data.success) {
-        toast.success(t("请假申请已提交，等待审核"))
+        toast.success(t("请假申请已提交并生效"))
         setSubmitting(false)
         router.push("/parent/attendance")
       } else {
@@ -110,9 +110,9 @@ export default function ParentLeavePage() {
       <h1 className="text-xl font-bold text-gray-900 flex flex-wrap items-center gap-2">
         <CalendarDays className="h-5 w-5 text-indigo-600" />
         {t("家长请假申请")}
-        <PageHelpButton title={t("家长请假申请")} description={t("为孩子提交请假申请，提交后将等待老师审核")} />
+        <PageHelpButton title={t("家长请假申请")} description={t("为孩子提交请假申请，提交后立即生效")} />
       </h1>
-      <p className="text-sm text-gray-500">{t("为孩子提交请假申请，提交后将等待老师审核")}</p>
+      <p className="text-sm text-gray-500">{t("为孩子提交请假申请，提交后立即生效")}</p>
 
       {loading ? (
         <div className="space-y-3">

@@ -1,7 +1,7 @@
 "use client"
 
 import { sumLines, applyItemDiscounts, discountValueOf, type ItemDiscountRule } from '@/lib/finance-calc'
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -18,6 +18,7 @@ import {
 import { formatGrade, defaultInvoiceDates } from "@/lib/utils"
 import { gradeRank } from "@/lib/grades"
 import { useLanguage } from "@/contexts/language-context"
+import { fetchSecureData } from "@/lib/secure-api-client"
 import { FileText, Users, AlertCircle, Loader2 } from "lucide-react"
 
 interface InvoiceCreateDialogProps {
@@ -129,10 +130,60 @@ export function InvoiceCreateDialog({
     setSelectedStudents(prev => 
       prev.includes(studentId) ? prev.filter(id => id !== studentId) : [...prev, studentId]
     )
+    setConfirmedDuplicates(false)
+  }
+
+  // ── 同学生同账期重复开票检查 ──────────────────────────────
+  // 背景：2026-12 杜晨曦、陈芯妤各被开了两张同月票（11-27 那批还在，12-01 又开了一张），
+  // 因为界面上完全看不出「这个学生这个月已经有票了」。做过一次就得拦一次。
+  const [existing, setExisting] = useState<Array<{ id: string; invoiceNumber: string; studentId: string; totalAmount: number; status: string; sent?: number }>>([])
+  const [checkingExisting, setCheckingExisting] = useState(false)
+  const [confirmedDuplicates, setConfirmedDuplicates] = useState(false)
+
+  useEffect(() => {
+    if (!isOpen || selectedStudents.length === 0 || !period) { setExisting([]); return }
+    let alive = true
+    setCheckingExisting(true)
+    const ids = selectedStudents.map(id => `studentId="${id}"`).join(' || ')
+    fetchSecureData<any[]>('invoices', {
+      fullList: true,
+      filter: `period="${period}" && deleted!=true && status!="cancelled" && (${ids})`,
+    })
+      .then(rows => { if (alive) setExisting(Array.isArray(rows) ? rows : []) })
+      .catch(() => { if (alive) setExisting([]) })
+      .finally(() => { if (alive) setCheckingExisting(false) })
+    return () => { alive = false }
+  }, [isOpen, selectedStudents, period])
+
+  // 每个学生已有几张（用于列表里标红点）
+  const existingByStudent = useMemo(() => {
+    const m: Record<string, number> = {}
+    for (const inv of existing) m[inv.studentId] = (m[inv.studentId] || 0) + 1
+    return m
+  }, [existing])
+
+  const dupStudents = Object.keys(existingByStudent)
+  const hasDuplicates = dupStudents.length > 0
+
+  const studentNameOf = (id: string) => {
+    const s = students.find((x: any) => x.id === id)
+    return s?.name || s?.student_name || id
+  }
+
+  const statusLabel = (st: string) => {
+    if (st === 'paid') return t('已付款')
+    if (st === 'partially_paid') return t('部分付款')
+    if (st === 'carried_forward') return t('已结转')
+    return t('未缴')
   }
 
   const handleCreate = () => {
     if (selectedStudents.length === 0 || !dueDate) return
+    // 已有同账期发票 → 第一下只翻成「确认」，第二下才真的开
+    if (hasDuplicates && !confirmedDuplicates) {
+      setConfirmedDuplicates(true)
+      return
+    }
     const discounts: CreateDiscounts = {
       items: activeItemRules,
       overall: {
@@ -255,6 +306,11 @@ export function InvoiceCreateDialog({
                             {amount === 0 && (
                               <span className="ml-2 text-xs text-amber-600">
                                 <AlertCircle className="h-3 w-3 inline" /> {t("未分配")}
+                              </span>
+                            )}
+                            {existingByStudent[sid] > 0 && (
+                              <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                                {period} {t("已有票")}{existingByStudent[sid] > 1 ? ` ${existingByStudent[sid]}` : ''}
                               </span>
                             )}
                           </TableCell>
@@ -404,7 +460,7 @@ export function InvoiceCreateDialog({
                 id="period"
                 type="month"
                 value={period}
-                onChange={(e) => setPeriod(e.target.value)}
+                onChange={(e) => { setPeriod(e.target.value); setConfirmedDuplicates(false) }}
                 className="mt-1"
               />
               <p className="text-xs text-muted-foreground mt-1">
@@ -451,6 +507,51 @@ export function InvoiceCreateDialog({
             </div>
           )}
 
+          {/* 同账期已有发票 —— 明确列出是哪一张，别让人凭感觉再开一张 */}
+          {hasDuplicates && (
+            <div className="bg-red-50 border border-red-300 rounded-lg p-3 space-y-2">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
+                <div className="text-sm text-red-800">
+                  <p className="font-semibold">
+                    {dupStudents.length === 1
+                      ? t("这位学生在这个账期已经有发票了")
+                      : `${dupStudents.length} ${t("位学生在这个账期已经有发票了")}`}
+                  </p>
+                  <p className="text-xs mt-0.5">
+                    {t("同一个学生同一个月开两张 = 家长收到两张票，对账时永远算成重复收费。要加费用请改原票的明细，不要另开一张。")}
+                  </p>
+                </div>
+              </div>
+              <div className="space-y-1">
+                {existing.map((inv, i) => (
+                  <div key={inv.id || i} className="flex items-center justify-between gap-2 bg-white rounded border border-red-200 px-2 py-1 text-xs">
+                    <span className="truncate">
+                      <span className="font-medium">{studentNameOf(inv.studentId)}</span>
+                      <span className="text-slate-500"> · </span>
+                      <span className="font-mono">{inv.invoiceNumber}</span>
+                    </span>
+                    <span className="shrink-0 flex items-center gap-2">
+                      <span className="font-semibold">RM {Number(inv.totalAmount || 0).toFixed(2)}</span>
+                      <span className={inv.status === 'paid' ? 'text-green-700' : inv.status === 'partially_paid' ? 'text-amber-700' : 'text-slate-600'}>
+                        {statusLabel(inv.status)}
+                      </span>
+                      <span className="text-slate-400">{inv.sent ? t("已发出") : t("未发出")}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+              {confirmedDuplicates && (
+                <p className="text-xs font-semibold text-red-700">
+                  {t("再点一次下面的按钮就会真的开第二张。")}
+                </p>
+              )}
+            </div>
+          )}
+          {checkingExisting && (
+            <p className="text-xs text-slate-400">{t("正在查这个账期是否已有发票…")}</p>
+          )}
+
           {/* Action Buttons */}
           <div className="flex justify-end gap-2 pt-2 border-t">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -459,8 +560,13 @@ export function InvoiceCreateDialog({
             <Button 
               onClick={handleCreate}
               disabled={selectedStudents.length === 0 || !dueDate}
+              variant={hasDuplicates && confirmedDuplicates ? "destructive" : "default"}
             >
-              {selectedStudents.length <= 1 ? '创建发票' : `批量创建 (${selectedStudents.length})`}
+              {hasDuplicates
+                ? (confirmedDuplicates
+                    ? `${t("确认再开一张")} (${selectedStudents.length})`
+                    : `${t("已有发票，仍要开")}?`)
+                : (selectedStudents.length <= 1 ? '创建发票' : `批量创建 (${selectedStudents.length})`)}
             </Button>
           </div>
         </div>
