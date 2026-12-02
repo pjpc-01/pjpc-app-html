@@ -3,6 +3,7 @@ import { participatesInPoints } from '@/lib/enrollment'
 import { applyPoints } from '@/lib/points'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
+import { pbEqParam } from '@/lib/pb-filter'
 
 const PB_URL = 'http://127.0.0.1:8090'
 
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
     const token = await pbAuth()
 
     // 1. Get attendance settings
-    const settingsRes = await fetch(`${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${encodeURIComponent(`center="${center || 'default'}"`)}`, {
+    const settingsRes = await fetch(`${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center || 'default')}`, {
       headers: { Authorization: token },
     }).then(r => r.json())
 

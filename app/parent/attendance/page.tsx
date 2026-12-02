@@ -10,6 +10,7 @@ import { AlertCircle, ClipboardCheck, CheckCircle2, XCircle, Clock } from "lucid
 import { useSearchParams } from "next/navigation"
 import { useLanguage } from "@/contexts/language-context"
 import PageHelpButton from "@/components/help/PageHelpButton"
+import { pbEsc } from '@/lib/pb-filter'
 
 export default function ParentAttendancePage() {
   const { t } = useLanguage()
@@ -34,7 +35,7 @@ export default function ParentAttendancePage() {
           const res = await fetch(
             // 2026-11-22 修：原来打的 attendance 集合根本不存在，家长端出勤永远是空的。
             // 真实集合是 student_attendance，字段 student_id / date / status。
-            `/api/pocketbase-proxy/api/collections/student_attendance/records?perPage=20&sort=-date&filter=${encodeURIComponent(`student_id="${child.id}"`)}`
+            `/api/pocketbase-proxy/api/collections/student_attendance/records?perPage=20&sort=-date&filter=${encodeURIComponent(`student_id="${pbEsc(child.id)}"`)}`
           )
           const data = await res.json()
           results[child.id] = data?.items || []

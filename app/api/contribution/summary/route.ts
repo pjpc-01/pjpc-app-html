@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { getContributionRate, pendingRedeemCost, lockedPointsOf } from '@/lib/contribution'
+import { pbEsc } from '@/lib/pb-filter'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
@@ -38,10 +39,10 @@ export async function GET(request: NextRequest) {
     const [items, rewards, myLogs, myRedemptions, allDonate, myPointLogs, rate] = await Promise.all([
       get('contribution_items/records?perPage=100&sort=sort_order,name'),
       get('reward_items/records?perPage=100&sort=sort_order,name'),
-      sid ? get(`contribution_logs/records?perPage=100&sort=-created&filter=${encodeURIComponent(`student="${sid}"`)}`) : { items: [] },
-      sid ? get(`reward_redemptions/records?perPage=100&sort=-created&filter=${encodeURIComponent(`student="${sid}"`)}`) : { items: [] },
+      sid ? get(`contribution_logs/records?perPage=100&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}`) : { items: [] },
+      sid ? get(`reward_redemptions/records?perPage=100&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}`) : { items: [] },
       get(`contribution_logs/records?perPage=500&fields=student,points,kind,center&filter=${encodeURIComponent('kind="donate"')}`),
-      sid ? get(`contribution_point_logs/records?perPage=100&sort=-created&filter=${encodeURIComponent(`student="${sid}"`)}`) : { items: [] },
+      sid ? get(`contribution_point_logs/records?perPage=100&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}`) : { items: [] },
       getContributionRate(token),
     ])
 
@@ -123,7 +124,7 @@ export async function GET(request: NextRequest) {
       my_donations: await (async () => {
         if (!student?.id) return []
         const myDonationLogs = await get(
-          `contribution_logs/records?perPage=200&sort=-created&filter=${encodeURIComponent(`student="${student.id}" && kind="donate"`)}`
+          `contribution_logs/records?perPage=200&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(student.id)}" && kind="donate"`)}`
         )
         const map = new Map<string, any>()
         for (const x of myDonationLogs.items || []) {

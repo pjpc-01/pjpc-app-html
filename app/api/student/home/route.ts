@@ -3,6 +3,7 @@ import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { gradeCanon } from '@/lib/grades'
 import { getNewAchievements } from '@/lib/achievements'
+import { pbEsc } from '@/lib/pb-filter'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
@@ -63,11 +64,11 @@ export async function GET(request: NextRequest) {
       get(`courses/records?perPage=300&fields=id,title,subject,grade_level`),
       get(`schedules/records?perPage=500&fields=id,course_id,course_title,day_of_week,start_time,end_time,teacher_name,room`),
       get(`homework/records?perPage=100&sort=-dueDate&fields=id,title,subject,grade,dueDate,assignedDate,status,description,teacherId`),
-      get(`homework_submissions/records?perPage=200&filter=${encodeURIComponent(`studentId="${sid}"`)}&fields=id,homeworkId,status,score,submittedDate`),
-      get(`point_logs/records?perPage=50&sort=-created&filter=${encodeURIComponent(`student="${sid}"`)}&fields=id,amount,reason,created,teacher`),
+      get(`homework_submissions/records?perPage=200&filter=${encodeURIComponent(`studentId="${pbEsc(sid)}"`)}&fields=id,homeworkId,status,score,submittedDate`),
+      get(`point_logs/records?perPage=50&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}&fields=id,amount,reason,created,teacher`),
       get(`activities/records?perPage=10&sort=-date&fields=id,title,description,category,date,time,center`),
-      get(`student_leave_record/records?perPage=10&sort=-created&filter=${encodeURIComponent(`student_id="${sid}"`)}`),
-      get(`student_attendance/records?perPage=100&sort=-date&filter=${encodeURIComponent(`student_id="${sid}"`)}&fields=id,date,status,check_in`),
+      get(`student_leave_record/records?perPage=10&sort=-created&filter=${encodeURIComponent(`student_id="${pbEsc(sid)}"`)}`),
+      get(`student_attendance/records?perPage=100&sort=-date&filter=${encodeURIComponent(`student_id="${pbEsc(sid)}"`)}&fields=id,date,status,check_in`),
     ])
 
     const myCourseIds = new Set((courses.items || []).filter((c: any) => gradeCanon(c.grade_level) === canon).map((c: any) => c.id))

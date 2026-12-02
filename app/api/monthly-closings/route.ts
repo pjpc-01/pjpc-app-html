@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken as pbToken } from '@/lib/pb-admin-token'
+import { pbEsc } from '@/lib/pb-filter'
 
 // ─────────────────────────────────────────────────────────────
 // 月度结账（月结 / 关账）
@@ -221,7 +222,7 @@ export async function GET(request: NextRequest) {
     }
 
     const preview = await compute(month, kind, token)
-    const q = `filter=${encodeURIComponent(`month="${month}" && kind="${kind}" && status="closed"`)}&perPage=1`
+    const q = `filter=${encodeURIComponent(`month="${pbEsc(month)}" && kind="${pbEsc(kind)}" && status="closed"`)}&perPage=1`
     const existing = await pbGet(`/api/collections/monthly_closings/records?${q}`, token)
 
     return NextResponse.json({
@@ -250,7 +251,7 @@ export async function POST(request: NextRequest) {
     const token = await pbToken()
     const H = { Authorization: token, 'Content-Type': 'application/json' }
 
-    const q = `filter=${encodeURIComponent(`month="${month}" && kind="${kind}"`)}&perPage=10&sort=-created`
+    const q = `filter=${encodeURIComponent(`month="${pbEsc(month)}" && kind="${pbEsc(kind)}"`)}&perPage=10&sort=-created`
     const ex = await pbGet(`/api/collections/monthly_closings/records?${q}`, token)
     const current = (ex.items || []).find((x: any) => x.status === 'closed')
 

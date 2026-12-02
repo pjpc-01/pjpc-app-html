@@ -1,5 +1,6 @@
 import { notify } from '@/lib/notify'
 import { applyPoints } from '@/lib/points'
+import { pbEsc } from '@/lib/pb-filter'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
@@ -78,7 +79,7 @@ export async function addContributionPoints(token: string, opts: {
 
 /** 待批兑换占用的贡献积分（防止超额申请） */
 export async function pendingRedeemCost(token: string, studentId: string): Promise<number> {
-  const d = await pbGet(token, `reward_redemptions/records?perPage=200&filter=${encodeURIComponent(`student="${studentId}" && status="pending"`)}`)
+  const d = await pbGet(token, `reward_redemptions/records?perPage=200&filter=${encodeURIComponent(`student="${pbEsc(studentId)}" && status="pending"`)}`)
   return (d.items || []).reduce((a: number, x: any) => a + Number(x.cost || 0), 0)
 }
 
@@ -92,7 +93,7 @@ export async function pendingRedeemCost(token: string, studentId: string): Promi
 export async function pendingItemContributions(token: string, itemId: string): Promise<any[]> {
   const d = await pbGet(
     token,
-    `contribution_logs/records?perPage=500&filter=${encodeURIComponent(`item="${itemId}" && kind="donate" && status="pending"`)}`
+    `contribution_logs/records?perPage=500&filter=${encodeURIComponent(`item="${pbEsc(itemId)}" && kind="donate" && status="pending"`)}`
   )
   return d.items || []
 }
@@ -200,7 +201,7 @@ export async function refundItemContributions(
 export async function lockedPointsOf(token: string, studentId: string): Promise<{ points: number; willEarn: number }> {
   const d = await pbGet(
     token,
-    `contribution_logs/records?perPage=500&filter=${encodeURIComponent(`student="${studentId}" && kind="donate" && status="pending"`)}`
+    `contribution_logs/records?perPage=500&filter=${encodeURIComponent(`student="${pbEsc(studentId)}" && kind="donate" && status="pending"`)}`
   )
   const rows = d.items || []
   return {

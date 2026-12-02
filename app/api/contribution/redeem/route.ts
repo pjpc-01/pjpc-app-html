@@ -3,6 +3,7 @@ import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { notifyRoles } from '@/lib/notify'
 import { pendingRedeemCost } from '@/lib/contribution'
+import { pbEsc } from '@/lib/pb-filter'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
@@ -42,8 +43,8 @@ export async function POST(request: NextRequest) {
         const r = await fetch(`${PB_URL}/api/collections/reward_items/records/${encodeURIComponent(itemId)}`, { headers: { Authorization: token }, cache: 'no-store' })
         return r.ok ? r.json() : null
       })(),
-      get(`contribution_logs/records?perPage=200&filter=${encodeURIComponent(`student="${sid}" && kind="donate"`)}`),
-      get(`reward_redemptions/records?perPage=200&filter=${encodeURIComponent(`student="${sid}"`)}`),
+      get(`contribution_logs/records?perPage=200&filter=${encodeURIComponent(`student="${pbEsc(sid)}" && kind="donate"`)}`),
+      get(`reward_redemptions/records?perPage=200&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}`),
     ])
 
     if (!student) return NextResponse.json({ success: false, error: '找不到学生资料' }, { status: 404 })

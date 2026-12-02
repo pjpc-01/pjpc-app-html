@@ -3,6 +3,7 @@ import { requireRoles } from '@/lib/api-auth'
 import { normalizeCardUid, getCardUidSearchTerms } from '@/lib/utils'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { localDateKey } from '@/lib/date-utils'
+import { pbEsc } from '@/lib/pb-filter'
 
 const PB_URL = 'http://127.0.0.1:8090'
 
@@ -12,7 +13,7 @@ async function pbAuth(): Promise<string> {
 
 async function resolveId(token: string, collection: string, lookupField: string, lookupValue: string): Promise<string | null> {
   const res = await fetch(
-    `${PB_URL}/api/collections/${collection}/records?perPage=1&filter=${encodeURIComponent(`${lookupField}="${lookupValue}"`)}`,
+    `${PB_URL}/api/collections/${collection}/records?perPage=1&filter=${encodeURIComponent(`${lookupField}="${pbEsc(lookupValue)}"`)}`,
     { headers: { Authorization: token } }
   )
   const data = await res.json()

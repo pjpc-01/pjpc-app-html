@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { toLocalMonthKey } from "@/lib/utils"
+import { pbEsc } from '@/lib/pb-filter'
 
 const PB_URL = 'http://127.0.0.1:8090'
 
@@ -63,7 +64,7 @@ export async function GET(request: NextRequest) {
     // Also get person name
     const personCollection = isTeacher ? 'teachers' : 'students'
     const personRes = await fetch(
-      `${PB_URL}/api/collections/${personCollection}/records?perPage=1&filter=id="${person_id}"`,
+      `${PB_URL}/api/collections/${personCollection}/records?perPage=1&filter=id="${pbEsc(person_id)}"`,
       { headers: { Authorization: token } }
     ).then(r => r.json())
     const personName = personRes.items?.[0]?.name || person_id
