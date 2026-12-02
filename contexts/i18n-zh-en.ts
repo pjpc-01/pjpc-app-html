@@ -3,6 +3,7 @@
  * 页面把中文包进 t("...") 即可，查不到就原样返回中文，绝不露键名。
  */
 export const ZH_TO_EN: Record<string, string> = {
+  "家庭共用": "shared",
   "这个家长已经有账号了": "This parent already has an account",
   "这位家长还关联着": "This parent is still linked to",
   "个学生，先解除关联再删": "student(s). Unlink them first.",

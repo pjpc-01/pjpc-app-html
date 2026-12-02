@@ -251,8 +251,12 @@ export default function ParentManagementPage() {
                         {(() => {
                           const em = accountEmailFor(p)
                           const acc = accounts[em]
+                          const shared = parents.filter((x) => accountEmailFor(x) === em).length > 1
                           return acc ? (
-                            <span className="font-mono text-emerald-700">{acc.email}</span>
+                            <span className="font-mono text-emerald-700">
+                              {acc.email}
+                              {shared && <span className="text-gray-400 font-sans"> · {t("家庭共用")}</span>}
+                            </span>
                           ) : (
                             <span className="text-gray-400">{em ? t("未建账号") : t("缺电话")}</span>
                           )
