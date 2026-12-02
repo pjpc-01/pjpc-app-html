@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { round2 } from '@/lib/finance-calc'
 import { buildInvoiceLines, resolveInvoicePeriod } from '@/lib/invoice-build'
@@ -22,10 +23,7 @@ async function getNextInvoiceNumber(token: string, period: string): Promise<stri
     // First call: query PB for existing count this period
     const yearMonth = period.replace("-", "")
     const prefix = `INV-${yearMonth}-`
-    const res = await fetch(
-      `${PB_URL}/api/collections/invoices/records?perPage=1&filter=invoiceNumber~'${prefix}'`,
-      { headers: { Authorization: token } }
-    )
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/invoices/records?perPage=1&filter=invoiceNumber~'${prefix}'`, { token: token })
     const data = await res.json()
     _invoiceSeq = (data.totalItems || 0) + 1
   } else {

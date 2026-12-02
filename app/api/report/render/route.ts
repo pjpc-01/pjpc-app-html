@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { renderHtmlToPdf, pdfResponseFrom } from '@/lib/render-html-pdf'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
@@ -25,7 +26,6 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const PB_URL = 'http://127.0.0.1:8090'
 const REPORTS_CID = 'px7z29k647g5697'
 
 async function pbGet(auth: string, collection: string, query: Record<string, string>) {
@@ -49,7 +49,7 @@ function mimeOf(name: string) {
 /** PB 文件 → data URL（服务端没有登录 cookie，只能自己取字节再内嵌） */
 async function fileToDataUrl(auth: string, cid: string, recId: string, filename: string) {
   const url = `${PB_URL}/api/files/${cid}/${recId}/${encodeURIComponent(filename)}`
-  const res = await fetch(url, { headers: { Authorization: auth }, cache: 'no-store' })
+  const res = await pbFetchRaw(url, { token: auth })
   if (!res.ok) return ''
   const buf = Buffer.from(await res.arrayBuffer())
   return `data:${mimeOf(filename)};base64,${buf.toString('base64')}`

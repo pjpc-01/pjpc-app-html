@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
@@ -28,10 +29,7 @@ export async function GET(request: NextRequest) {
     const filterParam = filter ? `&filter=${encodeURIComponent(filter)}` : ''
 
     // Fetch teachers
-    const teachersRes = await fetch(
-      `http://127.0.0.1:8090/api/collections/teachers/records?perPage=${limit}&sort=name${filterParam}`,
-      { headers: { Authorization: token } }
-    )
+    const teachersRes = await pbFetchRaw(`http://127.0.0.1:8090/api/collections/teachers/records?perPage=${limit}&sort=name${filterParam}`, { token: token })
     const teachersData = await teachersRes.json()
     const teachers = teachersData.items || []
 

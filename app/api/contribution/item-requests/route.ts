@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { requirePermission } from '@/lib/role-perms'
 import { getAdminToken } from '@/lib/pb-admin-token'
@@ -148,7 +149,7 @@ export async function PATCH(request: NextRequest) {
   try {
     const token = await getAdminToken()
     const H = { 'Content-Type': 'application/json', Authorization: token }
-    const reqRes = await fetch(`${PB_URL}/api/collections/item_requests/records/${id}`, { headers: { Authorization: token }, cache: 'no-store' })
+    const reqRes = await pbFetchRaw(`${PB_URL}/api/collections/item_requests/records/${id}`, { token: token })
     if (!reqRes.ok) return NextResponse.json({ success: false, error: '找不到这个提议' }, { status: 404 })
     const rec = await reqRes.json()
 

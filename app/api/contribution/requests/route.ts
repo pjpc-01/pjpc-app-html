@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { requirePermission } from '@/lib/role-perms'
 import { getAdminToken } from '@/lib/pb-admin-token'
@@ -32,7 +33,7 @@ export async function PATCH(request: NextRequest) {
     const token = await getAdminToken()
     const H = { 'Content-Type': 'application/json', Authorization: token }
 
-    const rRes = await fetch(`${PB_URL}/api/collections/reward_redemptions/records/${encodeURIComponent(id)}`, { headers: { Authorization: token }, cache: 'no-store' })
+    const rRes = await pbFetchRaw(`${PB_URL}/api/collections/reward_redemptions/records/${encodeURIComponent(id)}`, { token: token })
     if (!rRes.ok) return NextResponse.json({ success: false, error: '找不到这个申请' }, { status: 404 })
     const rec = await rRes.json()
     if (rec.status === 'delivered') return NextResponse.json({ success: false, error: '这个已经领走了' }, { status: 400 })
@@ -72,7 +73,7 @@ export async function PATCH(request: NextRequest) {
 
     // 批准时扣库存
     if (status === 'approved' && rec.item) {
-      const iRes = await fetch(`${PB_URL}/api/collections/reward_items/records/${encodeURIComponent(rec.item)}`, { headers: { Authorization: token }, cache: 'no-store' })
+      const iRes = await pbFetchRaw(`${PB_URL}/api/collections/reward_items/records/${encodeURIComponent(rec.item)}`, { token: token })
       if (iRes.ok) {
         const item = await iRes.json()
         if (item.stock !== undefined && item.stock !== null) {

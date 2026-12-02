@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { notifyRoles } from '@/lib/notify'
@@ -30,17 +31,17 @@ export async function POST(request: NextRequest) {
     const token = await getAdminToken()
     const H = { 'Content-Type': 'application/json', Authorization: token }
     const get = async (path: string) => {
-      const r = await fetch(`${PB_URL}/api/collections/${path}`, { headers: { Authorization: token }, cache: 'no-store' })
+      const r = await pbFetchRaw(`${PB_URL}/api/collections/${path}`, { token: token })
       return r.ok ? r.json() : { items: [] }
     }
 
     const [student, item, logs, reds] = await Promise.all([
       (async () => {
-        const r = await fetch(`${PB_URL}/api/collections/students/records/${encodeURIComponent(sid)}`, { headers: { Authorization: token }, cache: 'no-store' })
+        const r = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${encodeURIComponent(sid)}`, { token: token })
         return r.ok ? r.json() : null
       })(),
       (async () => {
-        const r = await fetch(`${PB_URL}/api/collections/reward_items/records/${encodeURIComponent(itemId)}`, { headers: { Authorization: token }, cache: 'no-store' })
+        const r = await pbFetchRaw(`${PB_URL}/api/collections/reward_items/records/${encodeURIComponent(itemId)}`, { token: token })
         return r.ok ? r.json() : null
       })(),
       get(`contribution_logs/records?perPage=200&filter=${encodeURIComponent(`student="${pbEsc(sid)}" && kind="donate"`)}`),

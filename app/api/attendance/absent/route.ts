@@ -1,15 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { participatesInPoints } from '@/lib/enrollment'
 import { applyPoints } from '@/lib/points'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { pbEqParam } from '@/lib/pb-filter'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 // pbGet: path 里带 filter 时传 { filter } 分开，避免 URL 编码问题
 async function pbGet(token: string, collection: string, query: Record<string, string> = {}) {
@@ -17,7 +13,7 @@ async function pbGet(token: string, collection: string, query: Record<string, st
   for (const [k, v] of Object.entries(query)) params.set(k, v)
   const qs = params.toString()
   const url = `${PB_URL}/api/collections/${collection}/records${qs ? '?' + qs : ''}`
-  const res = await fetch(url, { headers: { Authorization: token } })
+  const res = await pbFetchRaw(url, { token: token })
   return res.json()
 }
 
@@ -51,7 +47,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, message: '周末不执行缺勤扣分', absent: 0 })
     }
 
-    const token = await pbAuth()
+    const token = await getAdminToken()
 
     // 1. Get attendance settings
     const settingsRes = await fetch(`${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center || 'default')}`, {

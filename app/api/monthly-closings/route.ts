@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken as pbToken } from '@/lib/pb-admin-token'
 import { pbEsc } from '@/lib/pb-filter'
@@ -15,7 +16,7 @@ const PB = 'http://127.0.0.1:8090'
 
 
 async function pbGet(path: string, token: string) {
-  const res = await fetch(`${PB}${path}`, { headers: { Authorization: token }, cache: 'no-store' })
+  const res = await pbFetchRaw(`${PB}${path}`, { token: token })
   if (!res.ok) throw new Error(`PocketBase 读取失败 ${res.status}: ${path}`)
   return res.json()
 }

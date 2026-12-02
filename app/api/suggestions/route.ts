@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { notify } from '@/lib/notify'
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
 
     const filter = conds.join(' && ')
     const url = `${PB_URL}/api/collections/suggestions/records?perPage=200&sort=-created${filter ? `&filter=${encodeURIComponent(filter)}` : ''}`
-    const r = await fetch(url, { headers: { Authorization: token }, cache: 'no-store' })
+    const r = await pbFetchRaw(url, { token: token })
     const d = r.ok ? await r.json() : { items: [] }
 
     const items = (d.items || []).map((x: any) => ({
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
     if (gate.session.role === 'student') {
       const sid = String(gate.session.studentId || '')
       if (sid) {
-        const sr = await fetch(`${PB_URL}/api/collections/students/records/${sid}?fields=name,center`, { headers: { Authorization: token }, cache: 'no-store' })
+        const sr = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${sid}?fields=name,center`, { token: token })
         if (sr.ok) {
           const s = await sr.json()
           name = s.name || name
@@ -92,7 +93,7 @@ export async function POST(request: NextRequest) {
         }
       }
     } else if (gate.session.teacherId) {
-      const tr = await fetch(`${PB_URL}/api/collections/teachers/records/${gate.session.teacherId}?fields=name,center`, { headers: { Authorization: token }, cache: 'no-store' })
+      const tr = await pbFetchRaw(`${PB_URL}/api/collections/teachers/records/${gate.session.teacherId}?fields=name,center`, { token: token })
       if (tr.ok) {
         const tt = await tr.json()
         name = tt.name || name
@@ -151,7 +152,7 @@ export async function PATCH(request: NextRequest) {
 
     // 回复了 → 通知提问的同学（站内铃铛）
     if (payload.reply) {
-      const cur = await fetch(`${PB_URL}/api/collections/suggestions/records/${id}`, { headers: { Authorization: token } })
+      const cur = await pbFetchRaw(`${PB_URL}/api/collections/suggestions/records/${id}`, { token: token })
       if (cur.ok) {
         const row = await cur.json()
         if (row.user) {

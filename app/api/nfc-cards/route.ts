@@ -1,15 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { normalizeCardUid, getCardUidSearchTerms } from '@/lib/utils'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { localDateKey } from '@/lib/date-utils'
 import { pbEsc } from '@/lib/pb-filter'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 async function resolveId(token: string, collection: string, lookupField: string, lookupValue: string): Promise<string | null> {
   const res = await fetch(
@@ -26,7 +22,7 @@ export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const url = new URL(request.url)
     const rawUid = url.searchParams.get('card_uid')
     const studentId = url.searchParams.get('studentId')
@@ -50,7 +46,7 @@ export async function GET(request: NextRequest) {
     const filter = filters.join(' && ')
 
     const queryUrl = `${PB_URL}/api/collections/nfc_cards/records?page=${page}&perPage=${perPage}&sort=-created&expand=studentId,teacherId&filter=${encodeURIComponent(filter)}`
-    const res = await fetch(queryUrl, { headers: { Authorization: token } })
+    const res = await pbFetchRaw(queryUrl, { token: token })
     const data = await res.json()
 
     return NextResponse.json({ success: true, data })
@@ -64,7 +60,7 @@ export async function POST(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const body = await request.json()
     const { card_uid: rawUid, studentId, teacherId, type, notes } = body
 
@@ -105,10 +101,7 @@ export async function POST(request: NextRequest) {
     // Check if card already exists (search all formats)
     const checkTerms = getCardUidSearchTerms(rawUid)
     const checkFilters = checkTerms.map(t => `card_uid="${t}"`).join(' || ')
-    const checkRes = await fetch(
-      `${PB_URL}/api/collections/nfc_cards/records?perPage=1&filter=${encodeURIComponent(checkFilters)}`,
-      { headers: { Authorization: token } }
-    )
+    const checkRes = await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records?perPage=1&filter=${encodeURIComponent(checkFilters)}`, { token: token })
     const checkData = await checkRes.json()
     if (checkData.items?.length > 0) {
       return NextResponse.json({ error: '该卡已被注册' }, { status: 409 })
@@ -149,7 +142,7 @@ export async function PATCH(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const body = await request.json()
     const { id, ...updates } = body
     if (!id) return NextResponse.json({ error: '缺少 id' }, { status: 400 })
@@ -173,7 +166,7 @@ export async function DELETE(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const url = new URL(request.url)
     const id = url.searchParams.get('id')
     if (!id) return NextResponse.json({ error: '缺少 id' }, { status: 400 })

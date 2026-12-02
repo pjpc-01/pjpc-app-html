@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw } from '@/lib/pb-fetch'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
 const PB_URL = process.env.POCKETBASE_URL || process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090'
@@ -70,7 +71,7 @@ export async function POST(request: NextRequest) {
   let before: any = null
   if (method !== 'GET' && method !== 'POST') {
     try {
-      const r = await fetch(url, { headers: { Authorization: token }, cache: 'no-store' })
+      const r = await pbFetchRaw(url, { token: token })
       if (r.ok) before = await r.json()
     } catch {
       /* 取不到就不记原值，不影响主流程 */

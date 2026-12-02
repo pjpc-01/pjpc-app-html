@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL } from '@/lib/pb-fetch'
 import { getCardUidSearchTerms } from '@/lib/utils'
 import { rateLimit, clientIp } from '@/lib/rate-limit'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -28,7 +24,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: '缺少 card_uid' }, { status: 400 })
     }
 
-    const token = await pbAuth()
+    const token = await getAdminToken()
 
     const terms = getCardUidSearchTerms(card_uid)
     const cardFilters = terms.map(t => 'card_uid="' + t + '"').join(' || ')

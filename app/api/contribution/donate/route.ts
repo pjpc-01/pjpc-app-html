@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { earnedFrom, getContributionRate, releaseItemContributions } from '@/lib/contribution'
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
     const H = { 'Content-Type': 'application/json', Authorization: token }
 
     // 1) 学生
-    const sRes = await fetch(`${PB_URL}/api/collections/students/records/${encodeURIComponent(sid)}`, { headers: { Authorization: token }, cache: 'no-store' })
+    const sRes = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${encodeURIComponent(sid)}`, { token: token })
     if (!sRes.ok) return NextResponse.json({ success: false, error: '找不到学生资料' }, { status: 404 })
     const student = await sRes.json()
     const before = Number(student.points || 0)
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 2) 物品
-    const iRes = await fetch(`${PB_URL}/api/collections/contribution_items/records/${encodeURIComponent(itemId)}`, { headers: { Authorization: token }, cache: 'no-store' })
+    const iRes = await pbFetchRaw(`${PB_URL}/api/collections/contribution_items/records/${encodeURIComponent(itemId)}`, { token: token })
     if (!iRes.ok) return NextResponse.json({ success: false, error: '找不到这个物品' }, { status: 404 })
     const item = await iRes.json()
     if ((item.status || 'active') !== 'active') {

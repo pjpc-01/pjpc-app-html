@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { localDateKey } from '@/lib/date-utils'
@@ -15,11 +16,6 @@ import { localDateKey } from '@/lib/date-utils'
  *  · present / absent / leave / 撤销 都不改 point_logs，也不改 students.points
  */
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 function todayLocal() {
   const d = new Date()
@@ -68,7 +64,7 @@ export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const { searchParams } = new URL(request.url)
     const startDate = searchParams.get('startDate') || todayLocal()
     const endDate = searchParams.get('endDate') || startDate
@@ -112,7 +108,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '没有要点名的人' }, { status: 400 })
     }
 
-    const token = await pbAuth()
+    const token = await getAdminToken()
 
     // 学生档案（拿姓名、年级、中心）
     const ids = [...new Set([...present, ...absent])]
@@ -207,7 +203,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: '状态不对' }, { status: 400 })
     }
 
-    const token = await pbAuth()
+    const token = await getAdminToken()
 
     // 学生档案
     const stRes = await pbList(token, 'students', { perPage: '1', filter: `id="${studentId}"` })

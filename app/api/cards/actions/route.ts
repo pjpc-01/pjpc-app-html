@@ -1,20 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { normalizeCardUid } from '@/lib/utils'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 // POST — 发卡
 export async function POST(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const body = await request.json()
     const { card_uid, type, personId, notes } = body
 
@@ -55,7 +51,7 @@ export async function PATCH(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const body = await request.json()
     const { cardId, status, action } = body
     if (!cardId) return NextResponse.json({ error: '缺少 cardId' }, { status: 400 })
@@ -131,7 +127,7 @@ export async function DELETE(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const { searchParams } = new URL(request.url)
     const cardId = searchParams.get('id')
     if (!cardId) return NextResponse.json({ error: '缺少 id' }, { status: 400 })

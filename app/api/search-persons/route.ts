@@ -1,12 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 // GET — 搜索学生/教师
 // Query: ?q=张
@@ -14,7 +10,7 @@ export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const q = request.nextUrl.searchParams.get('q') || ''
     if (q.length < 1) return NextResponse.json({ students: [], teachers: [] })
 

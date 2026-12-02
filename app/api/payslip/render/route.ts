@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL } from '@/lib/pb-fetch'
 import { renderHtmlToPdf, pdfResponseFrom } from '@/lib/render-html-pdf'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
@@ -22,7 +23,6 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const PB_URL = 'http://127.0.0.1:8090'
 
 async function pbGet(auth: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
