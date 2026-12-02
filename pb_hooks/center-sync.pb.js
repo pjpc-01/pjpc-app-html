@@ -10,34 +10,41 @@
  * 规则：
  *   - 只在 centerId 为空时补，已有值不动（不覆盖人工指定）
  *   - 按 center 代码去 centers 表找 code，找不到就不动，不猜
+ *
+ * ⚠️ 2026-12-02：这个文件以前顶部写了 `function backfill()` 再在回调里调用，
+ *    PB JSVM 每个回调是独立作用域，顶层函数取不到 → 每次保存都抛
+ *    ReferenceError: backfill is not defined，回填从来没跑过（启动日志里一直有这行，
+ *    但服务照样 active，所以没人发现）。逻辑必须在回调里各写一份。
  */
 
-function code9(v) {
-  return String(v || '').replace(/"/g, '').trim().toUpperCase()
-}
-
-function backfill(rec) {
-  if (!rec) return
-  if (rec.getString('centerId')) return
-  const code = code9(rec.getString('center'))
-  if (!code) return
-
-  const list = $app.findRecordsByFilter('centers', 'code = "' + code + '"', '', 1, 0)
-  if (!list || list.length === 0) return
-
-  rec.set('centerId', list[0].id)
-  console.log('[center-sync] 学生 ' + rec.getString('name') + ' centerId 回填 ' + code)
-}
-
-// ⚠️ PocketBase 0.39 没有 onRecordBeforeCreateRequest / onRecordBeforeUpdateRequest，
-//    用旧名字会在加载时抛 ReferenceError，整个文件的钩子都不生效（学生 centerId 回填
-//    一直没跑过）。正确名字是 onRecordCreateRequest / onRecordUpdateRequest。
 onRecordCreateRequest((e) => {
-  try { backfill(e.record) } catch (err) { console.log('[center-sync] ' + err) }
+  try {
+    const rec = e.record
+    if (rec && !rec.getString("centerId")) {
+      const code = String(rec.getString("center") || "").replace(/"/g, "").trim().toUpperCase()
+      if (code) {
+        const list = (e.app || $app).findRecordsByFilter("centers", 'code = "' + code + '"', "", 1, 0)
+        if (list && list.length > 0) {
+          rec.set("centerId", list[0].id)
+        }
+      }
+    }
+  } catch (err) {}
   e.next()
-}, 'students')
+}, "students")
 
 onRecordUpdateRequest((e) => {
-  try { backfill(e.record) } catch (err) { console.log('[center-sync] ' + err) }
+  try {
+    const rec = e.record
+    if (rec && !rec.getString("centerId")) {
+      const code = String(rec.getString("center") || "").replace(/"/g, "").trim().toUpperCase()
+      if (code) {
+        const list = (e.app || $app).findRecordsByFilter("centers", 'code = "' + code + '"', "", 1, 0)
+        if (list && list.length > 0) {
+          rec.set("centerId", list[0].id)
+        }
+      }
+    }
+  } catch (err) {}
   e.next()
-}, 'students')
+}, "students")
