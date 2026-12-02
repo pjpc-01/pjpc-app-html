@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { pbFetchRaw } from '@/lib/pb-fetch'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
@@ -98,14 +98,7 @@ export async function POST(request: NextRequest) {
 
     console.log('🔧 Creating teacher with data:', data)
 
-    const res = await fetch('http://127.0.0.1:8090/api/collections/teachers/records', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: token
-      },
-      body: JSON.stringify(data),
-    })
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/teachers/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
 
     const result = await res.json()
 

@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { pbFetchRaw } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { earnedFrom, getContributionRate, releaseItemContributions } from '@/lib/contribution'
 import { applyPoints } from '@/lib/points'
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * 学生把普通积分投入中心的升级物品。

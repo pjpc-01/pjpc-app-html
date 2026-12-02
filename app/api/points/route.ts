@@ -37,10 +37,7 @@ export async function POST(request: NextRequest) {
       const variants = generateIdentifierVariants(card_uid)
       let card: any = null
       for (const v of variants.all) {
-        const cardRes = await fetch(
-          `${PB_URL}/api/collections/nfc_cards/records?perPage=1&expand=studentId&filter=${encodeURIComponent(`card_uid="${pbEsc(v)}"`)}`,
-          { headers: { Authorization: token } }
-        ).then(r => r.json())
+        const cardRes = await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records?perPage=1&expand=studentId&filter=${encodeURIComponent(`card_uid="${pbEsc(v)}"`)}`, { token: token }).then(r => r.json())
         if (cardRes.items?.length) {
           card = cardRes.items[0]
           break

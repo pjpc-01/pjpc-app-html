@@ -8,10 +8,7 @@ import { pbEsc } from '@/lib/pb-filter'
 
 
 async function resolveId(token: string, collection: string, lookupField: string, lookupValue: string): Promise<string | null> {
-  const res = await fetch(
-    `${PB_URL}/api/collections/${collection}/records?perPage=1&filter=${encodeURIComponent(`${lookupField}="${pbEsc(lookupValue)}"`)}`,
-    { headers: { Authorization: token } }
-  )
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records?perPage=1&filter=${encodeURIComponent(`${lookupField}="${pbEsc(lookupValue)}"`)}`, { token: token })
   const data = await res.json()
   if (data.items?.length > 0) return data.items[0].id
   return null
@@ -123,11 +120,7 @@ export async function POST(request: NextRequest) {
       cardData.teacherId = pbTeacherId
     }
 
-    const createRes = await fetch(`${PB_URL}/api/collections/nfc_cards/records`, {
-      method: 'POST',
-      headers: { Authorization: token, 'Content-Type': 'application/json' },
-      body: JSON.stringify(cardData),
-    })
+    const createRes = await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cardData), token: token })
     const data = await createRes.json()
     if (!createRes.ok) return NextResponse.json({ error: data.message || '创建失败' }, { status: createRes.status })
 
@@ -147,11 +140,7 @@ export async function PATCH(request: NextRequest) {
     const { id, ...updates } = body
     if (!id) return NextResponse.json({ error: '缺少 id' }, { status: 400 })
 
-    const res = await fetch(`${PB_URL}/api/collections/nfc_cards/records/${id}`, {
-      method: 'PATCH',
-      headers: { Authorization: token, 'Content-Type': 'application/json' },
-      body: JSON.stringify(updates),
-    })
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(updates), token: token })
     const data = await res.json()
     if (!res.ok) return NextResponse.json({ error: data.message || '更新失败' }, { status: res.status })
 
@@ -171,10 +160,7 @@ export async function DELETE(request: NextRequest) {
     const id = url.searchParams.get('id')
     if (!id) return NextResponse.json({ error: '缺少 id' }, { status: 400 })
 
-    const res = await fetch(`${PB_URL}/api/collections/nfc_cards/records/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: token },
-    })
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records/${id}`, { method: 'DELETE', token: token })
     if (!res.ok) {
       const data = await res.json()
       return NextResponse.json({ error: data.message || '删除失败' }, { status: res.status })

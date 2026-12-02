@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { pbFetchRaw } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { requirePermission } from '@/lib/role-perms'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { addContributionPoints } from '@/lib/contribution'
 import { notify } from '@/lib/notify'
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * 老师/管理员审批兑换申请：approved / rejected / delivered。

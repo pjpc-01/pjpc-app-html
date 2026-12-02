@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * PATCH /api/auth/update-profile —— 改「自己」的邮箱或密码。
@@ -43,9 +42,7 @@ export async function PATCH(request: NextRequest) {
 
     const adminToken = await getAdminToken()
 
-    const meRes = await fetch(`${PB_URL}/api/collections/users/records/${userId}`, {
-      headers: { Authorization: adminToken },
-    })
+    const meRes = await pbFetchRaw(`${PB_URL}/api/collections/users/records/${userId}`, { token: adminToken })
     if (!meRes.ok) {
       return NextResponse.json({ success: false, error: '账号不存在' }, { status: 404 })
     }
@@ -74,11 +71,7 @@ export async function PATCH(request: NextRequest) {
       updateBody.passwordConfirm = passwordConfirm
     }
 
-    const updateRes = await fetch(`${PB_URL}/api/collections/users/records/${userId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: adminToken },
-      body: JSON.stringify(updateBody),
-    })
+    const updateRes = await pbFetchRaw(`${PB_URL}/api/collections/users/records/${userId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(updateBody), token: adminToken })
 
     if (!updateRes.ok) {
       const errData = await updateRes.json().catch(() => ({} as any))

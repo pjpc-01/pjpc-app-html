@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PB_URL } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { normalizeCardUid } from '@/lib/utils'
 import { getAdminToken } from '@/lib/pb-admin-token'
@@ -25,20 +25,12 @@ export async function POST(request: NextRequest) {
     if (type === 'teacher') payload.teacherId = personId
     else payload.studentId = personId
 
-    const res = await fetch(`${PB_URL}/api/collections/nfc_cards/records`, {
-      method: 'POST',
-      headers: { Authorization: token, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), token: token })
     const card = await res.json()
 
     // Also update profile cardNumber (use normalized)
     const collection = type === 'teacher' ? 'teachers' : 'students'
-    await fetch(`${PB_URL}/api/collections/${collection}/records/${personId}`, {
-      method: 'PATCH',
-      headers: { Authorization: token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cardNumber: normalizedUid }),
-    })
+    await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records/${personId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cardNumber: normalizedUid }), token: token })
 
     return NextResponse.json({ success: true, card })
   } catch (error: any) {
@@ -62,25 +54,15 @@ export async function PATCH(request: NextRequest) {
       if (!newPersonId) return NextResponse.json({ error: '缺少 newPersonId' }, { status: 400 })
 
       // Get current card to find old person
-      const getRes = await fetch(`${PB_URL}/api/collections/nfc_cards/records/${cardId}`, {
-        headers: { Authorization: token },
-      })
+      const getRes = await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records/${cardId}`, { token: token })
       const currentCard = await getRes.json()
 
       // Clear old person's cardNumber
       if (currentCard.studentId) {
-        await fetch(`${PB_URL}/api/collections/students/records/${currentCard.studentId}`, {
-          method: 'PATCH',
-          headers: { Authorization: token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cardNumber: '' }),
-        })
+        await pbFetchRaw(`${PB_URL}/api/collections/students/records/${currentCard.studentId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cardNumber: '' }), token: token })
       }
       if (currentCard.teacherId) {
-        await fetch(`${PB_URL}/api/collections/teachers/records/${currentCard.teacherId}`, {
-          method: 'PATCH',
-          headers: { Authorization: token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cardNumber: '' }),
-        })
+        await pbFetchRaw(`${PB_URL}/api/collections/teachers/records/${currentCard.teacherId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cardNumber: '' }), token: token })
       }
 
       const type = newType || currentCard.type
@@ -91,30 +73,18 @@ export async function PATCH(request: NextRequest) {
       if (type === 'teacher') payload.studentId = ''
       else payload.teacherId = ''
 
-      const updateRes = await fetch(`${PB_URL}/api/collections/nfc_cards/records/${cardId}`, {
-        method: 'PATCH',
-        headers: { Authorization: token, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
+      const updateRes = await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records/${cardId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), token: token })
       const updatedCard = await updateRes.json()
 
       // Set new person's cardNumber
       const collection = type === 'teacher' ? 'teachers' : 'students'
       const normUid = currentCard.card_uid || ''
-      await fetch(`${PB_URL}/api/collections/${collection}/records/${newPersonId}`, {
-        method: 'PATCH',
-        headers: { Authorization: token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cardNumber: normUid }),
-      })
+      await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records/${newPersonId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cardNumber: normUid }), token: token })
 
       return NextResponse.json({ success: true, card: updatedCard })
     }
 
-    const res = await fetch(`${PB_URL}/api/collections/nfc_cards/records/${cardId}`, {
-      method: 'PATCH',
-      headers: { Authorization: token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: status || 'inactive' }),
-    })
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records/${cardId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: status || 'inactive' }), token: token })
 
     return NextResponse.json({ success: true, card: await res.json() })
   } catch (error: any) {
@@ -132,10 +102,7 @@ export async function DELETE(request: NextRequest) {
     const cardId = searchParams.get('id')
     if (!cardId) return NextResponse.json({ error: '缺少 id' }, { status: 400 })
 
-    await fetch(`${PB_URL}/api/collections/nfc_cards/records/${cardId}`, {
-      method: 'DELETE',
-      headers: { Authorization: token },
-    })
+    await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records/${cardId}`, { method: 'DELETE', token: token })
 
     return NextResponse.json({ success: true })
   } catch (error: any) {

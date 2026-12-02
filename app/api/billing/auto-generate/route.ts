@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { pbFetchRaw } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { round2 } from '@/lib/finance-calc'
 import { buildInvoiceLines, resolveInvoicePeriod } from '@/lib/invoice-build'
@@ -11,8 +11,6 @@ import { pbEsc } from '@/lib/pb-filter'
 // 为所有有活跃学生费用的学生生成当月账单
 // 自动检测上期未付清/多付的 invoice，结转差额到本期
 // 应用 per-student discount / six_month_pay / late_payment_fee
-
-const PB_URL = process.env.NEXT_PUBLIC_POCKETBASE_URL || "http://127.0.0.1:8090"
 
 
 

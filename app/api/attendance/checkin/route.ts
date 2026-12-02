@@ -9,20 +9,12 @@ import { pbEqParam } from '@/lib/pb-filter'
 
 
 async function pbCreate(token: string, collection: string, data: any) {
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records`, {
-    method: 'POST',
-    headers: { Authorization: token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
   return res.json()
 }
 
 async function pbUpdate(token: string, collection: string, id: string, data: any) {
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records/${id}`, {
-    method: 'PATCH',
-    headers: { Authorization: token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
   return res.json()
 }
 

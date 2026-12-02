@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
@@ -6,8 +7,6 @@ import { getAdminToken } from '@/lib/pb-admin-token'
 // body: { order: { top: string[], groups: Record<string, string[]> } | null }
 //   null / 空 = 恢复默认（清空自定义）
 // 身份：用调用者自带的 PB user token 校验（不信任 body 里的 userId）
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 // 读取当前登录用户的自定义菜单顺序
 export async function GET(request: NextRequest) {
@@ -17,10 +16,7 @@ export async function GET(request: NextRequest) {
   try {
     const auth = request.headers.get('Authorization') || ''
     if (!auth) return NextResponse.json({ success: false, order: null }, { status: 401 })
-    const refresh = await fetch(`${PB_URL}/api/collections/users/auth-refresh`, {
-      method: 'POST',
-      headers: { Authorization: auth },
-    })
+    const refresh = await pbFetchRaw(`${PB_URL}/api/collections/users/auth-refresh`, { method: 'POST', token: auth })
     if (!refresh.ok) return NextResponse.json({ success: false, order: null }, { status: 401 })
     const me = (await refresh.json().catch(() => null))?.record
     return NextResponse.json({ success: true, order: me?.nav_order ?? null })
@@ -43,10 +39,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 1) 验证调用者身份（PB 的 auth-refresh 会用该 token 换回本人记录）
-    const refresh = await fetch(`${PB_URL}/api/collections/users/auth-refresh`, {
-      method: 'POST',
-      headers: { Authorization: auth },
-    })
+    const refresh = await pbFetchRaw(`${PB_URL}/api/collections/users/auth-refresh`, { method: 'POST', token: auth })
     if (!refresh.ok) {
       return NextResponse.json({ success: false, error: '登录已失效' }, { status: 401 })
     }
@@ -60,11 +53,7 @@ export async function POST(request: NextRequest) {
     const order = body?.order ?? null
 
     const token = await getAdminToken()
-    const res = await fetch(`${PB_URL}/api/collections/users/records/${me.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: token },
-      body: JSON.stringify({ nav_order: order }),
-    })
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/users/records/${me.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nav_order: order }), token: token })
 
     if (!res.ok) {
       const detail = await res.text().catch(() => '')

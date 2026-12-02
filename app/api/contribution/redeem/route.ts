@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { pbFetchRaw } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { notifyRoles } from '@/lib/notify'
 import { pendingRedeemCost } from '@/lib/contribution'
 import { pbEsc } from '@/lib/pb-filter'
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * 学生用「贡献积分」兑换私人物品。

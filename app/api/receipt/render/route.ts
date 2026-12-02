@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PB_URL } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { renderHtmlToPdf, pdfResponseFrom } from '@/lib/render-html-pdf'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
@@ -26,10 +26,7 @@ export const maxDuration = 60
 
 async function pbGet(token: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records?${params}`, {
-    headers: { Authorization: token },
-    cache: 'no-store',
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records?${params}`, { token: token })
   if (!res.ok) throw new Error(`PB ${collection} ${res.status}`)
   return res.json()
 }
@@ -58,10 +55,7 @@ async function renderPdf(receiptNumber: string): Promise<{ pdf: Buffer; name: st
   let center = ''
   if (receipt.studentId) {
     try {
-      const st = await fetch(`${PB_URL}/api/collections/students/records/${receipt.studentId}`, {
-        headers: { Authorization: auth },
-        cache: 'no-store',
-      })
+      const st = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${receipt.studentId}`, { token: auth })
       if (st.ok) {
         const s = await st.json()
         studentName = s?.student_name || s?.name || studentName

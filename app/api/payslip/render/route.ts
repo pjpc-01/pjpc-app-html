@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PB_URL } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { renderHtmlToPdf, pdfResponseFrom } from '@/lib/render-html-pdf'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
@@ -26,10 +26,7 @@ export const maxDuration = 60
 
 async function pbGet(auth: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records?${params}`, {
-    headers: { Authorization: auth },
-    cache: 'no-store',
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records?${params}`, { token: auth })
   if (!res.ok) throw new Error(`PB ${collection} ${res.status}`)
   return res.json()
 }
@@ -40,10 +37,7 @@ async function renderPdf(recordId: string, teacherId: string, year: number, mont
 
   let record: any = null
   if (recordId) {
-    const r = await fetch(`${PB_URL}/api/collections/teacher_salary_records/records/${recordId}?expand=teacher_id`, {
-      headers: { Authorization: auth },
-      cache: 'no-store',
-    })
+    const r = await pbFetchRaw(`${PB_URL}/api/collections/teacher_salary_records/records/${recordId}?expand=teacher_id`, { token: auth })
     if (r.ok) record = await r.json()
   } else if (teacherId) {
     const filter = [`teacher_id="${teacherId}"`, 'deleted!=true']

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { pbFetchRaw } from '@/lib/pb-fetch'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken as pbToken } from '@/lib/pb-admin-token'
 import { pbEsc } from '@/lib/pb-filter'
@@ -12,7 +12,7 @@ import { pbEsc } from '@/lib/pb-filter'
 //   POST { month, kind, action:"reopen", reason }   → 反结账（留痕）
 // ─────────────────────────────────────────────────────────────
 
-const PB = 'http://127.0.0.1:8090'
+const PB = PB_URL
 
 
 async function pbGet(path: string, token: string) {

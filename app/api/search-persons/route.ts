@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PB_URL } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
@@ -21,12 +21,8 @@ export async function GET(request: NextRequest) {
     const encTeacher = encodeURIComponent(teacherFilter)
 
     const [sRes, tRes] = await Promise.all([
-      fetch(`${PB_URL}/api/collections/students/records?perPage=8&filter=${encStudent}`, {
-        headers: { Authorization: token },
-      }).then(r => r.json()),
-      fetch(`${PB_URL}/api/collections/teachers/records?perPage=8&filter=${encTeacher}`, {
-        headers: { Authorization: token },
-      }).then(r => r.json()),
+      pbFetchRaw(`${PB_URL}/api/collections/students/records?perPage=8&filter=${encStudent}`, { token: token }).then(r => r.json()),
+      pbFetchRaw(`${PB_URL}/api/collections/teachers/records?perPage=8&filter=${encTeacher}`, { token: token }).then(r => r.json()),
     ])
 
     return NextResponse.json({

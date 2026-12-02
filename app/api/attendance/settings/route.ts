@@ -92,23 +92,9 @@ export async function POST(request: NextRequest) {
 
     let result
     if (existing.items?.length > 0) {
-      result = await fetch(
-        `${PB_URL}/api/collections/attendance_settings/records/${existing.items[0].id}`,
-        {
-          method: 'PATCH',
-          headers: { Authorization: token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ config }),
-        }
-      ).then(r => r.json())
+      result = await pbFetchRaw(`${PB_URL}/api/collections/attendance_settings/records/${existing.items[0].id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }), token: token }).then(r => r.json())
     } else {
-      result = await fetch(
-        `${PB_URL}/api/collections/attendance_settings/records`,
-        {
-          method: 'POST',
-          headers: { Authorization: token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ center, config }),
-        }
-      ).then(r => r.json())
+      result = await pbFetchRaw(`${PB_URL}/api/collections/attendance_settings/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ center, config }), token: token }).then(r => r.json())
     }
 
     return NextResponse.json({ success: true, settings: result.config || config })

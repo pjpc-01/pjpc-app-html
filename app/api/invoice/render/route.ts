@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PB_URL } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { renderHtmlToPdf, pdfResponseFrom } from '@/lib/render-html-pdf'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
@@ -26,10 +26,7 @@ export const maxDuration = 60
 
 async function pbGet(token: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records?${params}`, {
-    headers: { Authorization: token },
-    cache: 'no-store',
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records?${params}`, { token: token })
   if (!res.ok) throw new Error(`PB ${collection} ${res.status}`)
   return res.json()
 }
@@ -56,10 +53,7 @@ async function renderPdf(invoiceNumber: string): Promise<{ pdf: Buffer; name: st
   let center = ''
   if (invoice.studentId) {
     try {
-      const st = await fetch(`${PB_URL}/api/collections/students/records/${invoice.studentId}`, {
-        headers: { Authorization: token },
-        cache: 'no-store',
-      })
+      const st = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${invoice.studentId}`, { token: token })
       if (st.ok) center = (await st.json())?.center || ''
     } catch {
       /* 学生查不到就用默认抬头 */

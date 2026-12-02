@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
@@ -11,8 +12,6 @@ import { getAdminToken } from '@/lib/pb-admin-token'
  * 幂等：同一个 sourceInvoiceId 只会有一条，金额每次重算覆盖（只要还没被用掉）。
  * 只在收款 / 改收款 / 删收款之后调用，调用方是 hooks/usePayments.resyncInvoiceStatus。
  */
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 async function pb(path: string, token: string, init?: RequestInit) {
   const res = await fetch(`${PB_URL}${path}`, {

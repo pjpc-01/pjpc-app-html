@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { pbFetchRaw } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { notify } from '@/lib/notify'
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * 建议箱 —— 老师/学生给中心或 PJPC 系统提改进建议。
@@ -101,10 +99,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const r = await fetch(`${PB_URL}/api/collections/suggestions/records`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: token },
-      body: JSON.stringify({
+    const r = await pbFetchRaw(`${PB_URL}/api/collections/suggestions/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         user: gate.session.id,
         submitter_name: name,
         submitter_role: gate.session.role,
@@ -112,8 +107,7 @@ export async function POST(request: NextRequest) {
         content,
         center,
         status: 'new',
-      }),
-    })
+      }), token: token })
     if (!r.ok) throw new Error('写入失败')
     return NextResponse.json({ success: true })
   } catch (e) {
@@ -143,11 +137,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const token = await getAdminToken()
-    const r = await fetch(`${PB_URL}/api/collections/suggestions/records/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: token },
-      body: JSON.stringify(payload),
-    })
+    const r = await pbFetchRaw(`${PB_URL}/api/collections/suggestions/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), token: token })
     if (!r.ok) throw new Error('更新失败')
 
     // 回复了 → 通知提问的同学（站内铃铛）

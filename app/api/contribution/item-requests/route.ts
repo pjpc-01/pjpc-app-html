@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { pbFetchRaw } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { requirePermission } from '@/lib/role-perms'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { notify, notifyRoles } from '@/lib/notify'
 import { pbGet } from '@/lib/contribution'
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * 学生提议物品（中心升级物品 upgrade / 私人物品 reward）。
@@ -114,9 +112,7 @@ export async function POST(request: NextRequest) {
     if (center) fd.append('center', center)
     if (image) fd.append('image', image, image.name || 'photo.jpg')
 
-    const r = await fetch(`${PB_URL}/api/collections/item_requests/records`, {
-      method: 'POST', headers: { Authorization: token }, body: fd,
-    })
+    const r = await pbFetchRaw(`${PB_URL}/api/collections/item_requests/records`, { method: 'POST', body: fd, token: token })
     if (!r.ok) throw new Error('提交失败')
     // 通知老师和行政：有新的物品提议
     await notifyRoles(token, ['admin', 'teacher', 'office_admin'], {

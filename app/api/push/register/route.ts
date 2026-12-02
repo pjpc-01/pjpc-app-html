@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
@@ -11,8 +12,6 @@ import { getAdminToken } from '@/lib/pb-admin-token'
  * POST   { token, platform?, appVersion? }  登记 / 刷新
  * DELETE { token }                           退出登录时注销
  */
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 export async function POST(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin', 'student', 'parent'])

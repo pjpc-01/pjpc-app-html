@@ -30,10 +30,7 @@ const REPORTS_CID = 'px7z29k647g5697'
 
 async function pbGet(auth: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records?${params}`, {
-    headers: { Authorization: auth },
-    cache: 'no-store',
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records?${params}`, { token: auth })
   if (!res.ok) throw new Error(`PB ${collection} ${res.status}`)
   return res.json()
 }
@@ -62,10 +59,7 @@ async function renderPdf(reportId: string, studentId: string, year: number): Pro
   // 找报告
   let report: any = null
   if (reportId) {
-    const r = await fetch(`${PB_URL}/api/collections/student_reports/records/${reportId}?expand=studentId`, {
-      headers: { Authorization: auth },
-      cache: 'no-store',
-    })
+    const r = await pbFetchRaw(`${PB_URL}/api/collections/student_reports/records/${reportId}?expand=studentId`, { token: auth })
     if (r.ok) report = await r.json()
   } else if (studentId) {
     const filter = [`studentId="${studentId}"`, 'deleted!=true']

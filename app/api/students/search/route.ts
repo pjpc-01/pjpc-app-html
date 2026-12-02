@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PB_URL } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
@@ -24,10 +24,7 @@ export async function GET(request: NextRequest) {
     const escaped = q.replace(/'/g, "\\'")
     const filter = `(name~'${escaped}' || student_id~'${escaped}') && status='active' && points_enabled!=false`
     
-    const res = await fetch(
-      `${PB_URL}/api/collections/students/records?filter=${encodeURIComponent(filter)}&perPage=20&sort=name`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    )
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/students/records?filter=${encodeURIComponent(filter)}&perPage=20&sort=name`, { token: token })
     if (!res.ok) {
       return NextResponse.json({ students: [] })
     }
