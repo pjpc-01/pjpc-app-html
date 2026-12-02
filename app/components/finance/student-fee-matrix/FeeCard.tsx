@@ -294,9 +294,14 @@ export const FeeCard = ({
                   </Label>
                   <div className="flex gap-1">
                     <Input
-                      type="number" min="0" step="1"
+                      type="number" min="0" max={adjustment.discount_type === 'percent' ? "100" : undefined} step="1"
                       value={adjustment.discount || 0}
-                      onChange={(e) => setLocalDiscount?.(studentId, parseFloat(e.target.value) || 0)}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value) || 0
+                        // 百分比折扣限 0–100：填 110 会算出负票面，界面兜底成 0，
+                        // 票面变 0 而配置里躺着 110%，下个月又按这个比例算一次（2026-12 实测中过）
+                        setLocalDiscount?.(studentId, adjustment.discount_type === 'percent' ? Math.min(100, Math.max(0, val)) : val)
+                      }}
                       className="h-7 text-xs flex-1"
                     />
                     <button

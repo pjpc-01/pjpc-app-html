@@ -64,9 +64,14 @@ export const usePayments = () => {
     try {
       const [payRes, invRes] = await Promise.all([
         fetchSecureData<Payment[]>('payments', { fullList: true, filter: `invoiceId='${invoiceId}' && deleted!=true` }),
-        fetchSecureData<any[]>('invoices', { filter: `id='${invoiceId}'` }),
+        // ⚠️ 必须 fullList：fetchSecureData 不传 fullList 时返回的是 PB 的
+        //    { items, totalItems } 包装对象，不是数组。以前这里写 `invRes[0]` 拿到的
+        //    永远是 undefined → 函数直接 return，发票状态从来没被重算过
+        //    （2026-12 查出 21 张钱收满了还挂 issued 就是这个原因）。
+        fetchSecureData<any[]>('invoices', { fullList: true, filter: `id='${invoiceId}'` }),
       ])
-      const inv = (invRes || [])[0]
+      if (!Array.isArray(invRes)) return
+      const inv = invRes[0]
       if (!inv) return
       const paid = (payRes || [])
         .filter(p => p.status !== 'failed' && p.status !== 'refunded')
