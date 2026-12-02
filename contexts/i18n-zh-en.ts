@@ -3,6 +3,17 @@
  * 页面把中文包进 t("...") 即可，查不到就原样返回中文，绝不露键名。
  */
 export const ZH_TO_EN: Record<string, string> = {
+  "已结转": "Carried Forward",
+  "未缴": "Unpaid",
+  "已有票": "Already Invoiced",
+  "这位学生在这个账期已经有发票了": "This student already has an invoice for this period",
+  "位学生在这个账期已经有发票了": "students already have an invoice for this period",
+  "同一个学生同一个月开两张 = 家长收到两张票，对账时永远算成重复收费。要加费用请改原票的明细，不要另开一张。": "Two invoices for the same student and month means the parent gets two bills and reconciliation always counts it as duplicate billing. To add a charge, edit the existing invoice's items instead of creating another one.",
+  "未发出": "Not Sent",
+  "再点一次下面的按钮就会真的开第二张。": "Click the button below again to actually create the second invoice.",
+  "正在查这个账期是否已有发票…": "Checking whether this period already has an invoice…",
+  "确认再开一张": "Confirm Extra Invoice",
+  "已有发票，仍要开": "Already Invoiced — Create Anyway",
   "请先选择教师": "Please Select a Teacher",
   "报告已提交": "Report Submitted",
   "已同步到学生报告": "Synced to Student Report",
