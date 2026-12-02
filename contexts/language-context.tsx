@@ -2589,6 +2589,8 @@ const translations: Record<Language, Record<string, string>> = {
     "user.delete": "Delete",
     "user.email": "Email",
     "user.name": "Name",
+    "user.user_list": "User List",
+    "user.user_management": "User Management",
     "user.no_users": "No users",
     "user.registration_time": "Registration Time",
     "user.role": "Role",
