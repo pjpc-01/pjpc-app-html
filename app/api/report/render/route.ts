@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { renderHtmlToPdf, pdfResponseFrom } from '@/lib/render-html-pdf'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { generateReportHTML } from '@/lib/pdf-generator'
@@ -26,20 +27,6 @@ export const maxDuration = 60
 
 const PB_URL = 'http://127.0.0.1:8090'
 const REPORTS_CID = 'px7z29k647g5697'
-
-let browserPromise: Promise<any> | null = null
-async function getBrowser() {
-  if (!browserPromise) {
-    browserPromise = (async () => {
-      const { chromium } = await import('playwright')
-      return chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })
-    })().catch((e) => {
-      browserPromise = null
-      throw e
-    })
-  }
-  return browserPromise
-}
 
 async function pbGet(auth: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
@@ -159,32 +146,8 @@ async function renderPdf(reportId: string, studentId: string, year: number): Pro
     if (dataUrl) html = html.split(key).join(dataUrl)
   }
 
-  const browser = await getBrowser()
-  const ctx = await browser.newContext()
-  try {
-    const page = await ctx.newPage()
-    await page.setContent(html, { waitUntil: 'load' })
-    await page.waitForTimeout(300)
-    const pdf = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
-    })
-    return { pdf: Buffer.from(pdf), name: `Report_${sid || report.id}.pdf` }
-  } finally {
-    await ctx.close().catch(() => {})
-  }
-}
-
-function respond(entry: { pdf: Buffer; name: string }) {
-  return new NextResponse(new Uint8Array(entry.pdf), {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="${entry.name}"`,
-      'Cache-Control': 'no-store',
-    },
-  })
+  const pdfBuffer = await renderHtmlToPdf(html, { settleMs: 300 })
+  return { pdf: pdfBuffer, name: `Report_${sid || report.id}.pdf` }
 }
 
 function isAgent(req: NextRequest): boolean {
@@ -205,7 +168,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'reportId 或 studentId 必填' }, { status: 400 })
   }
   try {
-    return respond(await renderPdf(reportId, studentId, year))
+    return pdfResponseFrom(await renderPdf(reportId, studentId, year))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }
@@ -229,7 +192,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'reportId 或 studentId 必填' }, { status: 400 })
   }
   try {
-    return respond(await renderPdf(reportId, studentId, year))
+    return pdfResponseFrom(await renderPdf(reportId, studentId, year))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }

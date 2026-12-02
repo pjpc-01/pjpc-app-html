@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { renderHtmlToPdf, pdfResponseFrom } from '@/lib/render-html-pdf'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { generateReceiptHTML } from '@/lib/pdf-generator'
@@ -22,20 +23,6 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 const PB_URL = 'http://127.0.0.1:8090'
-
-let browserPromise: Promise<any> | null = null
-async function getBrowser() {
-  if (!browserPromise) {
-    browserPromise = (async () => {
-      const { chromium } = await import('playwright')
-      return chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })
-    })().catch((e) => {
-      browserPromise = null
-      throw e
-    })
-  }
-  return browserPromise
-}
 
 async function pbGet(token: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
@@ -91,32 +78,8 @@ async function renderPdf(receiptNumber: string): Promise<{ pdf: Buffer; name: st
 
   const html = generateReceiptHTML(receipt as any, preset as any, studentName)
 
-  const browser = await getBrowser()
-  const ctx = await browser.newContext()
-  try {
-    const page = await ctx.newPage()
-    await page.setContent(html, { waitUntil: 'load' })
-    await page.waitForTimeout(250)
-    const pdf = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
-    })
-    return { pdf: Buffer.from(pdf), name: `Receipt_${receiptNumber}.pdf` }
-  } finally {
-    await ctx.close().catch(() => {})
-  }
-}
-
-function respond(entry: { pdf: Buffer; name: string }) {
-  return new NextResponse(new Uint8Array(entry.pdf), {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="${entry.name}"`,
-      'Cache-Control': 'no-store',
-    },
-  })
+  const pdfBuffer = await renderHtmlToPdf(html, { settleMs: 250 })
+  return { pdf: pdfBuffer, name: `Receipt_${receiptNumber}.pdf` }
 }
 
 /** 院长助理用 x-pjpc-agent-token 调；和登录态等价 */
@@ -133,7 +96,7 @@ export async function GET(req: NextRequest) {
   const number = (req.nextUrl.searchParams.get('receiptNumber') || '').trim().toUpperCase()
   if (!number) return NextResponse.json({ error: 'receiptNumber required' }, { status: 400 })
   try {
-    return respond(await renderPdf(number))
+    return pdfResponseFrom(await renderPdf(number))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }
@@ -153,7 +116,7 @@ export async function POST(req: NextRequest) {
   const number = String(body?.receiptNumber || '').trim().toUpperCase()
   if (!number) return NextResponse.json({ error: 'receiptNumber required' }, { status: 400 })
   try {
-    return respond(await renderPdf(number))
+    return pdfResponseFrom(await renderPdf(number))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }

@@ -1,15 +1,30 @@
 "use client"
 
-import React, { Suspense } from "react"
+import React, { Suspense, useEffect, useRef, useState } from "react"
 import { Toaster } from "sonner"
 import AppShell from "./AppShell"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
 }
+
+/**
+ * 免登录页面白名单 —— 这些页面故意不需要账号：
+ *  /login          登录页本身
+ *  /install        PWA / App 安装说明（发给家长的链接）
+ *  /student-kiosk  学生自助刷卡机
+ *  /tv-board       电视看板（挂在墙上，无人操作）
+ *  /claim-form     老师报销表单（外面填完提交）
+ * 其余页面（含家长门户）都必须先有登录态，否则弹回 /login。
+ *
+ * 说明：登录态存在浏览器 localStorage（没有 cookie），所以这里不做 middleware，
+ * 在布局层统一拦一次 —— 页面级堆 67 份守卫是维护灾难。
+ * 这一层只负责「没登录就回登录页」的体验；真正的权限边界仍在 API 的 requireRoles()。
+ */
+const PUBLIC_PATHS = ["/login", "/install", "/student-kiosk", "/tv-board", "/claim-form"]
 
 function LoadingShell() {
   const { t } = useLanguage()
@@ -34,17 +49,51 @@ function AppShellWrapper({ children, role, name }: { children: React.ReactNode; 
   )
 }
 
+/** 本地是否有登录态（同步、不触发请求）—— 过期 token 由 lib/auth-fetch 的 401 兜底处理 */
+function hasStoredSession(): boolean {
+  if (typeof window === "undefined") return true
+  try {
+    const raw = window.localStorage.getItem("pocketbase_auth")
+    if (!raw) return false
+    const parsed = JSON.parse(raw)
+    return Boolean(parsed?.token || parsed?.model?.token)
+  } catch {
+    return false
+  }
+}
+
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   // 使用真实 auth context 替代硬编码 dev admin
   // parent 角色登录时自动切换到家长门户侧边栏
-  const { userProfile, user, loading } = useAuth()
+  const { userProfile, user } = useAuth()
   // 家长门户自带顶部栏 + 底部 Tab，不需要管理后台侧边栏
   const pathname = usePathname()
+  const router = useRouter()
   // ⚠️ 不能写 startsWith("/parent")：管理端的 /parent-management（家长管理）
   // 也以 /parent 开头，会被当成家长门户 → 整页没有侧边栏和导航。
   // 只认家长门户自己的路由：/parent 与 /parent/xxx
   const p = pathname || ""
   const isParentPortal = p === "/parent" || p.startsWith("/parent/")
+  const isPublic = PUBLIC_PATHS.some((x) => p === x || p.startsWith(x + "/"))
+
+  // 未登录 → 回登录页（免登录页除外）。不加这段，67 个页面不登录也能看遍后台骨架。
+  const [sessionReady, setSessionReady] = useState(false)
+  const redirected = useRef(false)
+  useEffect(() => {
+    if (isPublic) {
+      setSessionReady(true)
+      return
+    }
+    if (hasStoredSession()) {
+      setSessionReady(true)
+      return
+    }
+    if (!redirected.current) {
+      redirected.current = true
+      const next = p && p !== "/" ? `?next=${encodeURIComponent(p)}` : ""
+      router.replace(`/login${next}`)
+    }
+  }, [isPublic, p, router])
 
   // 开发环境 fallback — auth 未就绪或未登录时显示 admin 侧边栏
   const role = userProfile?.role || ""
@@ -53,7 +102,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   return (
     <>
       <Suspense fallback={<LoadingShell />}>
-        {isParentPortal ? (
+        {isPublic ? (
+          children
+        ) : !sessionReady ? (
+          <LoadingShell />
+        ) : isParentPortal ? (
           children
         ) : (
           <AppShellWrapper role={role} name={name}>
