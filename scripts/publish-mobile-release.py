@@ -31,14 +31,15 @@ def gh_origin():
     return m.group(1), m.group(2), m.group(3)
 
 
-def api(tok, path, method='GET', data=None, ctype='application/json'):
+def api(tok, path, method='GET', data=None, ctype='application/json') -> tuple[int, dict]:
     h = {'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json'}
     if data is not None:
         h['Content-Type'] = ctype
     req = urllib.request.Request('https://api.github.com' + path, data=data, headers=h, method=method)
     try:
         with urllib.request.urlopen(req, timeout=180) as r:
-            return r.status, json.loads(r.read() or b'{}')
+            parsed = json.loads(r.read() or b'{}')
+            return r.status, parsed if isinstance(parsed, dict) else {'data': parsed}
     except urllib.error.HTTPError as e:
         return e.code, {'error': e.read()[:400].decode(errors='ignore')}
 
