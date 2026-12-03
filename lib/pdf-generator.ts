@@ -1,5 +1,23 @@
-import jsPDF from "jspdf"
-import html2canvas from "html2canvas"
+// jspdf + html2canvas 加起来 ~500 KB，以前是顶层 import，于是**每个页面**的首屏都带着它
+// （教师管理、学生列表根本不出 PDF，也一样下载）。改成用到时才 import。
+// 类型用 import type，编译后被抹掉，不进包。
+type JsPDFCtor = typeof import("jspdf").default
+type Html2CanvasFn = typeof import("html2canvas").default
+
+let _jsPdf: Promise<JsPDFCtor> | null = null
+let _h2c: Promise<Html2CanvasFn> | null = null
+
+/** 懒加载 jsPDF（首次出 PDF 时才拉 ~350 KB） */
+async function getJsPDF(): Promise<JsPDFCtor> {
+  if (!_jsPdf) _jsPdf = import("jspdf").then((m: any) => (m.jsPDF ?? m.default?.jsPDF ?? m.default) as JsPDFCtor)
+  return _jsPdf
+}
+
+/** 懒加载 html2canvas */
+async function getHtml2canvas(): Promise<Html2CanvasFn> {
+  if (!_h2c) _h2c = import("html2canvas").then((m: any) => (m.default ?? m) as Html2CanvasFn)
+  return _h2c
+}
 import { Invoice } from '@/hooks/useInvoices'
 import { type InvoiceSettingsPreset } from '@/app/components/finance/invoice-management/InvoiceSettingsManager'
 import { type ReportSettingsPreset } from '@/app/components/report/ReportSettingsManager'
@@ -352,7 +370,7 @@ const generateInvoicePDFLegacy = async (invoice: Invoice, settings: InvoiceSetti
 
     // 4. Capture the invoice-wrapper (not the body) to avoid centering offset
     const wrapper = iframeDoc.querySelector('.invoice-wrapper') as HTMLElement
-    const canvas = await html2canvas(wrapper, {
+    const canvas = await (await getHtml2canvas())(wrapper, {
       scale: 2,
       useCORS: true,
       allowTaint: true,
@@ -365,7 +383,7 @@ const generateInvoicePDFLegacy = async (invoice: Invoice, settings: InvoiceSetti
     const pageHeight = A4_HEIGHT_MM
 
     // 6. Create PDF - handle multi-page
-    const pdf = new jsPDF('p', 'mm', 'a4')
+    const pdf = new (await getJsPDF())('p', 'mm', 'a4')
 
     if (imgHeight <= pageHeight + 5) {
       // Single page
@@ -686,7 +704,7 @@ export const generateReceiptPDF = async (receipt: any, settings: ReceiptSettings
     await new Promise((r) => setTimeout(r, 600))
 
     const wrapper = iframeDoc.querySelector('.receipt-wrapper') as HTMLElement
-    const canvas = await html2canvas(wrapper, {
+    const canvas = await (await getHtml2canvas())(wrapper, {
       scale: 2,
       useCORS: true,
       allowTaint: true,
@@ -697,7 +715,7 @@ export const generateReceiptPDF = async (receipt: any, settings: ReceiptSettings
     const imgHeight = (canvas.height * imgWidth) / canvas.width
     const pageHeight = A4_HEIGHT_MM
 
-    const pdf = new jsPDF('p', 'mm', 'a4')
+    const pdf = new (await getJsPDF())('p', 'mm', 'a4')
 
     if (imgHeight <= pageHeight + 5) {
       pdf.addImage(canvas.toDataURL(RASTER_MIME, RASTER_QUALITY), RASTER_FORMAT, 0, 0, imgWidth, imgHeight)
@@ -1252,7 +1270,7 @@ export const generateReportPDF = async (report: StudentReport, settings: ReportS
 
     const A4_WIDTH_MM = 210
     const A4_HEIGHT_MM = 297
-    const pdf = new jsPDF('p', 'mm', 'a4')
+    const pdf = new (await getJsPDF())('p', 'mm', 'a4')
     const imgWidth = A4_WIDTH_MM
 
     // 把 .report 从 #report-split 拆成两段：第一张 = 头部~homework comment，第二张 = 剩余
@@ -1260,7 +1278,7 @@ export const generateReportPDF = async (report: StudentReport, settings: ReportS
     const split = iframeDoc.getElementById('report-split')
 
     const renderSegmentToPage = async (segmentEl: HTMLElement) => {
-      const canvas = await html2canvas(segmentEl, {
+      const canvas = await (await getHtml2canvas())(segmentEl, {
         scale: 2,
         useCORS: true,
         allowTaint: true,
@@ -1324,7 +1342,7 @@ export const generateReportPDF = async (report: StudentReport, settings: ReportS
       }
     } else {
       // 无标记：保持原逻辑（整页截图 + 硬切）
-      const canvas = await html2canvas(wrapper, {
+      const canvas = await (await getHtml2canvas())(wrapper, {
         scale: 2,
         useCORS: true,
         allowTaint: true,
@@ -1766,7 +1784,7 @@ export const generatePayslipPDF = async (
     await new Promise((r) => setTimeout(r, 600))
 
     const wrapper = iframeDoc.querySelector('.payslip-wrapper') as HTMLElement
-    const canvas = await html2canvas(wrapper, {
+    const canvas = await (await getHtml2canvas())(wrapper, {
       scale: 2,
       useCORS: true,
       allowTaint: true,
@@ -1779,7 +1797,7 @@ export const generatePayslipPDF = async (
     const imgHeight = (canvas.height * imgWidth) / canvas.width
     const pageHeight = A4_HEIGHT_MM
 
-    const pdf = new jsPDF('p', 'mm', 'a4')
+    const pdf = new (await getJsPDF())('p', 'mm', 'a4')
 
     if (imgHeight <= pageHeight + 5) {
       pdf.addImage(canvas.toDataURL(RASTER_MIME, RASTER_QUALITY), RASTER_FORMAT, 0, 0, imgWidth, imgHeight)
