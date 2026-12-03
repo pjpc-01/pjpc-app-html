@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
+import { renderHtmlToPdf, pdfResponseFrom } from '@/lib/render-html-pdf'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { generateReceiptHTML } from '@/lib/pdf-generator'
@@ -21,28 +23,10 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-let browserPromise: Promise<any> | null = null
-async function getBrowser() {
-  if (!browserPromise) {
-    browserPromise = (async () => {
-      const { chromium } = await import('playwright')
-      return chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })
-    })().catch((e) => {
-      browserPromise = null
-      throw e
-    })
-  }
-  return browserPromise
-}
 
 async function pbGet(token: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records?${params}`, {
-    headers: { Authorization: token },
-    cache: 'no-store',
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records?${params}`, { token: token })
   if (!res.ok) throw new Error(`PB ${collection} ${res.status}`)
   return res.json()
 }
@@ -57,7 +41,8 @@ function pickPreset(settings: any[], center: string) {
 
 async function renderPdf(receiptNumber: string): Promise<{ pdf: Buffer; name: string }> {
   const token = await getAdminToken()
-  const auth = token.startsWith('Bearer') ? token : `Bearer ${token}`
+  // pbFetchRaw 自己会加 Bearer 前缀，这里只能传裸 token（传带 Bearer 的会被拼成两个 → PB 当匿名 → 空列表）
+  const auth = token
 
   const res = await pbGet(auth, 'receipts', {
     filter: `receiptNumber="${receiptNumber}" && deleted!=true`,
@@ -71,10 +56,7 @@ async function renderPdf(receiptNumber: string): Promise<{ pdf: Buffer; name: st
   let center = ''
   if (receipt.studentId) {
     try {
-      const st = await fetch(`${PB_URL}/api/collections/students/records/${receipt.studentId}`, {
-        headers: { Authorization: auth },
-        cache: 'no-store',
-      })
+      const st = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${receipt.studentId}`, { token: auth })
       if (st.ok) {
         const s = await st.json()
         studentName = s?.student_name || s?.name || studentName
@@ -91,32 +73,8 @@ async function renderPdf(receiptNumber: string): Promise<{ pdf: Buffer; name: st
 
   const html = generateReceiptHTML(receipt as any, preset as any, studentName)
 
-  const browser = await getBrowser()
-  const ctx = await browser.newContext()
-  try {
-    const page = await ctx.newPage()
-    await page.setContent(html, { waitUntil: 'load' })
-    await page.waitForTimeout(250)
-    const pdf = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
-    })
-    return { pdf: Buffer.from(pdf), name: `Receipt_${receiptNumber}.pdf` }
-  } finally {
-    await ctx.close().catch(() => {})
-  }
-}
-
-function respond(entry: { pdf: Buffer; name: string }) {
-  return new NextResponse(new Uint8Array(entry.pdf), {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="${entry.name}"`,
-      'Cache-Control': 'no-store',
-    },
-  })
+  const pdfBuffer = await renderHtmlToPdf(html, { settleMs: 250 })
+  return { pdf: pdfBuffer, name: `Receipt_${receiptNumber}.pdf` }
 }
 
 /** 院长助理用 x-pjpc-agent-token 调；和登录态等价 */
@@ -133,7 +91,7 @@ export async function GET(req: NextRequest) {
   const number = (req.nextUrl.searchParams.get('receiptNumber') || '').trim().toUpperCase()
   if (!number) return NextResponse.json({ error: 'receiptNumber required' }, { status: 400 })
   try {
-    return respond(await renderPdf(number))
+    return pdfResponseFrom(await renderPdf(number))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }
@@ -153,7 +111,7 @@ export async function POST(req: NextRequest) {
   const number = String(body?.receiptNumber || '').trim().toUpperCase()
   if (!number) return NextResponse.json({ error: 'receiptNumber required' }, { status: 400 })
   try {
-    return respond(await renderPdf(number))
+    return pdfResponseFrom(await renderPdf(number))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }

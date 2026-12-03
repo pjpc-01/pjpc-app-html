@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { gradeCanon } from '@/lib/grades'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 function parseTime(iso: string | null): Date | null {
   if (!iso) return null
@@ -23,7 +19,7 @@ export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const { searchParams } = new URL(request.url)
     const d = new Date()
     const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
@@ -43,7 +39,7 @@ export async function GET(request: NextRequest) {
       const settingsFilter = center ? `center="${encodeURIComponent(center)}"` : ''
       const settingsUrl = `${PB_URL}/api/collections/attendance_settings/records?perPage=1` +
         (settingsFilter ? `&filter=${encodeURIComponent(settingsFilter)}` : '')
-      const settingsRes = await fetch(settingsUrl, { headers: { Authorization: token } }).then(r => r.json())
+      const settingsRes = await pbFetchRaw(settingsUrl, { token: token }).then(r => r.json())
       if (settingsRes.items?.[0]?.config) {
         settings = { ...settings, ...settingsRes.items[0].config }
       }
@@ -57,7 +53,7 @@ export async function GET(request: NextRequest) {
     const studentCenters: Record<string, string> = {}
     try {
       const studentsUrl = `${PB_URL}/api/collections/students/records?perPage=500&fields=id,grade,center`
-      const studentsRes = await fetch(studentsUrl, { headers: { Authorization: token } }).then(r => r.json())
+      const studentsRes = await pbFetchRaw(studentsUrl, { token: token }).then(r => r.json())
       for (const s of (studentsRes.items || [])) {
         studentGrades[s.id] = s.grade || ''
         studentCenters[s.id] = s.center || ''
@@ -92,7 +88,7 @@ export async function GET(request: NextRequest) {
     if (type === 'all' || type === 'student') {
       const filter = `date >= "${date} 00:00:00" && date <= "${date} 23:59:59"`
       const url = `${PB_URL}/api/collections/student_attendance/records?perPage=500&sort=created&filter=${encodeURIComponent(filter)}`
-      const res = await fetch(url, { headers: { Authorization: token } }).then(r => r.json())
+      const res = await pbFetchRaw(url, { token: token }).then(r => r.json())
 
       for (const r of (res.items || [])) {
         const notes = r.notes || ''
@@ -124,7 +120,7 @@ export async function GET(request: NextRequest) {
       // 用 date（考勤日期）而不是 created（UTC 写入时间，会漏本地 00:00-08:00 的记录）
       const filter = `date >= "${date} 00:00:00" && date <= "${date} 23:59:59"`
       const url = `${PB_URL}/api/collections/teacher_attendance/records?perPage=500&sort=created&filter=${encodeURIComponent(filter)}`
-      const res = await fetch(url, { headers: { Authorization: token } }).then(r => r.json())
+      const res = await pbFetchRaw(url, { token: token }).then(r => r.json())
 
       for (const r of (res.items || [])) {
         const notes = r.notes || ''
@@ -224,17 +220,14 @@ export async function GET(request: NextRequest) {
       let studentFilter = 'status="active"'
       if (center) studentFilter += ` && center="${encodeURIComponent(center)}"`
       const studentsUrl = `${PB_URL}/api/collections/students/records?perPage=500&fields=id,name,center,grade&filter=${encodeURIComponent(studentFilter)}`
-      const studentsRes = await fetch(studentsUrl, { headers: { Authorization: token } }).then(r => r.json())
+      const studentsRes = await pbFetchRaw(studentsUrl, { token: token }).then(r => r.json())
 
       const checkedInIds = new Set(report.filter(r => r.person_type === 'student').map(r => r.person_id))
       // 已批准请假的学生当天不算缺勤（表不存在也不影响）
       const onLeave = new Set<string>()
       try {
         const lf = `status="approved" && start_date <= "${date} 23:59:59" && end_date >= "${date} 00:00:00"`
-        const lr = await fetch(
-          `${PB_URL}/api/collections/student_leave_record/records?perPage=500&fields=student_id&filter=${encodeURIComponent(lf)}`,
-          { headers: { Authorization: token } }
-        ).then(r => r.json())
+        const lr = await pbFetchRaw(`${PB_URL}/api/collections/student_leave_record/records?perPage=500&fields=student_id&filter=${encodeURIComponent(lf)}`, { token: token }).then(r => r.json())
         for (const r of (lr.items || [])) onLeave.add(r.student_id)
       } catch { /* ignore */ }
       absentStudents = (studentsRes.items || [])

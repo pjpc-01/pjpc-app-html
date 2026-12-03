@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
@@ -12,8 +13,6 @@ import { getAdminToken } from '@/lib/pb-admin-token'
  * 为什么要服务端做：状态一旦能随手改，谁都能把已发薪的单子改回草稿再改金额，
  * 金额锁就形同虚设。这里只管状态转移，金额一律不碰。
  */
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 async function pb(path: string, token: string, init?: RequestInit) {
   const res = await fetch(`${PB_URL}${path}`, {

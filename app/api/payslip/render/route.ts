@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
+import { renderHtmlToPdf, pdfResponseFrom } from '@/lib/render-html-pdf'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { generatePayslipHTML } from '@/lib/pdf-generator'
@@ -21,42 +23,22 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-let browserPromise: Promise<any> | null = null
-async function getBrowser() {
-  if (!browserPromise) {
-    browserPromise = (async () => {
-      const { chromium } = await import('playwright')
-      return chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })
-    })().catch((e) => {
-      browserPromise = null
-      throw e
-    })
-  }
-  return browserPromise
-}
 
 async function pbGet(auth: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records?${params}`, {
-    headers: { Authorization: auth },
-    cache: 'no-store',
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records?${params}`, { token: auth })
   if (!res.ok) throw new Error(`PB ${collection} ${res.status}`)
   return res.json()
 }
 
 async function renderPdf(recordId: string, teacherId: string, year: number, month: number): Promise<{ pdf: Buffer; name: string }> {
   const raw = await getAdminToken()
-  const auth = raw.startsWith('Bearer') ? raw : `Bearer ${raw}`
+  // pbFetchRaw 自己会加 Bearer 前缀，只传裸 token
+  const auth = raw
 
   let record: any = null
   if (recordId) {
-    const r = await fetch(`${PB_URL}/api/collections/teacher_salary_records/records/${recordId}?expand=teacher_id`, {
-      headers: { Authorization: auth },
-      cache: 'no-store',
-    })
+    const r = await pbFetchRaw(`${PB_URL}/api/collections/teacher_salary_records/records/${recordId}?expand=teacher_id`, { token: auth })
     if (r.ok) record = await r.json()
   } else if (teacherId) {
     const filter = [`teacher_id="${teacherId}"`, 'deleted!=true']
@@ -101,33 +83,9 @@ async function renderPdf(recordId: string, teacherId: string, year: number, mont
     }
   )
 
-  const browser = await getBrowser()
-  const ctx = await browser.newContext()
-  try {
-    const page = await ctx.newPage()
-    await page.setContent(html, { waitUntil: 'load' })
-    await page.waitForTimeout(250)
-    const pdf = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
-    })
-    const who = String(teacher.name || record.teacher_id || record.id).replace(/[^\w\u4e00-\u9fa5-]+/g, '_')
-    return { pdf: Buffer.from(pdf), name: `Payslip_${who}_${record.year}-${String(record.month).padStart(2, '0')}.pdf` }
-  } finally {
-    await ctx.close().catch(() => {})
-  }
-}
-
-function respond(entry: { pdf: Buffer; name: string }) {
-  return new NextResponse(new Uint8Array(entry.pdf), {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="${entry.name}"`,
-      'Cache-Control': 'no-store',
-    },
-  })
+  const who = String(teacher.name || record.teacher_id || record.id).replace(/[^\w\u4e00-\u9fa5-]+/g, '_')
+  const pdfBuffer = await renderHtmlToPdf(html, { settleMs: 250 })
+  return { pdf: pdfBuffer, name: `Payslip_${who}_${record.year}-${String(record.month).padStart(2, '0')}.pdf` }
 }
 
 function isAgent(req: NextRequest): boolean {
@@ -149,7 +107,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'recordId 或 teacherId 必填' }, { status: 400 })
   }
   try {
-    return respond(await renderPdf(recordId, teacherId, year, month))
+    return pdfResponseFrom(await renderPdf(recordId, teacherId, year, month))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }
@@ -174,7 +132,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'recordId 或 teacherId 必填' }, { status: 400 })
   }
   try {
-    return respond(await renderPdf(recordId, teacherId, year, month))
+    return pdfResponseFrom(await renderPdf(recordId, teacherId, year, month))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }

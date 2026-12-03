@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
+import { renderHtmlToPdf, pdfResponseFrom } from '@/lib/render-html-pdf'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { generateReportHTML } from '@/lib/pdf-generator'
@@ -24,29 +26,11 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const PB_URL = 'http://127.0.0.1:8090'
 const REPORTS_CID = 'px7z29k647g5697'
-
-let browserPromise: Promise<any> | null = null
-async function getBrowser() {
-  if (!browserPromise) {
-    browserPromise = (async () => {
-      const { chromium } = await import('playwright')
-      return chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })
-    })().catch((e) => {
-      browserPromise = null
-      throw e
-    })
-  }
-  return browserPromise
-}
 
 async function pbGet(auth: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records?${params}`, {
-    headers: { Authorization: auth },
-    cache: 'no-store',
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records?${params}`, { token: auth })
   if (!res.ok) throw new Error(`PB ${collection} ${res.status}`)
   return res.json()
 }
@@ -62,7 +46,7 @@ function mimeOf(name: string) {
 /** PB 文件 → data URL（服务端没有登录 cookie，只能自己取字节再内嵌） */
 async function fileToDataUrl(auth: string, cid: string, recId: string, filename: string) {
   const url = `${PB_URL}/api/files/${cid}/${recId}/${encodeURIComponent(filename)}`
-  const res = await fetch(url, { headers: { Authorization: auth }, cache: 'no-store' })
+  const res = await pbFetchRaw(url, { token: auth })
   if (!res.ok) return ''
   const buf = Buffer.from(await res.arrayBuffer())
   return `data:${mimeOf(filename)};base64,${buf.toString('base64')}`
@@ -70,15 +54,13 @@ async function fileToDataUrl(auth: string, cid: string, recId: string, filename:
 
 async function renderPdf(reportId: string, studentId: string, year: number): Promise<{ pdf: Buffer; name: string }> {
   const raw = await getAdminToken()
-  const auth = raw.startsWith('Bearer') ? raw : `Bearer ${raw}`
+  // pbFetchRaw 自己会加 Bearer 前缀，只传裸 token
+  const auth = raw
 
   // 找报告
   let report: any = null
   if (reportId) {
-    const r = await fetch(`${PB_URL}/api/collections/student_reports/records/${reportId}?expand=studentId`, {
-      headers: { Authorization: auth },
-      cache: 'no-store',
-    })
+    const r = await pbFetchRaw(`${PB_URL}/api/collections/student_reports/records/${reportId}?expand=studentId`, { token: auth })
     if (r.ok) report = await r.json()
   } else if (studentId) {
     const filter = [`studentId="${studentId}"`, 'deleted!=true']
@@ -159,32 +141,8 @@ async function renderPdf(reportId: string, studentId: string, year: number): Pro
     if (dataUrl) html = html.split(key).join(dataUrl)
   }
 
-  const browser = await getBrowser()
-  const ctx = await browser.newContext()
-  try {
-    const page = await ctx.newPage()
-    await page.setContent(html, { waitUntil: 'load' })
-    await page.waitForTimeout(300)
-    const pdf = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
-    })
-    return { pdf: Buffer.from(pdf), name: `Report_${sid || report.id}.pdf` }
-  } finally {
-    await ctx.close().catch(() => {})
-  }
-}
-
-function respond(entry: { pdf: Buffer; name: string }) {
-  return new NextResponse(new Uint8Array(entry.pdf), {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="${entry.name}"`,
-      'Cache-Control': 'no-store',
-    },
-  })
+  const pdfBuffer = await renderHtmlToPdf(html, { settleMs: 300 })
+  return { pdf: pdfBuffer, name: `Report_${sid || report.id}.pdf` }
 }
 
 function isAgent(req: NextRequest): boolean {
@@ -205,7 +163,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'reportId 或 studentId 必填' }, { status: 400 })
   }
   try {
-    return respond(await renderPdf(reportId, studentId, year))
+    return pdfResponseFrom(await renderPdf(reportId, studentId, year))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }
@@ -229,7 +187,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'reportId 或 studentId 必填' }, { status: 400 })
   }
   try {
-    return respond(await renderPdf(reportId, studentId, year))
+    return pdfResponseFrom(await renderPdf(reportId, studentId, year))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { pbEsc } from '@/lib/pb-filter'
@@ -6,8 +7,6 @@ import { pbEsc } from '@/lib/pb-filter'
 // 财务核对：只读接口
 // 目的：① 系统「财务核对」页面自己用 ② 给 principal-agent 一个只读通道（x-pjpc-read-token）
 // 铁律：这里永远只读，不写任何数据。
-
-const PB_URL = process.env.POCKETBASE_URL || process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090'
 const READ_TOKEN = process.env.PJPC_READ_TOKEN || ''
 
 export const dynamic = 'force-dynamic'
@@ -19,10 +18,7 @@ function tokenOk(req: NextRequest) {
 }
 
 async function pb(path: string, token: string) {
-  const res = await fetch(`${PB_URL}${path}`, {
-    headers: { Authorization: token },
-    cache: 'no-store',
-  })
+  const res = await pbFetchRaw(`${PB_URL}${path}`, { token: token })
   if (!res.ok) throw new Error(`PocketBase ${res.status}`)
   return res.json()
 }

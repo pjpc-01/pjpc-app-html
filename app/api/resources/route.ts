@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getPocketBase, authenticateAdmin } from '@/lib/pocketbase'
 import { gradeRank } from '@/lib/grades'
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
     if (grade && grade !== 'all') conds.push(`grade = "${grade}"`)
     if (type && type !== 'all') conds.push(`type = "${type}"`)
 
-    const POCKETBASE_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
+    const POCKETBASE_URL = PB_URL
 
     const result = await pb.collection('resources').getList(page, perPage, {
       filter: conds.join(' && '),

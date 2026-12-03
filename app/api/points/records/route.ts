@@ -1,20 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { gradeLabel } from '@/lib/grades'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 // GET — 获取所有学生的积分记录（含分行筛选）
 export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const { searchParams } = new URL(request.url)
     const center = searchParams.get('center') || ''
     const limit = parseInt(searchParams.get('limit') || '200')
@@ -37,19 +33,13 @@ export async function GET(request: NextRequest) {
         if (filter) params.set('filter', `${filter} && points_enabled!=false && ${baseFilter}`)
         else params.set('filter', `points_enabled!=false && ${baseFilter}`)
 
-        const res = await fetch(
-          `${PB_URL}/api/collections/students/records?${params}`,
-          { headers: { Authorization: token } }
-        ).then(r => r.json())
+        const res = await pbFetchRaw(`${PB_URL}/api/collections/students/records?${params}`, { token: token }).then(r => r.json())
 
         // Get total count
         const countParams = new URLSearchParams({ perPage: '1' })
         if (filter) countParams.set('filter', `${filter} && ${baseFilter}`)
         else countParams.set('filter', baseFilter)
-        const countRes = await fetch(
-          `${PB_URL}/api/collections/students/records?${countParams}`,
-          { headers: { Authorization: token } }
-        ).then(r => r.json())
+        const countRes = await pbFetchRaw(`${PB_URL}/api/collections/students/records?${countParams}`, { token: token }).then(r => r.json())
 
     return NextResponse.json({
       success: true,

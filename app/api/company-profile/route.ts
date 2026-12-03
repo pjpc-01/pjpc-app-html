@@ -10,8 +10,6 @@ import { NextResponse } from 'next/server'
  */
 export const dynamic = 'force-dynamic'
 
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
-
 export async function GET() {
   try {
     // 跟 /api/students 一个套路：走内部代理 + 内部钥匙，不再自己拼账号口令

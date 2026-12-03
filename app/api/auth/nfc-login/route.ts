@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { getCardUidSearchTerms } from '@/lib/utils'
 import { rateLimit, clientIp } from '@/lib/rate-limit'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -28,16 +24,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: '缺少 card_uid' }, { status: 400 })
     }
 
-    const token = await pbAuth()
+    const token = await getAdminToken()
 
     const terms = getCardUidSearchTerms(card_uid)
     const cardFilters = terms.map(t => 'card_uid="' + t + '"').join(' || ')
 
     // 1. Find the NFC card
-    const cardRes = await fetch(
-      PB_URL + '/api/collections/nfc_cards/records?perPage=1&filter=' + encodeURIComponent(cardFilters),
-      { headers: { Authorization: 'Bearer ' + token } },
-    )
+    const cardRes = await pbFetchRaw(PB_URL + '/api/collections/nfc_cards/records?perPage=1&filter=' + encodeURIComponent(cardFilters), { token: token })
     const cardData = await cardRes.json()
 
     if (!cardData.items || cardData.items.length === 0) {
@@ -50,30 +43,21 @@ export async function POST(request: NextRequest) {
     let user: any = null
 
     // Path A: Direct card link (try both PB record id and card_uid)
-    const userARes = await fetch(
-      PB_URL + '/api/collections/users/records?perPage=1&filter=' + 
-        encodeURIComponent('card_id="' + card.id + '" || card_id="' + card.card_uid + '"'),
-      { headers: { Authorization: 'Bearer ' + token } },
-    )
+    const userARes = await pbFetchRaw(PB_URL + '/api/collections/users/records?perPage=1&filter=' + 
+        encodeURIComponent('card_id="' + card.id + '" || card_id="' + card.card_uid + '"'), { token: token })
     const userAData = await userARes.json()
     if (userAData.items?.[0]) user = userAData.items[0]
 
     // Path B: Through teacher profile
     if (!user && card.teacherId) {
-      const userBRes = await fetch(
-        PB_URL + '/api/collections/users/records?perPage=1&filter=' + encodeURIComponent('teacher_id="' + card.teacherId + '"'),
-        { headers: { Authorization: 'Bearer ' + token } },
-      )
+      const userBRes = await pbFetchRaw(PB_URL + '/api/collections/users/records?perPage=1&filter=' + encodeURIComponent('teacher_id="' + card.teacherId + '"'), { token: token })
       const userBData = await userBRes.json()
       if (userBData.items?.[0]) user = userBData.items[0]
     }
 
     // Path C: Through student profile
     if (!user && card.studentId) {
-      const userCRes = await fetch(
-        PB_URL + '/api/collections/users/records?perPage=1&filter=' + encodeURIComponent('student_id="' + card.studentId + '"'),
-        { headers: { Authorization: 'Bearer ' + token } },
-      )
+      const userCRes = await pbFetchRaw(PB_URL + '/api/collections/users/records?perPage=1&filter=' + encodeURIComponent('student_id="' + card.studentId + '"'), { token: token })
       const userCData = await userCRes.json()
       if (userCData.items?.[0]) user = userCData.items[0]
     }
@@ -90,10 +74,7 @@ export async function POST(request: NextRequest) {
     // /api/* 都是 401，页面就一直「加载中 / 未绑定档案」。而且把 superuser token 交给浏览器，
     // 等于刷卡就能动整库。
     // 正确做法：用 PB 的 impersonate 接口按账号签发真 token（不需要密码）。
-    const impRes = await fetch(PB_URL + '/api/collections/users/impersonate/' + user.id, {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + token },
-    })
+    const impRes = await pbFetchRaw(PB_URL + '/api/collections/users/impersonate/' + user.id, { method: 'POST', token: token })
     if (!impRes.ok) {
       return NextResponse.json({ success: false, error: `签发登录票据失败（${impRes.status}）` })
     }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getParentScope } from '@/lib/parent-scope'
 import { getAdminToken } from '@/lib/pb-admin-token'
@@ -41,17 +42,11 @@ export async function GET(request: NextRequest) {
 
     const token = await getAdminToken()
     const filter = scope.childIds.map((id) => `id="${id}"`).join('||')
-    const res = await fetch(
-      `${process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'}/api/collections/students/records` +
-        `?perPage=50&filter=${encodeURIComponent(filter)}`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    )
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/students/records` +
+        `?perPage=50&filter=${encodeURIComponent(filter)}`, { token: token })
     const data = res.ok ? await res.json() : { items: [] }
-    const linksRes = await fetch(
-      `${process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'}/api/collections/student_parents/records` +
-        `?perPage=200&filter=${encodeURIComponent(`parentId="${scope.parentId}"`)}`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    )
+    const linksRes = await pbFetchRaw(`${PB_URL}/api/collections/student_parents/records` +
+        `?perPage=200&filter=${encodeURIComponent(`parentId="${scope.parentId}"`)}`, { token: token })
     const links = linksRes.ok ? await linksRes.json() : { items: [] }
     const relByChild: Record<string, string> = {}
     for (const l of links?.items || []) relByChild[String(l.studentId)] = String(l.relationship || '')

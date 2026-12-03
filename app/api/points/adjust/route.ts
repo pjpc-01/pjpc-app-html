@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { applyPoints } from '@/lib/points'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 // POST: Adjust student points (+/-)
 // Body: { student_id, amount, reason, teacher_id }
@@ -15,7 +11,7 @@ export async function POST(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const { student_id, amount, reason, teacher_id } = await request.json()
 
     if (!student_id || amount === undefined) {
@@ -56,7 +52,7 @@ export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const { searchParams } = new URL(request.url)
     const studentId = searchParams.get('student_id')
 
@@ -64,10 +60,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: '缺少 student_id' }, { status: 400 })
     }
 
-    const studentRes = await fetch(
-      `${PB_URL}/api/collections/students/records/${studentId}`,
-      { headers: { Authorization: token } }
-    )
+    const studentRes = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${studentId}`, { token: token })
     if (!studentRes.ok) {
       return NextResponse.json({ error: '学生不存在' }, { status: 404 })
     }

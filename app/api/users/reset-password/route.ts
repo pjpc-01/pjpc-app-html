@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { requireRoles } from '@/lib/api-auth'
 
@@ -6,8 +7,6 @@ import { requireRoles } from '@/lib/api-auth'
 // 用法：POST { userId, newPassword }
 // 说明：与仓库其它 API 路由一致，走服务端 PB 超管凭据（authenticateAdmin 同源）。
 //       区别是不需要邮箱/邮件服务，管理员直接把用户密码设成一个临时值，用户登录后再自己改。
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 export async function POST(request: NextRequest) {
   // ★ 只允许管理员：以前这个接口没鉴权，公网谁都能把任何人的密码改掉
@@ -28,14 +27,7 @@ export async function POST(request: NextRequest) {
 
     const token = await getAdminToken()
 
-    const res = await fetch(`${PB_URL}/api/collections/users/records/${encodeURIComponent(userId)}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: token,
-      },
-      body: JSON.stringify({ password: newPassword, passwordConfirm: newPassword }),
-    })
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/users/records/${encodeURIComponent(userId)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: newPassword, passwordConfirm: newPassword }), token: token })
 
     if (!res.ok) {
       const detail = await res.text().catch(() => '')

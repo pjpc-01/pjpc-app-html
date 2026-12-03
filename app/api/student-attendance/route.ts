@@ -1,12 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 // GET - 获取考勤记录（统一学生+教师，支持筛选）
 export async function GET(request: NextRequest) {
@@ -22,7 +18,7 @@ export async function GET(request: NextRequest) {
     const pageSize = parseInt(searchParams.get('pageSize') || '50')
     const limit = Math.min(pageSize, 200)
 
-    const token = await pbAuth()
+    const token = await getAdminToken()
 
     let allRecords: any[] = []
 
@@ -35,7 +31,7 @@ export async function GET(request: NextRequest) {
 
       const sFilter = studentFilters.join(' && ')
       const sUrl = `${PB_URL}/api/collections/student_attendance/records?page=1&perPage=${limit}&sort=-created${sFilter ? `&filter=${encodeURIComponent(sFilter)}` : ''}`
-      const sRes = await fetch(sUrl, { headers: { Authorization: token } })
+      const sRes = await pbFetchRaw(sUrl, { token: token })
       const sData = await sRes.json()
 
       for (const r of (sData.items || [])) {
@@ -65,7 +61,7 @@ export async function GET(request: NextRequest) {
 
       const tFilter = teacherFilters.join(' && ')
       const tUrl = `${PB_URL}/api/collections/teacher_attendance/records?page=1&perPage=${limit}&sort=-created${tFilter ? `&filter=${encodeURIComponent(tFilter)}` : ''}`
-      const tRes = await fetch(tUrl, { headers: { Authorization: token } })
+      const tRes = await pbFetchRaw(tUrl, { token: token })
       const tData = await tRes.json()
 
       for (const r of (tData.items || [])) {

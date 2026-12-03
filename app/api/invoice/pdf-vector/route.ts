@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
+import { getPdfBrowser } from '@/lib/render-html-pdf'
 
 // 发票「真矢量 PDF」生成路由
 // 客户端把已经渲染好的发票 HTML 发过来（模板零改动），服务端用 Chromium 打成矢量 PDF：
@@ -12,21 +13,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-// 复用同一个 Chromium 实例（首个请求启动，之后复用；崩了自动重建）
-let browserPromise: Promise<unknown> | null = null
-
-async function getBrowser() {
-  if (!browserPromise) {
-    browserPromise = (async () => {
-      const { chromium } = await import('playwright')
-      return chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })
-    })().catch((e) => {
-      browserPromise = null
-      throw e
-    })
-  }
-  return browserPromise as Promise<{ newContext: () => Promise<any> }>
-}
+// 浏览器实例统一由 lib/render-html-pdf 复用（别再各写一份）
 
 export async function POST(req: NextRequest) {
   const gate = await requireRoles(req, ['admin', 'teacher', 'office_admin'])
@@ -44,7 +31,7 @@ export async function POST(req: NextRequest) {
 
   let ctx: any = null
   try {
-    const browser = await getBrowser()
+    const browser = await getPdfBrowser()
     ctx = await browser.newContext()
 
     // 安全：这个页面只用来排版，不允许它访问任何网络/文件

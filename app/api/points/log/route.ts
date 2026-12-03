@@ -1,12 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 // GET: Points transaction log
 //   ?student_id=xxx  → single student history
@@ -15,7 +11,7 @@ export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const { searchParams } = new URL(request.url)
     const studentId = searchParams.get('student_id')
     const limit = parseInt(searchParams.get('limit') || '100')
@@ -47,10 +43,7 @@ export async function GET(request: NextRequest) {
     })
     if (filter) params.set('filter', filter)
 
-    const res = await fetch(
-      `${PB_URL}/api/collections/point_logs/records?${params}`,
-      { headers: { Authorization: token } }
-    )
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/point_logs/records?${params}`, { token: token })
     const data = await res.json()
 
     const logs = (data.items || []).map((item: any) => ({
