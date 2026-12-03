@@ -142,11 +142,15 @@ export const pb = typeof window !== 'undefined'
 if (typeof window === 'undefined') {
   pb.autoCancellation(false)
 }
-export * from './pocketbase-schema'
-export type { Student as StudentFromStudents, StudentCreateData, StudentUpdateData } from './pocketbase-students'
-export { getAllStudents, addStudent, updateStudent, deleteStudent, getStudentById, searchStudents, getStudentsByCenter, getStudentsByStatus } from './pocketbase-students'
-export type { Teacher as TeacherFromTeachers, TeacherCreateData, TeacherUpdateData } from './pocketbase-teachers'
-export { getAllTeachers, addTeacher, updateTeacher, deleteTeacher } from './pocketbase-teachers'
+// 2026-12-03 结构整改：这里原来有三组「转发出口」
+//   export * from './pocketbase-schema'
+//   export … from './pocketbase-students'
+//   export … from './pocketbase-teachers'
+// 后两行让 pocketbase.ts ↔ pocketbase-students.ts 互相 import（students 又要从这里拿
+// getPocketBase），形成循环依赖；而全仓实际只从这个文件引 getPocketBase / authenticateAdmin /
+// checkPocketBaseConnection / reinitializePocketBase / pb / UserProfile 六个东西。
+// 学生、教师的读写请直接 import '@/lib/pocketbase-students' / '-teachers'，
+// 类型请直接 import '@/lib/types/*'（单一来源）。
 
 export interface UserProfile {
   id: string

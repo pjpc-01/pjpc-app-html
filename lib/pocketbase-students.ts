@@ -5,7 +5,15 @@ import { getPocketBase } from './pocketbase'
 const getPb = async () => await getPocketBase()
 
 // Helper: convert avatar filename to full PB file URL (via proxy)
-const getAvatarUrl = (record: any): string | undefined => {
+type PbFileRecord = {
+  id?: string
+  collectionId?: string
+  collectionName?: string
+  photo?: string
+  avatar?: string
+}
+
+const getAvatarUrl = (record: PbFileRecord): string | undefined => {
   const avatar = record.photo || record.avatar
   if (!avatar) return undefined
   if (avatar.startsWith('http')) return avatar
@@ -169,141 +177,130 @@ export interface StudentCreateData {
   notes?: string
   usageCount?: number
   lastUsed?: string
+
+  // ── 表单别名（2026-12-03 补：这些是注册表单真传的字段名，以前因为参数是 any 所以没人发现）───
+  /** 表单用 name，库里是 student_name */
+  name?: string
+  grade?: string
+  class_name?: string
+  fatherName?: string
+  father_name?: string
+  motherName?: string
+  mother_name?: string
+  fatherPhone?: string
+  motherPhone?: string
+  /** 表单传 centerId（UUID），库里 center 存的是 code（PU1 / BATU14）—— 两个都要能收 */
+  centerId?: string
+  /** 头像文件：前端临时字段，写入前转 FormData，不进库 */
+  _avatarFile?: File | null
 }
 
 export type StudentUpdateData = Partial<StudentCreateData> // 不包含 id：id 通过参数传递
 
-// 获取所有学生 - 通过API路由获取，避免客户端认证问题
-export const getAllStudents = async (): Promise<Student[]> => {
+// ── 列表查询的唯一实现：四个公开函数都走它 ──────────────────────────
+const fetchStudentsFromApi = async (query = '', label = '获取学生'): Promise<Student[]> => {
   try {
-    console.log('开始获取学生数据...')
-    
-    // 使用API路由获取学生数据，避免客户端认证问题
-    console.log('通过API路由获取学生数据...')
-    const response = await fetch('/api/students', {
+    const response = await fetch(`/api/students${query}`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
     })
-    
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-    }
-    
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`)
     const data = await response.json()
-    
-    if (!data.success) {
-      throw new Error(data.error || '获取学生数据失败')
-    }
-    
-    const students = data.students || []
-    console.log(`✅ getAllStudents: 获取到 ${students.length} 个学生数据`)
-    
-    // 调试中心分布
-    if (students.length > 0) {
-      const centerCounts = students.reduce((acc: Record<string, number>, student: any) => {
-        const center = student.center || 'WX 01'
-        acc[center] = (acc[center] || 0) + 1
-        return acc
-      }, {})
-      console.log('📊 getAllStudents: 中心分布:', centerCounts)
-      console.log('🔍 getAllStudents: 前3个学生:', students.slice(0, 3))
-    }
-    
-    // 数据验证
-    if (students.length === 0) {
-      console.warn('⚠️ 警告: students 集合为空')
-      return []
-    }
-    
-    // 转换数据格式，确保所有字段都正确映射
-    const formattedStudents: Student[] = students.map((student: any) => ({
-      id: student.id,
-      
-      // 基本信息
-      student_id: student.student_id,
-      student_name: student.name,
-      name: student.name,
-      dob: student.dob,
-      father_name: student.fatherName,
-      mother_name: student.motherName,
-      father_phone: student.fatherPhone,
-      mother_phone: student.motherPhone,
-      home_address: student.address,
-      gender: student.gender,
-      serviceType: student.serviceType,
-      register_form_url: student.registrationLink,
-      standard: student.grade,
-      grade: student.grade,
-      class_name: (student as any).class_name || '',
-      level: student.level,
-      center: student.expand?.centerId?.code || student.center || '',
-      centerId: student.centerId || '',
-
-      // 扩展信息
-      nric: student.nric,
-      school: student.school,
-      parentPhone: student.parentPhone,
-      emergencyContact: student.emergencyContact,
-      emergencyPhone: student.emergencyPhone,
-      healthInfo: student.healthInfo,
-      pickupMethod: student.pickupMethod,
-      pickup_persons: student.pickup_persons,
-      
-      // 接送安排
-      authorizedPickup1Name: student.authorizedPickup1Name,
-      authorizedPickup1Phone: student.authorizedPickup1Phone,
-      authorizedPickup1Relation: student.authorizedPickup1Relation,
-      authorizedPickup2Name: student.authorizedPickup2Name,
-      authorizedPickup2Phone: student.authorizedPickup2Phone,
-      authorizedPickup2Relation: student.authorizedPickup2Relation,
-      authorizedPickup3Name: student.authorizedPickup3Name,
-      authorizedPickup3Phone: student.authorizedPickup3Phone,
-      authorizedPickup3Relation: student.authorizedPickup3Relation,
-      
-      // 注册和费用信息
-      registrationDate: student.registrationDate,
-      tuitionStatus: student.tuitionStatus,
-      birthCertificate: student.birthCert || student.birthCertificate,
-      avatar: getAvatarUrl(student),
-      
-      // 考勤相关字段
-      cardNumber: student.cardNumber,
-      cardType: student.cardType,
-      studentUrl: student.studentUrl,
-      balance: student.balance,
-      status: student.status || 'active',
-      issuedDate: student.issuedDate,
-      expiryDate: student.expiryDate,
-      enrollmentDate: student.enrollmentDate,
-      phone: student.phone,
-      email: student.email,
-      parentName: student.parentName,
-      address: student.address,
-      medicalInfo: student.medicalInfo,
-      notes: student.notes,
-      usageCount: student.usageCount || 0,
-      lastUsed: student.lastUsed,
-      points: student.points,
-      points_enabled: student.points_enabled,
-      
-      // 系统字段
-      created: student.created,
-      updated: student.updated,
-    }))
-    
-    console.log('学生数据格式化完成')
-    return formattedStudents
-    
-  } catch (error: any) {
-    console.error('获取学生数据失败:', error)
-    throw new Error(`获取学生数据失败: ${error.message}`)
+    if (data?.success === false) throw new Error(data.error || `${label}失败`)
+    const rows: Record<string, any>[] = data?.students || []
+    return rows.map(mapStudent)
+  } catch (error) {
+    console.error(`[students] ${label}失败:`, error)
+    throw error instanceof Error ? error : new Error(`${label}失败`)
   }
 }
 
+// 获取所有学生 - 通过API路由获取，避免客户端认证问题
+// ── 单一映射函数（2026-12-03 结构整改）──────────────────────────────
+// 原来 getAllStudents / searchStudents / getStudentsByCenter / getStudentsByStatus
+// 各自抄了一份 60 多行的字段映射（合计约 400 行），改一个字段要改四处，漏一处就静默少字段。
+// 现在只留这一份；新增字段只改这里。
+// 注意：入参是 /api/students 的**原始返回**（camelCase 混 PB 字段名），不是 PB 记录本身。
+const mapStudent = (r: Record<string, any>): Student => ({
+      id: r.id,
+      
+      // 基本信息
+      student_id: r.student_id,
+      student_name: r.name,
+      name: r.name,
+      dob: r.dob,
+      father_name: r.fatherName,
+      mother_name: r.motherName,
+      father_phone: r.fatherPhone,
+      mother_phone: r.motherPhone,
+      home_address: r.address,
+      gender: r.gender,
+      serviceType: r.serviceType,
+      register_form_url: r.registrationLink,
+      standard: r.grade,
+      grade: r.grade,
+      class_name: r.class_name || '',
+      level: r.level,
+      center: r.expand?.centerId?.code || r.center || '',
+      centerId: r.centerId || '',
+
+      // 扩展信息
+      nric: r.nric,
+      school: r.school,
+      parentPhone: r.parentPhone,
+      emergencyContact: r.emergencyContact,
+      emergencyPhone: r.emergencyPhone,
+      healthInfo: r.healthInfo,
+      pickupMethod: r.pickupMethod,
+      pickup_persons: r.pickup_persons,
+      
+      // 接送安排
+      authorizedPickup1Name: r.authorizedPickup1Name,
+      authorizedPickup1Phone: r.authorizedPickup1Phone,
+      authorizedPickup1Relation: r.authorizedPickup1Relation,
+      authorizedPickup2Name: r.authorizedPickup2Name,
+      authorizedPickup2Phone: r.authorizedPickup2Phone,
+      authorizedPickup2Relation: r.authorizedPickup2Relation,
+      authorizedPickup3Name: r.authorizedPickup3Name,
+      authorizedPickup3Phone: r.authorizedPickup3Phone,
+      authorizedPickup3Relation: r.authorizedPickup3Relation,
+      
+      // 注册和费用信息
+      registrationDate: r.registrationDate,
+      tuitionStatus: r.tuitionStatus,
+      birthCertificate: r.birthCert || r.birthCertificate,
+      avatar: getAvatarUrl(r),
+      
+      // 考勤相关字段
+      cardNumber: r.cardNumber,
+      cardType: r.cardType,
+      studentUrl: r.studentUrl,
+      balance: r.balance,
+      status: r.status || 'active',
+      issuedDate: r.issuedDate,
+      expiryDate: r.expiryDate,
+      enrollmentDate: r.enrollmentDate,
+      phone: r.phone,
+      email: r.email,
+      parentName: r.parentName,
+      address: r.address,
+      medicalInfo: r.medicalInfo,
+      notes: r.notes,
+      usageCount: r.usageCount || 0,
+      lastUsed: r.lastUsed,
+      points: r.points,
+      points_enabled: r.points_enabled,
+      
+      // 系统字段
+      created: r.created,
+      updated: r.updated,
+})
+
+export const getAllStudents = async (): Promise<Student[]> =>
+  fetchStudentsFromApi('', '获取学生数据')
+
 // 添加学生
-export const addStudent = async (studentData: any): Promise<Student> => {
+export const addStudent = async (studentData: StudentCreateData): Promise<Student> => {
   try {
     console.log('开始添加学生...')
     
@@ -420,7 +417,7 @@ export const addStudent = async (studentData: any): Promise<Student> => {
 }
 
 // 更新学生
-export const updateStudent = async (id: string, studentData: any): Promise<Student> => {
+export const updateStudent = async (id: string, studentData: StudentUpdateData): Promise<Student> => {
   try {
     console.log('🔍 开始更新学生:', id)
 
@@ -546,422 +543,9 @@ export const deleteStudent = async (id: string): Promise<void> => {
   }
 }
 
-// 根据ID获取学生
-export const getStudentById = async (id: string): Promise<Student | null> => {
-  try {
-    console.log(`获取学生 ${id}...`)
-    
-    // 使用API路由获取所有学生数据，然后过滤出指定ID的学生
-    const response = await fetch('/api/students', {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-    
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-    }
-    
-    const data = await response.json()
-    
-    if (!data.success) {
-      throw new Error(data.error || '获取学生失败')
-    }
-    
-    const students = data.students || []
-    
-    // 查找指定ID的学生
-    const student = students.find((s: any) => s.id === id)
-    
-    if (!student) {
-      console.log('学生不存在')
-      return null
-    }
-    
-    // 转换数据格式
-    const formattedStudent: Student = {
-      id: student.id,
-      
-      // 基本信息
-      student_id: student.student_id,
-      student_name: student.name,
-      name: student.name,
-      dob: student.dob,
-      father_name: student.fatherName,
-      mother_name: student.motherName,
-      father_phone: student.fatherPhone,
-      mother_phone: student.motherPhone,
-      home_address: student.address,
-      gender: student.gender,
-      serviceType: student.serviceType,
-      register_form_url: student.register_form_url,
-      standard: student.standard,
-      level: student.level,
-      center: student.expand?.centerId?.code || student.center || '',
-      centerId: student.centerId || '',
+// 已删除（2026-12-03 结构整改）：searchStudents / getStudentsByCenter /
+// getStudentsByStatus / getStudentById —— 全仓 0 处调用。而且它们从来就没起作用：
+// `/api/students` 只是把 query 原样拼给 PB，而 PB 不认 `search=` / `center=` / `status=`
+// 这些非 PB 参数（PB 只认 filter=），所以"搜索"实际一直返回全部 149 人。
+// 页面侧的筛选（formatGrade、年级/中心下拉）本来就是在客户端做的，用不到这些函数。
 
-      // 扩展信息
-      nric: student.nric,
-      school: student.school,
-      parentPhone: student.parentPhone,
-      emergencyContact: student.emergencyContact,
-      emergencyPhone: student.emergencyPhone,
-      healthInfo: student.healthInfo,
-      pickupMethod: student.pickupMethod,
-      pickup_persons: student.pickup_persons,
-      
-      // 接送安排
-      authorizedPickup1Name: student.authorizedPickup1Name,
-      authorizedPickup1Phone: student.authorizedPickup1Phone,
-      authorizedPickup1Relation: student.authorizedPickup1Relation,
-      authorizedPickup2Name: student.authorizedPickup2Name,
-      authorizedPickup2Phone: student.authorizedPickup2Phone,
-      authorizedPickup2Relation: student.authorizedPickup2Relation,
-      authorizedPickup3Name: student.authorizedPickup3Name,
-      authorizedPickup3Phone: student.authorizedPickup3Phone,
-      authorizedPickup3Relation: student.authorizedPickup3Relation,
-      
-      // 注册和费用信息
-      registrationDate: student.registrationDate,
-      tuitionStatus: student.tuitionStatus,
-      birthCertificate: student.birthCert || student.birthCertificate,
-      avatar: getAvatarUrl(student),
-      
-      // 考勤相关字段
-      cardNumber: student.cardNumber,
-      cardType: student.cardType,
-      studentUrl: student.studentUrl,
-      balance: student.balance,
-      status: student.status || 'active',
-      issuedDate: student.issuedDate,
-      expiryDate: student.expiryDate,
-      enrollmentDate: student.enrollmentDate,
-      phone: student.phone,
-      email: student.email,
-      parentName: student.parentName,
-      address: student.address,
-      medicalInfo: student.medicalInfo,
-      notes: student.notes,
-      usageCount: student.usageCount || 0,
-      lastUsed: student.lastUsed,
-      
-      // 系统字段
-      created: student.created,
-      updated: student.updated,
-    }
-    
-    console.log('学生数据获取成功')
-    return formattedStudent
-    
-  } catch (error: any) {
-    console.error('获取学生失败:', error)
-    throw new Error(`获取学生失败: ${error.message}`)
-  }
-}
-
-// 搜索学生
-export const searchStudents = async (query: string): Promise<Student[]> => {
-  try {
-    console.log(`搜索学生: ${query}`)
-    
-    // 使用API路由搜索学生，确保数据一致性
-    const response = await fetch(`/api/students?search=${encodeURIComponent(query)}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-    
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-    }
-    
-    const data = await response.json()
-    
-    if (!data.success) {
-      throw new Error(data.error || '搜索学生失败')
-    }
-    
-    const students = data.students || []
-    console.log(`搜索到 ${students.length} 个学生`)
-    
-    // 转换数据格式
-    const formattedStudents: Student[] = students.map((record: any) => ({
-      id: record.id,
-      
-      // 基本信息
-      student_id: record.student_id,
-      student_name: record.student_name,
-      dob: record.dob,
-      father_phone: record.father_phone,
-      mother_phone: record.mother_phone,
-      home_address: record.home_address,
-      gender: record.gender,
-      serviceType: record.serviceType,
-      register_form_url: record.register_form_url,
-      standard: record.standard,
-      level: record.level,
-      center: record.center,
-      
-      // 扩展信息
-      nric: record.nric,
-      school: record.school,
-      parentPhone: record.parentPhone,
-      emergencyContact: record.emergencyContact,
-      emergencyPhone: record.emergencyPhone,
-      emergency_contacts: record.emergency_contacts,
-      healthInfo: record.healthInfo,
-      pickupMethod: record.pickupMethod,
-      
-      // 接送安排
-      authorizedPickup1Name: record.authorizedPickup1Name,
-      authorizedPickup1Phone: record.authorizedPickup1Phone,
-      authorizedPickup1Relation: record.authorizedPickup1Relation,
-      authorizedPickup2Name: record.authorizedPickup2Name,
-      authorizedPickup2Phone: record.authorizedPickup2Phone,
-      authorizedPickup2Relation: record.authorizedPickup2Relation,
-      authorizedPickup3Name: record.authorizedPickup3Name,
-      authorizedPickup3Phone: record.authorizedPickup3Phone,
-      authorizedPickup3Relation: record.authorizedPickup3Relation,
-      
-      // 注册和费用信息
-      registrationDate: record.registrationDate,
-      tuitionStatus: record.tuitionStatus,
-      birthCertificate: record.birthCert || record.birthCertificate,
-      avatar: getAvatarUrl(record),
-      
-      // 考勤相关字段
-      cardNumber: record.cardNumber,
-      cardType: record.cardType,
-      studentUrl: record.studentUrl,
-      balance: record.balance,
-      status: record.status || 'active',
-      issuedDate: record.issuedDate,
-      expiryDate: record.expiryDate,
-      enrollmentDate: record.enrollmentDate,
-      phone: record.phone,
-      email: record.email,
-      parentName: record.parentName,
-      address: record.address,
-      medicalInfo: record.medicalInfo,
-      notes: record.notes,
-      usageCount: record.usageCount || 0,
-      lastUsed: record.lastUsed,
-      
-      // 系统字段
-      created: record.created,
-      updated: record.updated,
-    }))
-    
-    return formattedStudents
-    
-  } catch (error: any) {
-    console.error('搜索学生失败:', error)
-    throw new Error(`搜索学生失败: ${error.message}`)
-  }
-}
-
-// 根据中心获取学生
-export const getStudentsByCenter = async (center: string): Promise<Student[]> => {
-  try {
-    console.log(`获取中心 ${center} 的学生...`)
-    
-    // 使用API路由获取学生数据，确保数据一致性
-    const response = await fetch(`/api/students?center=${encodeURIComponent(center)}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-    
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-    }
-    
-    const data = await response.json()
-    
-    if (!data.success) {
-      throw new Error(data.error || '获取学生数据失败')
-    }
-    
-    const students = data.students || []
-    console.log(`中心 ${center} 有 ${students.length} 个学生`)
-    
-    // 转换数据格式
-    const formattedStudents: Student[] = students.map((record: any) => ({
-      id: record.id,
-      
-      // 基本信息
-      student_id: record.student_id,
-      student_name: record.student_name,
-      dob: record.dob,
-      father_phone: record.father_phone,
-      mother_phone: record.mother_phone,
-      home_address: record.home_address,
-      gender: record.gender,
-      serviceType: record.serviceType,
-      register_form_url: record.register_form_url,
-      standard: record.standard,
-      level: record.level,
-      center: record.center,
-      
-      // 扩展信息
-      nric: record.nric,
-      school: record.school,
-      parentPhone: record.parentPhone,
-      emergencyContact: record.emergencyContact,
-      emergencyPhone: record.emergencyPhone,
-      emergency_contacts: record.emergency_contacts,
-      healthInfo: record.healthInfo,
-      pickupMethod: record.pickupMethod,
-      
-      // 接送安排
-      authorizedPickup1Name: record.authorizedPickup1Name,
-      authorizedPickup1Phone: record.authorizedPickup1Phone,
-      authorizedPickup1Relation: record.authorizedPickup1Relation,
-      authorizedPickup2Name: record.authorizedPickup2Name,
-      authorizedPickup2Phone: record.authorizedPickup2Phone,
-      authorizedPickup2Relation: record.authorizedPickup2Relation,
-      authorizedPickup3Name: record.authorizedPickup3Name,
-      authorizedPickup3Phone: record.authorizedPickup3Phone,
-      authorizedPickup3Relation: record.authorizedPickup3Relation,
-      
-      // 注册和费用信息
-      registrationDate: record.registrationDate,
-      tuitionStatus: record.tuitionStatus,
-      birthCertificate: record.birthCert || record.birthCertificate,
-      avatar: getAvatarUrl(record),
-      
-      // 考勤相关字段
-      cardNumber: record.cardNumber,
-      cardType: record.cardType,
-      studentUrl: record.studentUrl,
-      balance: record.balance,
-      status: record.status || 'active',
-      issuedDate: record.issuedDate,
-      expiryDate: record.expiryDate,
-      enrollmentDate: record.enrollmentDate,
-      phone: record.phone,
-      email: record.email,
-      parentName: record.parentName,
-      address: record.address,
-      medicalInfo: record.medicalInfo,
-      notes: record.notes,
-      usageCount: record.usageCount || 0,
-      lastUsed: record.lastUsed,
-      
-      // 系统字段
-      created: record.created,
-      updated: record.updated,
-    }))
-    
-    return formattedStudents
-    
-  } catch (error: any) {
-    console.error('获取中心学生失败:', error)
-    throw new Error(`获取中心学生失败: ${error.message}`)
-  }
-}
-
-// 根据状态获取学生
-export const getStudentsByStatus = async (status: string): Promise<Student[]> => {
-  try {
-    console.log(`获取状态为 ${status} 的学生...`)
-    
-    // 使用API路由获取学生数据，确保数据一致性
-    const response = await fetch(`/api/students?status=${encodeURIComponent(status)}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-    
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-    }
-    
-    const data = await response.json()
-    
-    if (!data.success) {
-      throw new Error(data.error || '获取学生数据失败')
-    }
-    
-    const students = data.students || []
-    console.log(`状态为 ${status} 的学生有 ${students.length} 个`)
-    
-    // 转换数据格式
-    const formattedStudents: Student[] = students.map((record: any) => ({
-      id: record.id,
-      
-      // 基本信息
-      student_id: record.student_id,
-      student_name: record.student_name,
-      dob: record.dob,
-      father_phone: record.father_phone,
-      mother_phone: record.mother_phone,
-      home_address: record.home_address,
-      gender: record.gender,
-      serviceType: record.serviceType,
-      register_form_url: record.register_form_url,
-      standard: record.standard,
-      level: record.level,
-      center: record.center,
-      
-      // 扩展信息
-      nric: record.nric,
-      school: record.school,
-      parentPhone: record.parentPhone,
-      emergencyContact: record.emergencyContact,
-      emergencyPhone: record.emergencyPhone,
-      emergency_contacts: record.emergency_contacts,
-      healthInfo: record.healthInfo,
-      pickupMethod: record.pickupMethod,
-      
-      // 接送安排
-      authorizedPickup1Name: record.authorizedPickup1Name,
-      authorizedPickup1Phone: record.authorizedPickup1Phone,
-      authorizedPickup1Relation: record.authorizedPickup1Relation,
-      authorizedPickup2Name: record.authorizedPickup2Name,
-      authorizedPickup2Phone: record.authorizedPickup2Phone,
-      authorizedPickup2Relation: record.authorizedPickup2Relation,
-      authorizedPickup3Name: record.authorizedPickup3Name,
-      authorizedPickup3Phone: record.authorizedPickup3Phone,
-      authorizedPickup3Relation: record.authorizedPickup3Relation,
-      
-      // 注册和费用信息
-      registrationDate: record.registrationDate,
-      tuitionStatus: record.tuitionStatus,
-      birthCertificate: record.birthCert || record.birthCertificate,
-      avatar: getAvatarUrl(record),
-      
-      // 考勤相关字段
-      cardNumber: record.cardNumber,
-      cardType: record.cardType,
-      studentUrl: record.studentUrl,
-      balance: record.balance,
-      status: record.status || 'active',
-      issuedDate: record.issuedDate,
-      expiryDate: record.expiryDate,
-      enrollmentDate: record.enrollmentDate,
-      phone: record.phone,
-      email: record.email,
-      parentName: record.parentName,
-      address: record.address,
-      medicalInfo: record.medicalInfo,
-      notes: record.notes,
-      usageCount: record.usageCount || 0,
-      lastUsed: record.lastUsed,
-      
-      // 系统字段
-      created: record.created,
-      updated: record.updated,
-    }))
-    
-    return formattedStudents
-    
-  } catch (error: any) {
-    console.error('获取状态学生失败:', error)
-    throw new Error(`获取状态学生失败: ${error.message}`)
-  }
-}

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
-import { getPocketBase } from '@/lib/pocketbase-optimized'
+import { getPocketBase } from '@/lib/pocketbase'
 import { localDateKey } from '@/lib/date-utils'
 
 export async function POST(request: NextRequest) {
