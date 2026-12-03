@@ -33,7 +33,8 @@ async function pbGet(auth: string, collection: string, query: Record<string, str
 
 async function renderPdf(recordId: string, teacherId: string, year: number, month: number): Promise<{ pdf: Buffer; name: string }> {
   const raw = await getAdminToken()
-  const auth = raw.startsWith('Bearer') ? raw : `Bearer ${raw}`
+  // pbFetchRaw 自己会加 Bearer 前缀，只传裸 token
+  const auth = raw
 
   let record: any = null
   if (recordId) {

@@ -49,8 +49,12 @@ export interface PbFetchOptions {
 }
 
 function buildInit(opts: PbFetchOptions, token: string): RequestInit {
+  // 有人会把 header 原值（已带 "Bearer "）当 token 传进来，再拼一次就变成
+  // "Bearer Bearer xxx" —— PB 会当成匿名，列表接口还回 200 空数组，静默失效。
+  // 2026-12-03 收据/报告/薪资 PDF 和导航顺序就是这么坏的，这里统一剥掉。
+  const bare = token.replace(/^Bearer\s+/i, '')
   const headers: Record<string, string> = {
-    Authorization: 'Bearer ' + token,
+    Authorization: 'Bearer ' + bare,
     ...(opts.headers || {}),
   }
   let body: BodyInit | undefined

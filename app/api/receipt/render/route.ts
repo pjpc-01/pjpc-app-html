@@ -41,7 +41,8 @@ function pickPreset(settings: any[], center: string) {
 
 async function renderPdf(receiptNumber: string): Promise<{ pdf: Buffer; name: string }> {
   const token = await getAdminToken()
-  const auth = token.startsWith('Bearer') ? token : `Bearer ${token}`
+  // pbFetchRaw 自己会加 Bearer 前缀，这里只能传裸 token（传带 Bearer 的会被拼成两个 → PB 当匿名 → 空列表）
+  const auth = token
 
   const res = await pbGet(auth, 'receipts', {
     filter: `receiptNumber="${receiptNumber}" && deleted!=true`,

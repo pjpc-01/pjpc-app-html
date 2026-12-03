@@ -54,7 +54,8 @@ async function fileToDataUrl(auth: string, cid: string, recId: string, filename:
 
 async function renderPdf(reportId: string, studentId: string, year: number): Promise<{ pdf: Buffer; name: string }> {
   const raw = await getAdminToken()
-  const auth = raw.startsWith('Bearer') ? raw : `Bearer ${raw}`
+  // pbFetchRaw 自己会加 Bearer 前缀，只传裸 token
+  const auth = raw
 
   // 找报告
   let report: any = null

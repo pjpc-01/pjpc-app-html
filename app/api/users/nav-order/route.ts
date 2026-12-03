@@ -14,7 +14,8 @@ export async function GET(request: NextRequest) {
   if ('error' in gate) return gate.error
 
   try {
-    const auth = request.headers.get('Authorization') || ''
+    // header 里带 'Bearer '，pbFetchRaw 还会再加一次 → 必须先剥掉
+    const auth = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
     if (!auth) return NextResponse.json({ success: false, order: null }, { status: 401 })
     const refresh = await pbFetchRaw(`${PB_URL}/api/collections/users/auth-refresh`, { method: 'POST', token: auth })
     if (!refresh.ok) return NextResponse.json({ success: false, order: null }, { status: 401 })
@@ -33,7 +34,8 @@ export async function POST(request: NextRequest) {
   if ('error' in gate) return gate.error
 
   try {
-    const auth = request.headers.get('Authorization') || ''
+    // header 里带 'Bearer '，pbFetchRaw 还会再加一次 → 必须先剥掉
+    const auth = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
     if (!auth) {
       return NextResponse.json({ success: false, error: '未登录' }, { status: 401 })
     }
