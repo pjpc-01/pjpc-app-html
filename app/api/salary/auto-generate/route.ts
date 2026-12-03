@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getPocketBase, authenticateAdmin } from '@/lib/pocketbase'
 import { getSocsoEmployee, getSocsoEmployer, getEisContribution, getPCB } from '@/lib/perkeso-rates'
+import type { SalaryStructure } from '@/lib/types/payroll'
 
 // PCB — uses shared getPCB from perkeso-rates
 function calculateProgressivePCB(grossSalary: number): number { return getPCB(grossSalary) }
 
 // PCB 计算：勾选才扣。有固定金额用金额，否则用八仙率；都不填则用官方算法
-function calculatePCB(structure: any, grossSalary: number): number {
+function calculatePCB(structure: SalaryStructure, grossSalary: number): number {
   if (!structure.pcb_enabled) return 0
   if (structure.pcb_amount && structure.pcb_amount > 0) return structure.pcb_amount
   if (structure.pcb_rate && structure.pcb_rate > 0) return grossSalary * (structure.pcb_rate / 100)
@@ -86,7 +87,8 @@ export async function POST(request: NextRequest) {
           continue
         }
 
-        const structure = salaryStructure.items[0]
+        // 类型收口：字段名写错会立刻报错，而不是静默算出 0 扣款
+        const structure = salaryStructure.items[0] as unknown as SalaryStructure
 
         // 获取该月的排班记录
         const startDate = `${year}-${month.toString().padStart(2, '0')}-01`
@@ -160,13 +162,23 @@ export async function POST(request: NextRequest) {
         const overtimePay = overtimeHours * overtimeRate
         
         // 津贴分项 - taxable 勾选的加入 gross，未勾选的直接加 net
-        const allowanceItems: { name: string; amount: number; taxable: boolean }[] = structure.allowance_items || []
+        // 归一化：库里老数据可能缺 name / amount / taxable。
+        // taxable 的默认值是「应税」（true），所以用 !== false 判定，别写成 !!i.taxable。
+        const allowanceItems: { name: string; amount: number; taxable: boolean }[] = (structure.allowance_items || []).map((i) => ({
+          name: String(i.name || ''),
+          amount: Number(i.amount) || 0,
+          taxable: i.taxable !== false,
+        }))
         const taxableAllowances = allowanceItems.filter(a => a.taxable !== false).reduce((sum, a) => sum + (a.amount || 0), 0)
         const nonTaxableAllowances = allowanceItems.filter(a => a.taxable === false).reduce((sum, a) => sum + (a.amount || 0), 0)
         const totalAllowances = taxableAllowances + nonTaxableAllowances
         
         // 奖金 - 总额加入 net
-        const bonusItems: { name: string; amount: number; taxable: boolean }[] = structure.bonus_items || []
+        const bonusItems: { name: string; amount: number; taxable: boolean }[] = (structure.bonus_items || []).map((i) => ({
+          name: String(i.name || ''),
+          amount: Number(i.amount) || 0,
+          taxable: i.taxable !== false,
+        }))
         const totalBonuses = bonusItems.reduce((sum, b) => sum + (b.amount || 0), 0)
         
         // gross 按薪资类型：
@@ -193,7 +205,7 @@ export async function POST(request: NextRequest) {
 
         // 计算扣除项（基于 grossSalary）
         // 只有月薪类型才有 EPF/SOCSO/EIS/PCB 扣款；时薪/佣金不扣
-        const noStatutory = !!(structure as any).no_statutory
+        const noStatutory = !!structure.no_statutory
         const isMonthly = structure.salary_type !== 'hourly' && structure.salary_type !== 'commission'
         const epfDeduction = isMonthly && !noStatutory ? grossSalary * (structure.epf_rate || 0.11) : 0
         const socsoDeduction = isMonthly && !noStatutory ? calculateSOCSO(grossSalary) : 0

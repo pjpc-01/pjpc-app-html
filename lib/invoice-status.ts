@@ -8,7 +8,9 @@
  * 兼容 camelCase（hook 映射后）与 snake_case（PB 原始记录）。
  */
 import { localDateKey } from '@/lib/date-utils'
-export function isInvoiceOverdue(inv: any, todayISO?: string): boolean {
+import type { InvoiceLike, PaymentLike, RefundLike } from '@/lib/types/finance'
+
+export function isInvoiceOverdue(inv: InvoiceLike | null | undefined, todayISO?: string): boolean {
   if (!inv) return false
   const status = String(inv.status || '').toLowerCase()
   // carried_forward = 余额已并进下月新单（新单会算），再算这张就是重复计
@@ -20,7 +22,7 @@ export function isInvoiceOverdue(inv: any, todayISO?: string): boolean {
 }
 
 /** 逾期天数（未逾期返回 0） */
-export function daysOverdue(inv: any, todayISO?: string): number {
+export function daysOverdue(inv: InvoiceLike | null | undefined, todayISO?: string): number {
   const due = inv?.dueDate || inv?.due_date
   if (!due || !isInvoiceOverdue(inv, todayISO)) return 0
   const today = todayISO || localDateKey()
@@ -41,27 +43,31 @@ export function daysOverdue(inv: any, todayISO?: string): number {
 export const INVOICE_VOID_STATUSES = ["cancelled", "draft", "carried_forward"]
 
 /** 应收 = 开票总额（排除作废/草稿/已删） */
-export function invoiceReceivable(invoices: any[] = []): number {
+export function invoiceReceivable(invoices: InvoiceLike[] = []): number {
   return invoices
     .filter((i) => i && !i.deleted && !INVOICE_VOID_STATUSES.includes(String(i.status)))
     .reduce((s, i) => s + (Number(i.totalAmount ?? i.total_amount ?? i.amount) || 0), 0)
 }
 
 /** 实收 = 收款（只认 completed） */
-export function paymentsReceived(payments: any[] = []): number {
+export function paymentsReceived(payments: PaymentLike[] = []): number {
   return payments
     .filter((p) => p && !p.deleted && (!p.status || p.status === "completed"))
     .reduce((s, p) => s + (Number(p.amount) || 0), 0)
 }
 
 /** 退款合计（完成的） */
-export function refundsTotal(refunds: any[] = []): number {
+export function refundsTotal(refunds: RefundLike[] = []): number {
   return refunds
     .filter((r) => r && !r.deleted && (!r.status || r.status === "completed"))
     .reduce((s, r) => s + (Number(r.amount) || 0), 0)
 }
 
 /** 未收金额 = 应收 − （实收 − 退款），不为负 */
-export function computeUnreceived(invoices: any[] = [], payments: any[] = [], refunds: any[] = []): number {
+export function computeUnreceived(
+  invoices: InvoiceLike[] = [],
+  payments: PaymentLike[] = [],
+  refunds: RefundLike[] = [],
+): number {
   return Math.max(0, invoiceReceivable(invoices) - (paymentsReceived(payments) - refundsTotal(refunds)))
 }
