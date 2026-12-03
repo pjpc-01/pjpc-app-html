@@ -120,7 +120,7 @@ export const useReceipts = () => {
       
       let matchesDateRange = true
       if (filters.dateRange.start && filters.dateRange.end) {
-        const receiptDate = new Date(receipt.receipt_date)
+        const receiptDate = new Date(String(receipt.receipt_date || ''))
         const startDate = new Date(filters.dateRange.start)
         const endDate = new Date(filters.dateRange.end)
         matchesDateRange = receiptDate >= startDate && receiptDate <= endDate
@@ -146,7 +146,7 @@ export const useReceipts = () => {
       const matchesStudentName = !filters.studentName || matchStudentName(filters.studentName)
       
       const matchesReceiptNumber = !filters.receiptNumber ||
-        receipt.receiptNumber.toLowerCase().includes(filters.receiptNumber.toLowerCase())
+        String(receipt.receiptNumber || '').toLowerCase().includes(filters.receiptNumber.toLowerCase())
       
       return matchesStatus && matchesDateRange && matchesStudentName && matchesReceiptNumber
     })
@@ -173,7 +173,7 @@ export const useReceipts = () => {
     const total = receipts.length
     const issued = receipts.filter(r => r.status === 'issued').length
     const draft = receipts.filter(r => r.status === 'draft').length
-    const totalAmount = receipts.reduce((sum, r) => sum + r.totalAmount, 0)
+    const totalAmount = receipts.reduce((sum, r) => sum + Number(r.totalAmount || 0), 0)
     
     return {
       total,

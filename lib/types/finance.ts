@@ -116,3 +116,40 @@ export type PbList<T> = {
 
 /** 金额：一律用 round2 收口，对外只传 number */
 export type Money = number
+
+/** 收据（receipts 一条记录） */
+export type Receipt = {
+  id?: string
+  receiptNumber?: string
+  paymentId?: string
+  totalAmount?: number
+  receipt_date?: string
+  studentId?: string
+  status?: string
+  notes?: string
+  created?: string
+  updated?: string
+  [key: string]: unknown
+}
+
+/**
+ * 发票的「映射后」形态 —— hooks/usePayments 等直接用这个形状，
+ * 字段名是 camelCase（映射自 PB 的 invoice_id / issue_date / total_amount）。
+ * 与 `InvoiceLike` 的区别：InvoiceLike 是 PB 原始记录（宽松、全可选），
+ * 这个是页面层用的形态（必填）。
+ */
+export type InvoiceRecord = {
+  id: string
+  invoiceNumber: string
+  issueDate: string
+  dueDate: string
+  amount: number
+  discounts: number
+  tax: number
+  status: string
+  notes?: string
+  student_fee_matrix: string
+  created: string
+  updated: string
+  [key: string]: unknown
+}
