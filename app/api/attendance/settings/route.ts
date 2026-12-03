@@ -1,14 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { gradeCanon } from '@/lib/grades'
 import { pbEqParam } from '@/lib/pb-filter'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 // ═══════════════════════════════════════════════
 // 考勤设置 — 支持分年级、分老师的迟到/早退线
@@ -58,14 +54,11 @@ export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const { searchParams } = new URL(request.url)
     const center = searchParams.get('center') || 'default'
 
-    const res = await fetch(
-      `${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center)}`,
-      { headers: { Authorization: token } }
-    ).then(r => r.json())
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center)}`, { token: token }).then(r => r.json())
 
     const settings: AttendanceConfig = {
       ...DEFAULTS,
@@ -85,7 +78,7 @@ export async function POST(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const body = await request.json()
     const { center = 'default', config } = body
 
@@ -95,30 +88,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '时间格式错误，需为 HH:MM' }, { status: 400 })
     }
 
-    const existing = await fetch(
-      `${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center)}`,
-      { headers: { Authorization: token } }
-    ).then(r => r.json())
+    const existing = await pbFetchRaw(`${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center)}`, { token: token }).then(r => r.json())
 
     let result
     if (existing.items?.length > 0) {
-      result = await fetch(
-        `${PB_URL}/api/collections/attendance_settings/records/${existing.items[0].id}`,
-        {
-          method: 'PATCH',
-          headers: { Authorization: token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ config }),
-        }
-      ).then(r => r.json())
+      result = await pbFetchRaw(`${PB_URL}/api/collections/attendance_settings/records/${existing.items[0].id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }), token: token }).then(r => r.json())
     } else {
-      result = await fetch(
-        `${PB_URL}/api/collections/attendance_settings/records`,
-        {
-          method: 'POST',
-          headers: { Authorization: token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ center, config }),
-        }
-      ).then(r => r.json())
+      result = await pbFetchRaw(`${PB_URL}/api/collections/attendance_settings/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ center, config }), token: token }).then(r => r.json())
     }
 
     return NextResponse.json({ success: true, settings: result.config || config })

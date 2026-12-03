@@ -1,11 +1,10 @@
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { round2, sumLines, subtotalOf, discountValueOf, isDiscountLine as _isDiscountLine } from '@/lib/finance-calc'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
 export const dynamic = 'force-dynamic'
-
-const PB_URL = process.env.POCKETBASE_URL || process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * 把「学生费用」里的月折扣重新算进已开的发票。

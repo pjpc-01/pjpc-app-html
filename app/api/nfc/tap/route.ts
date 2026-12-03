@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { normalizeCardUid, getCardUidSearchTerms } from '@/lib/utils'
 import { rateLimit, clientIp } from '@/lib/rate-limit'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 // POST: NFC card tapped — resolve card_uid → person (student or teacher)
 export async function POST(request: NextRequest) {
@@ -18,7 +14,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `太频繁，请 ${rl.retryAfter} 秒后再试` }, { status: 429 })
     }
 
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const { card_uid: rawUid } = await request.json()
 
     if (!rawUid) {
@@ -34,10 +30,7 @@ export async function POST(request: NextRequest) {
     const filter = encodeURIComponent(`(${cardFilters}) || (${nfcFilters})`)
 
     // 1. Look up NFC card
-    const cardRes = await fetch(
-      `${PB_URL}/api/collections/nfc_cards/records?perPage=1&expand=studentId,teacherId&filter=${filter}`,
-      { headers: { Authorization: token } }
-    )
+    const cardRes = await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records?perPage=1&expand=studentId,teacherId&filter=${filter}`, { token: token })
     const cardData = await cardRes.json()
 
     if (!cardData.items || cardData.items.length === 0) {

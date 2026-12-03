@@ -1,30 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 // GET — 获取所有卡片 + 学生/教师映射
 export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
 
     const [cardsRes, studentsRes, teachersRes] = await Promise.all([
-      fetch(`${PB_URL}/api/collections/nfc_cards/records?perPage=500&sort=-created`, {
-        headers: { Authorization: token },
-      }).then(r => r.json()),
-      fetch(`${PB_URL}/api/collections/students/records?perPage=500&fields=id,name,cardNumber,center,status,student_name,grade`, {
-        headers: { Authorization: token },
-      }).then(r => r.json()),
-      fetch(`${PB_URL}/api/collections/teachers/records?perPage=200&fields=id,name,cardNumber`, {
-        headers: { Authorization: token },
-      }).then(r => r.json()),
+      pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records?perPage=500&sort=-created`, { token: token }).then(r => r.json()),
+      pbFetchRaw(`${PB_URL}/api/collections/students/records?perPage=500&fields=id,name,cardNumber,center,status,student_name,grade`, { token: token }).then(r => r.json()),
+      pbFetchRaw(`${PB_URL}/api/collections/teachers/records?perPage=200&fields=id,name,cardNumber`, { token: token }).then(r => r.json()),
     ])
 
     const sMap: Record<string, { id: string; name: string; cardNumber?: string; center?: string; status?: string; grade?: string }> = {}

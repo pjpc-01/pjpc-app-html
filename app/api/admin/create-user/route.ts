@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 
 export async function POST(request: NextRequest) {
@@ -20,14 +21,10 @@ export async function POST(request: NextRequest) {
     const pbToken = authHeader.slice(7)
 
     // 使用 PocketBase 服务端 API 创建用户
-    const pbUrl = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
+    const pbUrl = PB_URL
     
     // 先验证 token 是否有效且有管理员权限
-    const authCheck = await fetch(`${pbUrl}/api/collections/users/auth-refresh`, {
-      headers: {
-        'Authorization': `Bearer ${pbToken}`,
-      },
-    })
+    const authCheck = await pbFetchRaw(`${pbUrl}/api/collections/users/auth-refresh`, { token: pbToken })
 
     if (!authCheck.ok) {
       return NextResponse.json({ error: '认证失效，请重新登录' }, { status: 401 })
@@ -52,14 +49,7 @@ export async function POST(request: NextRequest) {
       loginAttempts: 0,
     }
 
-    const createRes = await fetch(`${pbUrl}/api/collections/users/records`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${pbToken}`,
-      },
-      body: JSON.stringify(userData),
-    })
+    const createRes = await pbFetchRaw(`${pbUrl}/api/collections/users/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(userData), token: pbToken })
 
     if (!createRes.ok) {
       const errData = await createRes.json()

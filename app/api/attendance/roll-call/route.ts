@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { localDateKey } from '@/lib/date-utils'
@@ -15,11 +16,6 @@ import { localDateKey } from '@/lib/date-utils'
  *  · present / absent / leave / 撤销 都不改 point_logs，也不改 students.points
  */
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 function todayLocal() {
   const d = new Date()
@@ -28,37 +24,24 @@ function todayLocal() {
 
 async function pbList(token: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records?${params.toString()}`, {
-    headers: { Authorization: token },
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records?${params.toString()}`, { token: token })
   if (!res.ok) return { items: [] }
   return res.json()
 }
 
 async function pbCreate(token: string, collection: string, data: any) {
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records`, {
-    method: 'POST',
-    headers: { Authorization: token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
   if (!res.ok) throw new Error(`创建 ${collection} 失败: ${res.status} ${await res.text()}`)
   return res.json()
 }
 
 async function pbDelete(token: string, collection: string, id: string) {
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records/${id}`, {
-    method: 'DELETE',
-    headers: { Authorization: token },
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records/${id}`, { method: 'DELETE', token: token })
   if (!res.ok && res.status !== 404) throw new Error(`删除 ${collection} 失败: ${res.status} ${await res.text()}`)
 }
 
 async function pbUpdate(token: string, collection: string, id: string, data: any) {
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records/${id}`, {
-    method: 'PATCH',
-    headers: { Authorization: token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
   if (!res.ok) throw new Error(`更新 ${collection} 失败: ${res.status} ${await res.text()}`)
   return res.json()
 }
@@ -68,7 +51,7 @@ export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const { searchParams } = new URL(request.url)
     const startDate = searchParams.get('startDate') || todayLocal()
     const endDate = searchParams.get('endDate') || startDate
@@ -83,10 +66,7 @@ export async function GET(request: NextRequest) {
     let filter = `date >= "${startDate} 00:00:00.000Z" && date < "${addDays(endDate, 1)} 00:00:00.000Z"`
     if (center) filter += ` && center="${center}"`
 
-    const res = await fetch(
-      `${PB_URL}/api/collections/roll_call/records?perPage=5000&filter=${encodeURIComponent(filter)}`,
-      { headers: { Authorization: token } },
-    ).then(r => r.json())
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/roll_call/records?perPage=5000&filter=${encodeURIComponent(filter)}`, { token: token }).then(r => r.json())
 
     return NextResponse.json({ success: true, records: res.items || [] })
   } catch (error: any) {
@@ -112,7 +92,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '没有要点名的人' }, { status: 400 })
     }
 
-    const token = await pbAuth()
+    const token = await getAdminToken()
 
     // 学生档案（拿姓名、年级、中心）
     const ids = [...new Set([...present, ...absent])]
@@ -130,12 +110,9 @@ export async function POST(request: NextRequest) {
       dt.setUTCDate(dt.getUTCDate() + n)
       return localDateKey(dt)
     }
-    const existingRes = await fetch(
-      `${PB_URL}/api/collections/roll_call/records?perPage=500&filter=${encodeURIComponent(
+    const existingRes = await pbFetchRaw(`${PB_URL}/api/collections/roll_call/records?perPage=500&filter=${encodeURIComponent(
         `date >= "${date} 00:00:00.000Z" && date < "${addDays(date, 1)} 00:00:00.000Z"`,
-      )}`,
-      { headers: { Authorization: token } },
-    ).then(r => r.json())
+      )}`, { token: token }).then(r => r.json())
     const existing: Record<string, any> = {}
     for (const r of existingRes.items || []) existing[r.student_id] = r
 
@@ -207,7 +184,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: '状态不对' }, { status: 400 })
     }
 
-    const token = await pbAuth()
+    const token = await getAdminToken()
 
     // 学生档案
     const stRes = await pbList(token, 'students', { perPage: '1', filter: `id="${studentId}"` })
@@ -220,12 +197,9 @@ export async function PATCH(request: NextRequest) {
       dt.setUTCDate(dt.getUTCDate() + n)
       return localDateKey(dt)
     }
-    const existRes = await fetch(
-      `${PB_URL}/api/collections/roll_call/records?perPage=5&filter=${encodeURIComponent(
+    const existRes = await pbFetchRaw(`${PB_URL}/api/collections/roll_call/records?perPage=5&filter=${encodeURIComponent(
         `student_id="${studentId}" && date >= "${date} 00:00:00.000Z" && date < "${addDays(date, 1)} 00:00:00.000Z"`,
-      )}`,
-      { headers: { Authorization: token } },
-    ).then(r => r.json())
+      )}`, { token: token }).then(r => r.json())
     const row = (existRes.items || [])[0]
 
     // 点名只记录出勤，**完全不碰积分**。

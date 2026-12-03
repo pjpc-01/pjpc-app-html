@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { pbGet } from '@/lib/contribution'
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * 单个中心物品的贡献排行（谁给这个物品投了多少分）。

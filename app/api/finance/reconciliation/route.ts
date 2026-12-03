@@ -1,3 +1,4 @@
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { NextRequest, NextResponse } from "next/server"
 
@@ -8,8 +9,6 @@ import { getAdminToken } from "@/lib/pb-admin-token"
 
 // Bank reconciliation auto-match API
 // Matches unreconciled bank transactions against invoices, payments, and expenses
-
-const PB_URL = process.env.POCKETBASE_URL || "http://127.0.0.1:8090"
 
 const AMOUNT_TOLERANCE = 0.02 // allow ±$0.02 difference
 

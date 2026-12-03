@@ -1,14 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { toLocalMonthKey } from "@/lib/utils"
 import { pbEsc } from '@/lib/pb-filter'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 // GET — 单人月度考勤日历
 // Query: ?person_id=B10&person_type=student&month=2026-07
@@ -16,7 +12,7 @@ export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const { searchParams } = new URL(request.url)
     const person_id = searchParams.get('person_id')
     const person_type = searchParams.get('person_type') || 'student'
@@ -40,7 +36,7 @@ export async function GET(request: NextRequest) {
     const filter = `${idField}="${person_id}" && date >= "${startDate}" && date < "${nextMonthStart}"`
 
     const url = `${PB_URL}/api/collections/${collection}/records?perPage=500&sort=date,created&filter=${encodeURIComponent(filter)}`
-    const res = await fetch(url, { headers: { Authorization: token } }).then(r => r.json())
+    const res = await pbFetchRaw(url, { token: token }).then(r => r.json())
 
     // Build calendar map: date → { check_ins: [...], check_outs: [...] }
     const calendar: Record<string, { check_ins: string[]; check_outs: string[] }> = {}
@@ -63,10 +59,7 @@ export async function GET(request: NextRequest) {
 
     // Also get person name
     const personCollection = isTeacher ? 'teachers' : 'students'
-    const personRes = await fetch(
-      `${PB_URL}/api/collections/${personCollection}/records?perPage=1&filter=id="${pbEsc(person_id)}"`,
-      { headers: { Authorization: token } }
-    ).then(r => r.json())
+    const personRes = await pbFetchRaw(`${PB_URL}/api/collections/${personCollection}/records?perPage=1&filter=id="${pbEsc(person_id)}"`, { token: token }).then(r => r.json())
     const personName = personRes.items?.[0]?.name || person_id
 
     return NextResponse.json({

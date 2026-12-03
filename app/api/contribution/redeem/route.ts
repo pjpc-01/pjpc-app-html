@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { notifyRoles } from '@/lib/notify'
 import { pendingRedeemCost } from '@/lib/contribution'
 import { pbEsc } from '@/lib/pb-filter'
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * 学生用「贡献积分」兑换私人物品。
@@ -30,17 +29,17 @@ export async function POST(request: NextRequest) {
     const token = await getAdminToken()
     const H = { 'Content-Type': 'application/json', Authorization: token }
     const get = async (path: string) => {
-      const r = await fetch(`${PB_URL}/api/collections/${path}`, { headers: { Authorization: token }, cache: 'no-store' })
+      const r = await pbFetchRaw(`${PB_URL}/api/collections/${path}`, { token: token })
       return r.ok ? r.json() : { items: [] }
     }
 
     const [student, item, logs, reds] = await Promise.all([
       (async () => {
-        const r = await fetch(`${PB_URL}/api/collections/students/records/${encodeURIComponent(sid)}`, { headers: { Authorization: token }, cache: 'no-store' })
+        const r = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${encodeURIComponent(sid)}`, { token: token })
         return r.ok ? r.json() : null
       })(),
       (async () => {
-        const r = await fetch(`${PB_URL}/api/collections/reward_items/records/${encodeURIComponent(itemId)}`, { headers: { Authorization: token }, cache: 'no-store' })
+        const r = await pbFetchRaw(`${PB_URL}/api/collections/reward_items/records/${encodeURIComponent(itemId)}`, { token: token })
         return r.ok ? r.json() : null
       })(),
       get(`contribution_logs/records?perPage=200&filter=${encodeURIComponent(`student="${pbEsc(sid)}" && kind="donate"`)}`),

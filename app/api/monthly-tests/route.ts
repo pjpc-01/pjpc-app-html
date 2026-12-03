@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { reportSubjectsForGrade } from '@/lib/report-subjects'
 import { pbEsc } from '@/lib/pb-filter'
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * 安亲班月测成绩（不是学校的期中/期末，是安亲班自己每月考的）。
@@ -96,10 +95,7 @@ export async function POST(request: NextRequest) {
     const H = { 'Content-Type': 'application/json', Authorization: token }
 
     // 现有记录：同一学生+科目 → id，用来覆盖而不是新增
-    const existing = await fetch(
-      `${PB_URL}/api/collections/monthly_test_scores/records?perPage=1000&filter=${encodeURIComponent(`year=${year} && month=${month}`)}`,
-      { headers: { Authorization: token }, cache: 'no-store' }
-    ).then((r) => (r.ok ? r.json() : { items: [] }))
+    const existing = await pbFetchRaw(`${PB_URL}/api/collections/monthly_test_scores/records?perPage=1000&filter=${encodeURIComponent(`year=${year} && month=${month}`)}`, { token: token }).then((r) => (r.ok ? r.json() : { items: [] }))
     const key = (sid: string, subject: string) => `${sid}|${subject}`
     const idMap = new Map<string, string>()
     for (const x of existing.items || []) idMap.set(key(String(x.studentId), String(x.subject)), x.id)
@@ -120,7 +116,7 @@ export async function POST(request: NextRequest) {
       if (empty) {
         // 清空 = 删掉这条
         if (existId) {
-          await fetch(`${PB_URL}/api/collections/monthly_test_scores/records/${existId}`, { method: 'DELETE', headers: { Authorization: token } })
+          await pbFetchRaw(`${PB_URL}/api/collections/monthly_test_scores/records/${existId}`, { method: 'DELETE', token: token })
           removed++
         }
         continue

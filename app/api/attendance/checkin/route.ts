@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { formatGrade } from '@/lib/utils'
 import { gradeCanon } from '@/lib/grades'
@@ -6,27 +7,14 @@ import { getAdminToken } from '@/lib/pb-admin-token'
 import { applyPoints } from '@/lib/points'
 import { pbEqParam } from '@/lib/pb-filter'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 async function pbCreate(token: string, collection: string, data: any) {
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records`, {
-    method: 'POST',
-    headers: { Authorization: token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
   return res.json()
 }
 
 async function pbUpdate(token: string, collection: string, id: string, data: any) {
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records/${id}`, {
-    method: 'PATCH',
-    headers: { Authorization: token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  })
+  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
   return res.json()
 }
 
@@ -55,7 +43,7 @@ export async function POST(request: NextRequest) {
     const resolvedCenter = center || 'BATU14'
 
     let token: string
-    try { token = await pbAuth() }
+    try { token = await getAdminToken() }
     catch { return NextResponse.json({ error: 'PocketBase 认证失败' }, { status: 401 }) }
 
     const isTeacher = person_type === 'teacher'
@@ -76,10 +64,7 @@ export async function POST(request: NextRequest) {
     //    用 date = "2026-09-28" 永远查不到（实测 0 条）→ action 会永远判成「签到」。
     //    必须用范围比较。
     const dateFilter = `${idField}="${person_id}" && date >= "${today} 00:00:00" && date <= "${today} 23:59:59"`
-    const prevRes = await fetch(
-      `${PB_URL}/api/collections/${collectionName}/records?perPage=10&sort=-created&filter=${encodeURIComponent(dateFilter)}`,
-      { headers: { Authorization: token } }
-    ).then(r => r.json())
+    const prevRes = await pbFetchRaw(`${PB_URL}/api/collections/${collectionName}/records?perPage=10&sort=-created&filter=${encodeURIComponent(dateFilter)}`, { token: token }).then(r => r.json())
 
     const prev = prevRes.items?.[0]
     // 今天那条「已签到、还没签退」的行 —— 签退要 PATCH 它
@@ -207,10 +192,7 @@ async function resolveGradeLines(token: string, studentId: string, settings: any
   let deadline = settings.checkin_deadline
   let minimum = settings.checkout_minimum
   try {
-    const studentRes = await fetch(
-      `${PB_URL}/api/collections/students/records/${studentId}?fields=grade`,
-      { headers: { Authorization: token } }
-    ).then(r => r.json())
+    const studentRes = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${studentId}?fields=grade`, { token: token }).then(r => r.json())
     const raw = studentRes.grade
     if (raw) {
       const canon = gradeCanon(raw)
@@ -245,11 +227,11 @@ async function handlePointsIntegration(
   try {
     // Try center-specific first
     let settingsUrl = `${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center)}`
-    let settingsRes = await fetch(settingsUrl, { headers: { Authorization: token } }).then(r => r.json())
+    let settingsRes = await pbFetchRaw(settingsUrl, { token: token }).then(r => r.json())
     if (!settingsRes.items?.[0]?.config) {
       // Fallback to default
       settingsUrl = `${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=center="default"`
-      settingsRes = await fetch(settingsUrl, { headers: { Authorization: token } }).then(r => r.json())
+      settingsRes = await pbFetchRaw(settingsUrl, { token: token }).then(r => r.json())
     }
     if (settingsRes.items?.[0]?.config) {
       settings = { ...settings, ...settingsRes.items[0].config }
@@ -320,10 +302,7 @@ async function findOpenRowWithin24h(token: string, collection: string, idField: 
   try {
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ')
     const filter = `${idField}="${personId}" && created >= "${since}"`
-    const res = await fetch(
-      `${PB_URL}/api/collections/${collection}/records?perPage=20&sort=-created&filter=${encodeURIComponent(filter)}`,
-      { headers: { Authorization: token } }
-    ).then(r => r.json())
+    const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records?perPage=20&sort=-created&filter=${encodeURIComponent(filter)}`, { token: token }).then(r => r.json())
     return (res.items || []).find((r: any) => (r.notes || '').startsWith('[签到]') && !r.check_out) || null
   } catch { return null }
 }

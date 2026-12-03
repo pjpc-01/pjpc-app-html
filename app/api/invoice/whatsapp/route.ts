@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 
 const WHATSAPP_API = 'https://graph.facebook.com/v21.0'
@@ -27,13 +28,7 @@ export async function POST(req: NextRequest) {
     const toNumber = to.replace(/\s+/g, '').replace(/^0/, '60').replace(/^\+/, '')
 
     // Send PDF document only (WhatsApp downloads from the URL)
-    const docRes = await fetch(`${WHATSAPP_API}/${phoneNumberId}/messages`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${accessToken}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
+    const docRes = await pbFetchRaw(`${WHATSAPP_API}/${phoneNumberId}/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         messaging_product: 'whatsapp',
         recipient_type: 'individual',
         to: toNumber,
@@ -42,8 +37,7 @@ export async function POST(req: NextRequest) {
           link: pdfUrl,
           filename: `Invoice_${invoiceNumber || 'invoice'}.pdf`
         }
-      })
-    })
+      }), token: accessToken })
 
     if (!docRes.ok) {
       const err = await docRes.json()

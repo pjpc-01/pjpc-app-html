@@ -1,19 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { localDateKey } from '@/lib/date-utils'
 
-const PB_URL = 'http://127.0.0.1:8090'
-
-async function pbAuth(): Promise<string> {
-  return getAdminToken()
-}
 
 export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const token = await pbAuth()
+    const token = await getAdminToken()
     const { searchParams } = new URL(request.url)
     const d = new Date()
     const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
@@ -55,7 +51,7 @@ export async function GET(request: NextRequest) {
     if (type === 'all' || type === 'student') {
       const filter = dayFilter
       const url = `${PB_URL}/api/collections/student_attendance/records?perPage=${pageSize}&sort=-created&filter=${encodeURIComponent(filter)}`
-      const res = await fetch(url, { headers: { Authorization: token } }).then(r => r.json())
+      const res = await pbFetchRaw(url, { token: token }).then(r => r.json())
 
       for (const r of (res.items || [])) {
         const notes = r.notes || ''
@@ -93,7 +89,7 @@ export async function GET(request: NextRequest) {
       // 同样用 date 字段（原用 created，会因 UTC 偏移漏掉早上 8 点前的打卡）
       const filter = dayFilter
       const url = `${PB_URL}/api/collections/teacher_attendance/records?perPage=${pageSize}&sort=-created&filter=${encodeURIComponent(filter)}`
-      const res = await fetch(url, { headers: { Authorization: token } }).then(r => r.json())
+      const res = await pbFetchRaw(url, { token: token }).then(r => r.json())
 
       for (const r of (res.items || [])) {
         const notes = r.notes || ''

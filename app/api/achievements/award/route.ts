@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { requirePermission } from '@/lib/role-perms'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { notify } from '@/lib/notify'
 import { getAchievementDefs, pbGet } from '@/lib/achievements'
 import { pbEsc } from '@/lib/pb-filter'
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * 管理员手动授予成就。
@@ -110,9 +109,7 @@ export async function DELETE(request: NextRequest) {
 
   try {
     const token = await getAdminToken()
-    const r = await fetch(`${PB_URL}/api/collections/student_achievements/records/${id}`, {
-      method: 'DELETE', headers: { Authorization: token },
-    })
+    const r = await pbFetchRaw(`${PB_URL}/api/collections/student_achievements/records/${id}`, { method: 'DELETE', token: token })
     if (!r.ok) throw new Error('撤销失败')
     return NextResponse.json({ success: true })
   } catch (e) {

@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { computeEarned, getAchievementDefs } from '@/lib/achievements'
-
-const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * 成就系统 —— 像游戏那样：达成条件解锁徽章，可以把其中一个设成自己的称号。

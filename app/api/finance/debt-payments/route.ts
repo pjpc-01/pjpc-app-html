@@ -1,9 +1,8 @@
+import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { NextRequest, NextResponse } from "next/server"
 import { getAdminToken } from "@/lib/pb-admin-token"
 import { localDateKey } from '@/lib/date-utils'
-
-const PB_URL = process.env.POCKETBASE_URL || process.env.NEXT_PUBLIC_POCKETBASE_URL || "http://127.0.0.1:8090"
 const enc = (s: string) => encodeURIComponent(s)
 
 async function pb(path: string, init: RequestInit = {}) {

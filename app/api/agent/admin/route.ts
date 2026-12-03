@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { getAdminToken } from '@/lib/pb-admin-token'
-
-const PB_URL = process.env.POCKETBASE_URL || process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /**
  * 院长助理的通用管理通道：管理员账号在页面上能做的，这里都能做。
@@ -70,7 +69,7 @@ export async function POST(request: NextRequest) {
   let before: any = null
   if (method !== 'GET' && method !== 'POST') {
     try {
-      const r = await fetch(url, { headers: { Authorization: token }, cache: 'no-store' })
+      const r = await pbFetchRaw(url, { token: token })
       if (r.ok) before = await r.json()
     } catch {
       /* 取不到就不记原值，不影响主流程 */
@@ -117,11 +116,7 @@ export async function POST(request: NextRequest) {
     const meta = { path, method, reason, before: summarize(before), after: summarize(data) }
 
     // 审计：和 /api/agent/actions 用同一张表，user_name 固定 principal-agent
-    fetch(`${PB_URL}/api/collections/audit_logs/records`, {
-      method: 'POST',
-      headers: { Authorization: token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'agent:admin_api', description: desc, metadata: meta, user_name: 'principal-agent' }),
-    }).catch(() => {})
+    pbFetchRaw(`${PB_URL}/api/collections/audit_logs/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'agent:admin_api', description: desc, metadata: meta, user_name: 'principal-agent' }), token: token }).catch(() => {})
 
     // 汇报留痕：20:00 汇总读的就是这个文件
     ;(async () => {
