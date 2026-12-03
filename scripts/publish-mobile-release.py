@@ -40,7 +40,7 @@ def api(tok, path, method='GET', data=None, ctype='application/json'):
         with urllib.request.urlopen(req, timeout=180) as r:
             return r.status, json.loads(r.read() or b'{}')
     except urllib.error.HTTPError as e:
-        return e.code, e.read()[:400]
+        return e.code, {'error': e.read()[:400].decode(errors='ignore')}
 
 
 def main():
