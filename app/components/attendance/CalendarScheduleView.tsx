@@ -166,7 +166,7 @@ export default function CalendarScheduleView({
       const data = await res.json()
 
       // Build course_id -> title map (course_id is plain TEXT field, expand won't work)
-      let courseMap: Record<string, string> = {}
+      const courseMap: Record<string, string> = {}
       try {
         const cres = await fetch('/api/courses')
         const cdata = await cres.json()

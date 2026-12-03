@@ -59,9 +59,7 @@ export interface CourseCreateData {
   materials?: string[]
 }
 
-export interface CourseUpdateData extends Partial<CourseCreateData> {
-  // id 通过参数传递
-}
+export type CourseUpdateData = Partial<CourseCreateData> // id 通过参数传递
 
 // ============================================================
 // 科目选项（供下拉使用）

@@ -58,7 +58,7 @@ const fetchFromAPI = async (endpoint: string, options: RequestInit = {}) => {
  */
 const buildApiUrl = (collection: string, options: any = {}) => {
   const baseUrl = '/api/pocketbase-proxy/api/collections'
-  let url = `${baseUrl}/${collection}/records`
+  const url = `${baseUrl}/${collection}/records`
   
   const params = new URLSearchParams()
   

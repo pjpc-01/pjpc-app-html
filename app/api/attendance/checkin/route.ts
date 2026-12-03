@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     const idField = isTeacher ? 'teacher_id' : 'student_id'
     const nameField = isTeacher ? 'teacher_name' : 'student_name'
 
-    let resolvedName = person_name || person_id
+    const resolvedName = person_name || person_id
 
     const now = new Date()
     const today = todayLocal()

@@ -171,9 +171,7 @@ export interface StudentCreateData {
   lastUsed?: string
 }
 
-export interface StudentUpdateData extends Partial<StudentCreateData> {
-  // 不包含id字段，id通过参数传递
-}
+export type StudentUpdateData = Partial<StudentCreateData> // 不包含 id：id 通过参数传递
 
 // 获取所有学生 - 通过API路由获取，避免客户端认证问题
 export const getAllStudents = async (): Promise<Student[]> => {

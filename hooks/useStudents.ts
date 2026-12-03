@@ -3,7 +3,7 @@ import { getAllStudents, Student as PocketBaseStudent, addStudent as addStudentT
 import { formatGrade } from '@/lib/utils'
 
 // 使用与 lib/pocketbase-students.ts 相同的 Student 接口
-export interface Student extends PocketBaseStudent {}
+export type Student = PocketBaseStudent
 
 export const useStudents = () => {
   const [students, setStudents] = useState<Student[]>([])

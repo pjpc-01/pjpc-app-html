@@ -9,9 +9,17 @@ const nextConfig = {
     distDir: 'out',
   }),
 
+  // lint 重新进构建（2026-12-03）：原来这里 ignoreDuringBuilds: true，等于全站没 lint。
+  // 现在有了 eslint.config.mjs，存量风格问题一律 warn 不拦，error 真会挡 —— 当前 0 error。
   eslint: {
-    ignoreDuringBuilds: true,
+    ignoreDuringBuilds: false,
   },
+  // 生产构建把 console.log/info/debug 全剥掉（331 处存量，不改代码也能保证线上不刷控制台）。
+  // error / warn 保留：排障还要看。
+  compiler:
+    process.env.NODE_ENV === 'production'
+      ? { removeConsole: { exclude: ['error', 'warn'] } }
+      : undefined,
   // TS 错误现在清零了，构建时真的检查类型（2026-11-01 起不再跳过）
   images: {
     unoptimized: true,

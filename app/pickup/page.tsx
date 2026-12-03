@@ -29,8 +29,9 @@ const RELATIONSHIPS = [
   { value: "other", label: "其他" },
 ]
 
-const statusBadge = (status: string, late = false) => {
-  const { t } = useLanguage()
+// t 由组件传进来：这个函数在模块作用域，直接调 useLanguage() 是违反 hooks 规则的
+// （能跑是碰巧 —— 调用发生在页面 render 期间；一旦被别处调用就会拿到 undefined context）
+const statusBadge = (t: (key: string) => string, status: string, late = false) => {
   switch (status) {
     case "picked_up": return late
       ? <Badge className="bg-red-100 text-red-700">{t("已接走")}</Badge>
@@ -199,7 +200,7 @@ export default function PickupManagementPage() {
                     <TableCell className="text-xs text-slate-500">{relationLabel(p.relationship)}</TableCell>
                     <TableCell className="text-xs">{p.phone || "-"}</TableCell>
                     <TableCell className="text-xs font-mono">{p.vehicle_plate || "-"}</TableCell>
-                    <TableCell>{statusBadge(p.status, isLatePickup(p.pickup_time))}</TableCell>
+                    <TableCell>{statusBadge(t, p.status, isLatePickup(p.pickup_time))}</TableCell>
                     <TableCell>
                       {p.parent_confirmed
                         ? <CheckCircle className="h-4 w-4 text-emerald-500" />

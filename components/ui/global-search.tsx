@@ -133,7 +133,7 @@ export default function GlobalSearch() {
     )
 
     // 尝试 API 搜索学生和教师
-    let apiResults: SearchResult[] = []
+    const apiResults: SearchResult[] = []
     try {
       const [studentsRes, teachersRes] = await Promise.allSettled([
         fetch(`/api/students?search=${encodeURIComponent(q)}&limit=5`),
