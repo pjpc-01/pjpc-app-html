@@ -98,7 +98,7 @@ export const useReminders = (invoices: Invoice[]) => {
       scheduledDate,
       sentDate: null,
       message,
-      recipient: template.type === 'email' ? invoice.parentEmail || '' : '+86-138-0000-0000',
+      recipient: template.type === 'email' ? String(invoice.parentEmail || '') : '+86-138-0000-0000',
       attempts: 0,
       maxAttempts: 3
     }

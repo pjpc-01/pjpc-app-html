@@ -73,7 +73,7 @@ export interface CashFlowRecord {
 }
 
 // 归月单源在 lib/finance-calc（monthKeyOf 按本地时区，不会像 toISOString 那样掉月份）
-const monthOf = (v: any): string => monthKeyOf(v)
+const monthOf = (v: unknown): string => monthKeyOf(v)
 
 export const useFinancialStats = (centerCode?: string) => {
   const { user, userProfile } = useAuth()

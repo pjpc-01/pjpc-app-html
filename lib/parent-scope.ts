@@ -16,10 +16,19 @@ import { getAdminTokenOrNull } from '@/lib/pb-admin-token'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
+/** parents 集合的记录（只列用得到的字段，其余走索引签名） */
+export type ParentRecord = {
+  id?: string
+  name?: string
+  email?: string
+  phone?: string
+  [key: string]: unknown
+}
+
 export type ParentScope = {
   parentId: string
   parentName: string
-  parentRecord: any
+  parentRecord: ParentRecord
   childIds: string[]
   invoiceIds: string[]
 } | null
@@ -91,7 +100,7 @@ export async function getParentScope(email: string): Promise<ParentScope> {
     `/api/collections/student_parents/records?perPage=200&filter=${encodeURIComponent(`parentId="${parent.id}"`)}`,
     token
   )
-  const childIds = (links?.items || []).map((l: any) => String(l.studentId || '')).filter(Boolean)
+  const childIds = (links?.items || []).map((l: { studentId?: string }) => String(l.studentId || '')).filter(Boolean)
   if (childIds.length === 0) {
     return { parentId: parent.id, parentName: parent.name || '', parentRecord: parent, childIds: [], invoiceIds: [] }
   }
@@ -101,7 +110,7 @@ export async function getParentScope(email: string): Promise<ParentScope> {
     `/api/collections/invoices/records?perPage=500&fields=id&filter=${encodeURIComponent(invFilter)}`,
     token
   )
-  const invoiceIds = (invoices?.items || []).map((i: any) => String(i.id || '')).filter(Boolean)
+  const invoiceIds = (invoices?.items || []).map((i: { id?: string }) => String(i.id || '')).filter(Boolean)
 
   return {
     parentId: parent.id,

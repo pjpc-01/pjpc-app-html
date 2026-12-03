@@ -827,7 +827,7 @@ export default function FinancialReports() {
                   buckets.current += Number(inv.totalAmount) || 0
                   return
                 }
-                const due = new Date(dueDate)
+                const due = new Date(String(dueDate))
                 const daysDiff = Math.floor((now.getTime() - due.getTime()) / (1000 * 60 * 60 * 24))
                 if (daysDiff <= 0) buckets.current += Number(inv.totalAmount) || 0
                 else if (daysDiff <= 30) buckets.d1_30 += Number(inv.totalAmount) || 0
