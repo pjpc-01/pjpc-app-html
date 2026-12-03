@@ -7,7 +7,16 @@ import { Badge } from "@/components/ui/badge"
 import { GraduationCap, Bell, Settings, LogOut, UserCheck, Wifi, WifiOff, AlertTriangle, CreditCard, Menu, X, Loader2 } from "lucide-react"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
-import ModernAdminDashboard from "./components/dashboards/modern-admin-dashboard"
+// 后台看板带整套 recharts（~300 KB），且只有 admin 登录后才渲染。
+// 静态 import 会让所有人（含教师、家长）首屏都先下载图表引擎。
+const ModernAdminDashboard = dynamic(() => import("./components/dashboards/modern-admin-dashboard"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-64 items-center justify-center text-gray-400">
+      <Loader2 className="h-6 w-6 animate-spin" />
+    </div>
+  ),
+})
 import AccountantDashboard from "./components/dashboards/accountant-dashboard"
 import ErrorBoundary from "@/components/shared/error-boundary"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"

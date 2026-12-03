@@ -19,9 +19,23 @@ import { useCenterScope } from "@/hooks/useCenterScope"
 import { inCenterScope, centerOfInvoice, centerOfInvoiceId, centerOfExpense, UNASSIGNED_CENTER } from "@/lib/center-scope"
 import { exportPnLPDF } from "@/lib/pdf-export"
 import { toast } from "sonner"
-import RevenueChart from "../charts/RevenueChart"
-import ProfitChart from "../charts/ProfitChart"
-import ExpenseChart from "../charts/ExpenseChart"
+import dynamic from "next/dynamic"
+
+// 图表库 recharts ~300 KB，只有这个页面和首页用得到。
+// 静态 import 会让每个进财务页的人先下载整套图表引擎，改成进页面后再拉。
+const chartLoading = () => <div className="h-[300px] w-full animate-pulse rounded-lg bg-slate-100" />
+const RevenueChart = dynamic<{ data: { month: string; amount: number }[] }>(
+  () => import("../charts/RevenueChart"),
+  { ssr: false, loading: chartLoading },
+)
+const ProfitChart = dynamic<{ data: { month: string; profit: number }[] }>(
+  () => import("../charts/ProfitChart"),
+  { ssr: false, loading: chartLoading },
+)
+const ExpenseChart = dynamic<{ data: { name: string; value: number }[] }>(
+  () => import("../charts/ExpenseChart"),
+  { ssr: false, loading: chartLoading },
+)
 import { useLanguage } from "@/contexts/language-context"
 
 const CATEGORY_LABELS: Record<string, string> = {
