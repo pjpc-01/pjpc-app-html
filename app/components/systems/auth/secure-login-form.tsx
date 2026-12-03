@@ -141,7 +141,7 @@ export default function SecureLoginForm() {
 
         // Normalize & convert: hex serialNumber → decimal (to match DB format)
         // e.g., "2B:28:86:04" → "2B288604" → decimal "0724076036"
-        let lookupIds: string[] = []
+        const lookupIds: string[] = []
         if (cardId) {
           const clean = cardId.replace(/:/g, "")
           lookupIds.push(clean) // always try raw hex

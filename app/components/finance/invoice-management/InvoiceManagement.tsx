@@ -346,7 +346,7 @@ Prospek Cemerlang`,
         customMessage: messageContent || '请及时处理付款，如有疑问请联系我们。'
       }
       
-      let message = messageFormats.whatsapp.template
+      const message = messageFormats.whatsapp.template
         .replace(/\{\{invoiceNumber\}\}/g, templateData.invoiceNumber)
         .replace(/\{\{studentName\}\}/g, templateData.studentName)
         .replace(/\{\{totalAmount\}\}/g, templateData.totalAmount)
@@ -520,7 +520,7 @@ Prospek Cemerlang`,
       : activeFees.filter(fee => isAssigned(student.id, fee.id)).map(fee => ({ name: fee.name, amount: fee.amount }))
 
     // 分项折扣：每个项目各自的折扣 → 展开成「原价行 + 折扣负数行」
-    let invoiceItems: any[] = applyItemDiscounts(feeLines, discounts?.items)
+    const invoiceItems: any[] = applyItemDiscounts(feeLines, discounts?.items)
 
     // 整单折扣：勾选了才打；这里填了数就用这里的，没填就沿用学生费用里设定的
     let discount = 0

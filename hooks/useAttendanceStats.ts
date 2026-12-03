@@ -92,7 +92,7 @@ export function useAttendanceStats() {
           // 对每组合并交叠并求和
           byTeacherDate.forEach((spans, _key) => {
             spans.sort((a, b) => a.s - b.s)
-            let merged: { s: number; e: number }[] = []
+            const merged: { s: number; e: number }[] = []
             for (const sp of spans) {
               if (merged.length && sp.s < merged[merged.length - 1].e) {
                 merged[merged.length - 1].e = Math.max(merged[merged.length - 1].e, sp.e)
