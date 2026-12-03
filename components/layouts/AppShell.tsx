@@ -461,7 +461,7 @@ export default function AppShell({
     }
     load()
     return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [userRole])
 
   // 3) 把当前所有自定义顺序推回服务器（顶层 + 各分组）

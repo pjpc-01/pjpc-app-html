@@ -423,7 +423,7 @@ export function useStudentFees() {
     //    原来用内存快照(feeByStudentId)里的 quantity 重建 fee_items ——
     //    只要快照比刚落库的天数旧一步，「退出编辑（保存）」就会把用户刚调好的
     //    天数盖回默认 1。这里用库里的最新值，从根上杜绝覆盖。
-    let freshByStudent = new Map<string, any>()
+    const freshByStudent = new Map<string, any>()
     try {
       const freshRecords = await pbInstance.collection("student_fees").getFullList();
       freshRecords.forEach((r: any) => { if (r?.student_id) freshByStudent.set(r.student_id, r) })

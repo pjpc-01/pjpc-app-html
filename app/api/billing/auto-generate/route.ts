@@ -251,7 +251,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
       const items: { name: string; amount: number }[] = built.items
       const studentDiscount = assignment.discount || 0
       const discountType = assignment.discount_type || 'amount'
-      let discountValue: number = built.discountAmount
+      const discountValue: number = built.discountAmount
       let totalAmount = built.total
 
       // 上期结转

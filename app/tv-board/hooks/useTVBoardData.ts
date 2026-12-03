@@ -44,7 +44,7 @@ const debugLog = (message: string, ...args: any[]) => {
 const getCachedApiResponse = <T>(url: string, options: RequestInit = {}): ApiResponse<T> | null => {
   try {
     const cacheKey = `${url}_${JSON.stringify(options)}`
-    // @ts-ignore
+    // apiService 的 cache 是运行时私有属性，类型里没声明（tsc 不报错，所以不能用 @ts-expect-error）
     const cached = apiService['cache']?.get(cacheKey)
     if (cached) {
       return { success: true, data: cached.data }
@@ -148,7 +148,7 @@ export function useTVBoardData(center: string): TVBoardDataResult {
     sseRetryCountRef.current = 0
 
     let eventSource: EventSource | null = null
-    let retryTimer: NodeJS.Timeout | null = null
+    const retryTimer: NodeJS.Timeout | null = null
     let pollTimer: NodeJS.Timeout | null = null
 
     const fetchData = async () => {

@@ -84,13 +84,13 @@ export async function POST(request: NextRequest) {
         filter: 'status = "approved"',
       })
       approvedLeaves.forEach((l: any) => {
-        let s = (l.start_date || '').split('T')[0].split(' ')[0]
-        let e = (l.end_date || '').split('T')[0].split(' ')[0]
+        const s = (l.start_date || '').split('T')[0].split(' ')[0]
+        const e = (l.end_date || '').split('T')[0].split(' ')[0]
         if (!s || !e) return
         const tid = l.teacher_id
         if (!leaveByTeacher.has(tid)) leaveByTeacher.set(tid, new Set())
         const set = leaveByTeacher.get(tid)!
-        let cur = new Date(s + 'T00:00:00')
+        const cur = new Date(s + 'T00:00:00')
         const endD = new Date(e + 'T00:00:00')
         let guard = 0
         while (cur <= endD && guard < 500) {

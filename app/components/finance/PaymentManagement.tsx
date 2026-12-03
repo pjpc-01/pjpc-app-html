@@ -485,7 +485,7 @@ export default function PaymentManagement() {
                       <SelectItem value="Bank Transfer">{t('finance.bank_transfer')}</SelectItem>
                       <SelectItem value="Cash">{t('finance.cash')}</SelectItem>
                       <SelectItem value="Online Banking">{t("网银")}</SelectItem>
-                      <SelectItem value="TNG">Touch 'n Go eWallet</SelectItem>
+                      <SelectItem value="TNG">{"Touch 'n Go eWallet"}</SelectItem>
                       <SelectItem value="DuitNow">DuitNow</SelectItem>
                       <SelectItem value="Credit Card">{t("信用卡")}</SelectItem>
                     </SelectContent>

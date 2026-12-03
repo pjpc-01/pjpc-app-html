@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 
     const token = await getAdminToken()
 
-    let allRecords: any[] = []
+    const allRecords: any[] = []
 
     // Fetch student attendance
     if (!personType || personType === 'all' || personType === 'student') {

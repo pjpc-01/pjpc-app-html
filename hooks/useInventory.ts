@@ -119,7 +119,7 @@ export function useInventoryItems() {
   const fetch = useCallback(async (filters?: { categoryId?: string; search?: string; status?: string }) => {
     setLoading(true)
     try {
-      let filterParts: string[] = []
+      const filterParts: string[] = []
       if (centerFilter) filterParts.push(`centerId='${centerFilter}'`)
       if (filters?.categoryId) filterParts.push(`categoryId='${filters.categoryId}'`)
       if (filters?.status) filterParts.push(`status='${filters.status}'`)

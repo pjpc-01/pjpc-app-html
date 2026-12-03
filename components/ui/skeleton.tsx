@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
  * {[1,2,3].map(i => <Skeleton key={i} className="h-16 w-full mb-2 rounded-lg" />)}
  */
 
-interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {}
+type SkeletonProps = React.HTMLAttributes<HTMLDivElement>
 
 export function Skeleton({ className, ...props }: SkeletonProps) {
   return (
