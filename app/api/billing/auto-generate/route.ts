@@ -250,8 +250,15 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
       totalAmount = Math.max(0, round2(totalAmount))
 
       // 院长原话：「0 元不开票」。以前 0 元也照开，库里就堆出一批没意义的票。
+      // 折扣把它抵成 0 的要单独说清楚 —— 否则只写「金额为 0」，没人知道是学费设定错了。
       if (totalAmount <= 0) {
-        skipped.push({ student: sid, studentName: student?.name || '', reason: "金额为 0，不开票" })
+        skipped.push({
+          student: sid,
+          studentName: student?.name || '',
+          reason: built.warning
+            ? `折扣设定有误（${built.warning}），未开票，请先核对学费设定`
+            : "金额为 0，不开票",
+        })
         continue
       }
 
