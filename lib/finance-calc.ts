@@ -12,7 +12,9 @@
  * - 金额一律两位小数，用 round2 收口，避免 0.1+0.2 那种浮点脏数
  */
 
-export type MoneyLine = { name?: string; amount?: number | string; [key: string]: any }
+import type { InvoiceLike } from '@/lib/types/finance'
+
+export type MoneyLine = { name?: string; amount?: number | string; [key: string]: unknown }
 
 /** 金额统一两位小数 */
 export function round2(n: number | string | null | undefined): number {
@@ -127,7 +129,7 @@ export function withDiscountLine(
  * 任意日期值 → 'YYYY-MM'，按**本地时区**取月。
  * 不要用 toISOString().slice(0,7)：那是 UTC，马来西亚早上 8 点前会掉到上个月。
  */
-export function monthKeyOf(v: any): string {
+export function monthKeyOf(v: unknown): string {
   if (!v) return ''
   if (v instanceof Date) {
     if (isNaN(v.getTime())) return ''
@@ -145,7 +147,7 @@ export function monthKeyOf(v: any): string {
  * 发票算哪个月：账期(period) 优先，它代表「这票是哪个月的学费」；
  * 没填账期才退回开具日，最后退回创建日。
  */
-export function invoiceMonthKey(inv: any): string {
+export function invoiceMonthKey(inv: InvoiceLike | null | undefined): string {
   const period = String(inv?.period || '').trim()
   if (/^\d{4}-\d{2}/.test(period)) return period.slice(0, 7)
   return monthKeyOf(inv?.issueDate) || monthKeyOf(inv?.created)

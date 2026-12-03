@@ -21,7 +21,31 @@ export interface Invoice {
   discountType?: 'amount' | 'percent'
   latePaymentRule?: string
   studentNumber?: string // 学号 (human-readable student ID like "B1", "T2")
-  [key: string]: any // Allow additional fields like student, grade, receiptNumber
+  /** 账期 YYYY-MM（票号跟着它走） */
+  period?: string
+  /** PB 里与 totalAmount 并存的金额字段，开票时必须一起写，否则自动开单的 amount 是 0 */
+  amount?: number
+  [key: string]: unknown // 其它附加字段（student / grade / receiptNumber …）
+}
+
+/**
+ * 新建发票的入参。
+ * 不能直接写成 `Omit<Invoice, 'id' | 'invoiceNumber'>` —— Invoice 带索引签名，
+ * Omit/Pick 会把 string 索引整体搬过来，导致每个字段的类型都退化成 unknown（period 就读不出来）。
+ */
+export type NewInvoiceInput = {
+  studentId: string
+  studentName: string
+  studentGrade?: string
+  issueDate?: string
+  dueDate?: string
+  status?: Invoice['status']
+  items?: { name: string; amount: number }[]
+  totalAmount?: number
+  notes?: string
+  period?: string
+  amount?: number
+  [key: string]: unknown
 }
 
 export interface InvoiceFilters {
@@ -83,8 +107,8 @@ export const useInvoices = () => {
       const data = await res.json()
       // 拉取本月全部发票号码，解析序号，找最小未使用的空号（复用被删除/空缺的号码）
       const used = new Set<number>()
-      ;(data?.items || []).forEach((inv: any) => {
-        const m = (inv.invoiceNumber || '').match(/^INV-\d{6}-(\d+)$/)
+      ;(data?.items || []).forEach((inv: { invoiceNumber?: string }) => {
+        const m = String(inv.invoiceNumber || '').match(/^INV-\d{6}-(\d+)$/)
         if (m) used.add(parseInt(m[1], 10))
       })
       // 关键：把本次会话已分配但可能尚未落库的号也算"已用"，避免并发拿到同一个号
@@ -98,28 +122,28 @@ export const useInvoices = () => {
     }
   }, [])
 
-  const createInvoice = useCallback(async (invoiceData: Omit<Invoice, 'id' | 'invoiceNumber'>) => {
+  const createInvoice = useCallback(async (invoiceData: NewInvoiceInput) => {
     // 票面金额与明细合计不一致时，不偷偷改金额（票面是收钱依据），而是在明细里补一条差额行，
     // 让家长能把明细加回票面。历史上出现过「明细 612、总计 622」这种偏差（学费矩阵那条路
     // 用卡片金额兜底，卡片口径与明细口径不同）。
-    let items = Array.isArray((invoiceData as any).items) ? [...(invoiceData as any).items] : []
+    let items: { name: string; amount: number }[] = Array.isArray(invoiceData.items) ? [...invoiceData.items] : []
     const linesSum = sumLines(items)
     const face = Number(invoiceData.totalAmount || 0)
     if (items.length > 0 && face !== 0 && Math.abs(linesSum - face) > 0.01) {
       const gap = round2(face - linesSum)
       console.warn('[invoices] 票面与明细合计不一致，已补差额行：', { 明细: linesSum, 票面: face, 差额: gap, 学生: invoiceData.studentName })
       items = [...items, { name: gap > 0 ? '其他费用（未分项）' : '其他调整', amount: gap }]
-      invoiceData = { ...invoiceData, items } as any
+      invoiceData = { ...invoiceData, items }
     }
     // 票号有数据库唯一约束；万一撞号（并发），自动换号重试，绝不静默写重复号
-    let lastError: any = null
+    let lastError: unknown = null
     for (let attempt = 0; attempt < 5; attempt++) {
-      const invoiceNumber = await generateInvoiceNumber((invoiceData as any).period)
+      const invoiceNumber = await generateInvoiceNumber(invoiceData.period)
       try {
         const created = await createRecord('invoices', {
           ...invoiceData,
           // PB 的 amount 字段：与 totalAmount 保持一致（自动开单本来就会写，手动开单以前漏写 → 全库 50+ 张 amount=0）
-          amount: (invoiceData as any).amount ?? invoiceData.totalAmount,
+          amount: invoiceData.amount ?? invoiceData.totalAmount,
           invoiceNumber
         })
         // 开票后自动抵上期多收：服务端串行抢占，抵不掉也不会让开票失败
@@ -136,9 +160,10 @@ export const useInvoices = () => {
         }
         setInvoices(prev => [...prev, result])
         return result
-      } catch (e: any) {
+      } catch (e) {
         lastError = e
-        const msg = String(e?.message || e?.data?.message || e || '')
+        const err = e as { message?: string; data?: { message?: string } } | null
+        const msg = String(err?.message || err?.data?.message || e || '')
         if (/invoiceNumber|unique|2067|已被占用|validation/i.test(msg)) continue
         throw e
       }
@@ -148,7 +173,7 @@ export const useInvoices = () => {
 
   const updateInvoice = useCallback(async (invoiceId: string, updates: Partial<Invoice>) => {
     // 金额变了就同步 amount，别让两个字段打架
-    if (updates.totalAmount !== undefined && (updates as any).amount === undefined) {
+    if (updates.totalAmount !== undefined && updates.amount === undefined) {
       updates = { ...updates, amount: updates.totalAmount }
     }
     const result = await updateRecord('invoices', invoiceId, updates)
@@ -239,7 +264,7 @@ export const useInvoices = () => {
       const matchesSearch = !query || 
         (invoice.invoiceNumber && invoice.invoiceNumber.toLowerCase().includes(query)) ||
         (invoice.studentName && invoice.studentName.toLowerCase().includes(query)) ||
-        (invoice.student && invoice.student.toLowerCase().includes(query))
+        (typeof invoice.student === 'string' && invoice.student.toLowerCase().includes(query))
 
       // Legacy studentName filter (fallback)
       const matchesStudent = !filters.studentName || 

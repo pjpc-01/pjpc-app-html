@@ -33,11 +33,31 @@ export interface CenterMaps {
   crossCenterTeacherIds: Set<string>
 }
 
+/**
+ * 这几张表只需要「定位到分行」用的少数几个字段。
+ * 以前参数是 any[]，字段名写错（例如 students.center 与 students.centerId 混用）
+ * 不会报错，只会让整条记录静默掉进「未分配」，分行损益就假平衡。
+ */
+export type CenterRef = {
+  id?: string
+  /** centers.code，如 'PU1' / 'BATU14' */
+  code?: string
+  name?: string
+  center?: string
+  centerId?: string
+  student?: string
+  studentId?: string
+  teacher_id?: string
+  crossCenter?: boolean | string
+}
+// 注意：这里故意不加索引签名。加了之后所有调用方（CenterInfo / ExpenseRecord 这些
+// 已定义的接口）都会因为「缺少索引签名」而报错，等于把类型问题转嫁给别人。
+
 export function buildCenterMaps(
-  centers: any[] = [],
-  students: any[] = [],
-  teachers: any[] = [],
-  invoices: any[] = [],
+  centers: CenterRef[] = [],
+  students: CenterRef[] = [],
+  teachers: CenterRef[] = [],
+  invoices: CenterRef[] = [],
 ): CenterMaps {
   const centerCodeById = new Map<string, string>()
   const centersList: CenterOption[] = []
@@ -88,15 +108,15 @@ export function centerOfInvoiceId(invoiceId: string | undefined, m: CenterMaps):
   return m.invoiceCenterCode.get(invoiceId) || ''
 }
 
-export function centerOfExpense(expense: any, m: CenterMaps): string {
+export function centerOfExpense(expense: CenterRef | null | undefined, m: CenterMaps): string {
   return m.centerCodeById.get(expense?.centerId || '') || ''
 }
 
-export function centerOfSalary(salary: any, m: CenterMaps): string {
+export function centerOfSalary(salary: CenterRef | null | undefined, m: CenterMaps): string {
   return m.teacherCenterCode.get(salary?.teacher_id || '') || ''
 }
 
-export function centerOfInvoice(invoice: any, m: CenterMaps): string {
+export function centerOfInvoice(invoice: CenterRef | null | undefined, m: CenterMaps): string {
   if (!invoice) return ''
   if (invoice.id && m.invoiceCenterCode.has(invoice.id)) return m.invoiceCenterCode.get(invoice.id) || ''
   const sid = invoice.studentId || invoice.student || ''
@@ -109,7 +129,7 @@ export function centerOfInvoice(invoice: any, m: CenterMaps): string {
  * - 跨中心教师（crossCenter=true）：在每个分行各 { 1/分行数 }，例如两间 = 各 50%
  * 这样「全部分行」合计不会重复计算，各分行相加仍等于总额。
  */
-export function salaryAllocation(salary: any, m: CenterMaps): Array<{ code: string; weight: number }> {
+export function salaryAllocation(salary: CenterRef | null | undefined, m: CenterMaps): Array<{ code: string; weight: number }> {
   const tid = salary?.teacher_id || ''
   if (tid && m.crossCenterTeacherIds.has(tid) && m.centers.length > 0) {
     const w = 1 / m.centers.length

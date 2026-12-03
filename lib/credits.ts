@@ -15,12 +15,18 @@
  *   3. 抵扣行要进 items（负数行），票面 totalAmount 与明细合计必须相等，绝不用金额兜底。
  */
 import { getAdminToken } from './pb-admin-token'
+import type {
+  CreditUsageEntry,
+  InvoiceLike,
+  PbList,
+  StudentCreditRecord,
+} from '@/lib/types/finance'
 
 const PB_URL = process.env.POCKETBASE_URL || process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
 
-async function pbJSON(path: string, token: string, init?: RequestInit) {
+async function pbJSON<T = unknown>(path: string, token: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${PB_URL}${path}`, {
     ...init,
     headers: { Authorization: token, 'Content-Type': 'application/json', ...(init?.headers || {}) },
@@ -30,7 +36,7 @@ async function pbJSON(path: string, token: string, init?: RequestInit) {
     const text = await res.text().catch(() => '')
     throw new Error(`PocketBase ${res.status} ${path} ${text.slice(0, 200)}`)
   }
-  return res.json()
+  return (await res.json()) as T
 }
 
 /** 同一学生的抵扣串行执行：防止两个请求同时把同一笔余额抵掉 */
@@ -60,7 +66,7 @@ export type CreditRow = {
   sourceInvoiceId: string
   sourceInvoiceNumber: string
   sourcePeriod: string
-  usageLog: { invoiceId: string; invoiceNumber: string; amount: number; at: string }[]
+  usageLog: CreditUsageEntry[]
 }
 
 /** 某学生当前可用的抵扣（未抵扣且还有余额的），先抵最早的 */
@@ -68,23 +74,33 @@ export async function availableCredits(studentId: string, token?: string): Promi
   const tk = token || (await getAdminToken())
   const filter = encodeURIComponent(`studentId="${studentId}" && status="unused" && deleted=false`)
   // 注意：PB 0.39 这个库上 `sort=created` 会直接 400（系统字段排序踩过坑），改为取回后本地排序
-  const data = await pbJSON(`/api/collections/student_credits/records?perPage=200&filter=${filter}`, tk)
+  const data = await pbJSON<PbList<StudentCreditRecord>>(
+    `/api/collections/student_credits/records?perPage=200&filter=${filter}`,
+    tk,
+  )
   return (data.items || [])
-    .sort((a: any, b: any) => String(a.created).localeCompare(String(b.created)))
-    .map((c: any) => ({
+    .sort((a, b) => String(a.created).localeCompare(String(b.created)))
+    .map((c) => ({
       ...c,
-      amount: round2(c.amount),
-      remaining: round2(c.remaining ?? c.amount),
+      id: c.id,
+      studentId: c.studentId,
+      studentName: c.studentName ?? '',
+      amount: round2(c.amount ?? 0),
+      remaining: round2(c.remaining ?? c.amount ?? 0),
       usedAmount: round2(c.usedAmount || 0),
+      status: c.status ?? 'unused',
+      sourceInvoiceId: c.sourceInvoiceId ?? '',
+      sourceInvoiceNumber: c.sourceInvoiceNumber ?? '',
+      sourcePeriod: c.sourcePeriod ?? '',
       usageLog: Array.isArray(c.usageLog) ? c.usageLog : [],
-    }))
-    .filter((c: CreditRow) => c.remaining > 0.005)
+    }) as CreditRow)
+    .filter((c) => c.remaining > 0.005)
 }
 
 export type ApplyResult = {
   applied: number
   credits: { id: string; sourceInvoiceNumber: string; amount: number }[]
-  invoice?: any
+  invoice?: InvoiceLike
 }
 
 /**
@@ -94,7 +110,7 @@ export type ApplyResult = {
  */
 export async function applyCreditsToInvoice(invoiceId: string, token?: string): Promise<ApplyResult> {
   const tk = token || (await getAdminToken())
-  const invoice = await pbJSON(`/api/collections/invoices/records/${invoiceId}`, tk)
+  const invoice = await pbJSON<InvoiceLike>(`/api/collections/invoices/records/${invoiceId}`, tk)
   if (!invoice?.id) return { applied: 0, credits: [] }
 
   const status = String(invoice.status || '')
@@ -103,10 +119,13 @@ export async function applyCreditsToInvoice(invoiceId: string, token?: string): 
 
   const due = round2(Number(invoice.totalAmount) || 0)
   if (due <= 0) return { applied: 0, credits: [] }
+  // 没有学生 ID 就没法串行加锁，也没法找抵扣 —— 宁可不动，也不要串到别人头上
+  const studentId = String(invoice.studentId || '')
+  if (!studentId) return { applied: 0, credits: [] }
 
-  return withStudentLock(invoice.studentId, async () => {
+  return withStudentLock(studentId, async () => {
     // 抢占：锁内重新读一次，拿到最新 remaining
-    const credits = await availableCredits(invoice.studentId, tk)
+    const credits = await availableCredits(studentId, tk)
     if (!credits.length) return { applied: 0, credits: [] }
 
     let left = due
@@ -150,9 +169,9 @@ export async function applyCreditsToInvoice(invoiceId: string, token?: string): 
     items.push({ name: '上期多收抵扣', amount: -applied })
     const newTotal = round2(Math.max(0, due - applied))
 
-    let updated: any
+    let updated: InvoiceLike
     try {
-      updated = await pbJSON(`/api/collections/invoices/records/${invoiceId}`, tk, {
+      updated = await pbJSON<InvoiceLike>(`/api/collections/invoices/records/${invoiceId}`, tk, {
         method: 'PATCH',
         body: JSON.stringify({ items, totalAmount: newTotal, amount: newTotal }),
       })
@@ -194,11 +213,14 @@ export async function voidCreditsForSource(
 ): Promise<number> {
   const tk = token || (await getAdminToken())
   const filter = encodeURIComponent(`sourceInvoiceId="${sourceInvoiceId}" && deleted=false`)
-  const data = await pbJSON(`/api/collections/student_credits/records?perPage=200&filter=${filter}`, tk)
+  const data = await pbJSON<PbList<StudentCreditRecord>>(
+    `/api/collections/student_credits/records?perPage=200&filter=${filter}`,
+    tk,
+  )
   let closed = 0
   for (const c of data.items || []) {
     if (String(c.status) === reason) continue
-    if (round2(c.remaining ?? c.amount) <= 0.005) continue
+    if (round2(c.remaining ?? c.amount ?? 0) <= 0.005) continue
     await pbJSON(`/api/collections/student_credits/records/${c.id}`, tk, {
       method: 'PATCH',
       body: JSON.stringify({
@@ -218,13 +240,16 @@ export async function voidCreditsForSource(
  */
 export async function revertUsageForInvoice(invoiceId: string, token?: string): Promise<number> {
   const tk = token || (await getAdminToken())
-  const data = await pbJSON(`/api/collections/student_credits/records?perPage=500&filter=${encodeURIComponent('deleted=false')}`, tk)
+  const data = await pbJSON<PbList<StudentCreditRecord>>(
+    `/api/collections/student_credits/records?perPage=500&filter=${encodeURIComponent('deleted=false')}`,
+    tk,
+  )
   let touched = 0
   for (const c of data.items || []) {
-    const log = Array.isArray(c.usageLog) ? c.usageLog : []
-    const hit = log.filter((u: any) => u.invoiceId === invoiceId)
+    const log: CreditUsageEntry[] = Array.isArray(c.usageLog) ? c.usageLog : []
+    const hit = log.filter((u) => u.invoiceId === invoiceId)
     if (!hit.length) continue
-    const back = round2(hit.reduce((s: number, u: any) => s + Number(u.amount || 0), 0))
+    const back = round2(hit.reduce((s, u) => s + Number(u.amount || 0), 0))
     const remaining = round2((Number(c.remaining ?? c.amount) || 0) + back)
     const usedAmount = round2(Math.max(0, (Number(c.usedAmount) || 0) - back))
     await pbJSON(`/api/collections/student_credits/records/${c.id}`, tk, {
@@ -233,7 +258,7 @@ export async function revertUsageForInvoice(invoiceId: string, token?: string): 
         remaining,
         usedAmount,
         status: remaining > 0.005 ? 'unused' : 'used',
-        usageLog: log.filter((u: any) => u.invoiceId !== invoiceId),
+        usageLog: log.filter((u) => u.invoiceId !== invoiceId),
       }),
     })
     touched += 1
@@ -243,13 +268,13 @@ export async function revertUsageForInvoice(invoiceId: string, token?: string): 
   // 否则票被恢复后仍然是折后价，而额度又退给了学生 → 同一笔钱算两次
   if (touched > 0) {
     try {
-      const inv = await pbJSON(`/api/collections/invoices/records/${invoiceId}`, tk)
+      const inv = await pbJSON<InvoiceLike>(`/api/collections/invoices/records/${invoiceId}`, tk)
       const items = Array.isArray(inv.items) ? inv.items : []
-      const kept = items.filter((x: any) => !String(x?.name || '').includes('上期多收抵扣'))
+      const kept = items.filter((x) => !String(x?.name || '').includes('上期多收抵扣'))
       if (kept.length !== items.length) {
         const back = round2(items
-          .filter((x: any) => String(x?.name || '').includes('上期多收抵扣'))
-          .reduce((s: number, x: any) => s + Math.abs(Number(x.amount || 0)), 0))
+          .filter((x) => String(x?.name || '').includes('上期多收抵扣'))
+          .reduce((s, x) => s + Math.abs(Number(x.amount || 0)), 0))
         const newTotal = round2((Number(inv.totalAmount) || 0) + back)
         await pbJSON(`/api/collections/invoices/records/${invoiceId}`, tk, {
           method: 'PATCH',
@@ -271,10 +296,13 @@ export async function revertUsageForInvoice(invoiceId: string, token?: string): 
 export async function reopenCreditsForSource(sourceInvoiceId: string, token?: string): Promise<number> {
   const tk = token || (await getAdminToken())
   const filter = encodeURIComponent(`sourceInvoiceId="${sourceInvoiceId}" && deleted=false && (status="void" || status="refunded")`)
-  const data = await pbJSON(`/api/collections/student_credits/records?perPage=200&filter=${filter}`, tk)
+  const data = await pbJSON<PbList<StudentCreditRecord>>(
+    `/api/collections/student_credits/records?perPage=200&filter=${filter}`,
+    tk,
+  )
   let opened = 0
   for (const c of data.items || []) {
-    const total = round2(c.amount)
+    const total = round2(c.amount ?? 0)
     const used = round2(c.usedAmount || 0)
     const back = round2(total - used)
     if (back <= 0.005) continue
@@ -313,11 +341,14 @@ export async function sweepUnusedCredits(token?: string): Promise<{
 }> {
   const tk = token || (await getAdminToken())
   const filter = encodeURIComponent('status="unused" && deleted=false')
-  const data = await pbJSON(`/api/collections/student_credits/records?perPage=500&filter=${filter}`, tk)
+  const data = await pbJSON<PbList<StudentCreditRecord>>(
+    `/api/collections/student_credits/records?perPage=500&filter=${filter}`,
+    tk,
+  )
 
   const byStudent = new Map<string, { name: string; minPeriod: string }>()
   for (const c of data.items || []) {
-    if (round2(c.remaining ?? c.amount) <= 0.005) continue
+    if (round2(c.remaining ?? c.amount ?? 0) <= 0.005) continue
     const prev = byStudent.get(c.studentId)
     const p = String(c.sourcePeriod || '')
     if (!prev) byStudent.set(c.studentId, { name: c.studentName || c.studentId, minPeriod: p })
@@ -331,16 +362,19 @@ export async function sweepUnusedCredits(token?: string): Promise<{
   for (const [studentId, info] of byStudent) {
     try {
       const invFilter = encodeURIComponent(`studentId="${studentId}" && deleted!=true && status="issued"`)
-      const inv = await pbJSON(`/api/collections/invoices/records?perPage=100&filter=${invFilter}`, tk)
+      const inv = await pbJSON<PbList<InvoiceLike>>(
+        `/api/collections/invoices/records?perPage=100&filter=${invFilter}`,
+        tk,
+      )
       const candidates = (inv.items || [])
-        .filter((i: any) => !info.minPeriod || String(i.period || '') >= info.minPeriod)
-        .sort((a: any, b: any) => String(a.period || '').localeCompare(String(b.period || '')))
+        .filter((i) => !info.minPeriod || String(i.period || '') >= info.minPeriod)
+        .sort((a, b) => String(a.period || '').localeCompare(String(b.period || '')))
       const target = candidates[0]
-      if (!target) { skipped += 1; continue }
+      if (!target?.id) { skipped += 1; continue }
       const res = await applyCreditsToInvoice(target.id, tk)
       if (res.applied > 0) {
         applied = round2(applied + res.applied)
-        details.push({ studentName: info.name, invoiceNumber: target.invoiceNumber, applied: res.applied })
+        details.push({ studentName: info.name, invoiceNumber: String(target.invoiceNumber || ''), applied: res.applied })
       } else {
         skipped += 1
       }
