@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     const H = { 'Content-Type': 'application/json', Authorization: token }
 
     // 1) 学生
-    const sRes = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${encodeURIComponent(sid)}`, { token: token })
+    const sRes = await pbFetchRaw(`/api/collections/students/records/${encodeURIComponent(sid)}`, { token: token })
     if (!sRes.ok) return NextResponse.json({ success: false, error: '找不到学生资料' }, { status: 404 })
     const student = await sRes.json()
     const before = Number(student.points || 0)
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 2) 物品
-    const iRes = await pbFetchRaw(`${PB_URL}/api/collections/contribution_items/records/${encodeURIComponent(itemId)}`, { token: token })
+    const iRes = await pbFetchRaw(`/api/collections/contribution_items/records/${encodeURIComponent(itemId)}`, { token: token })
     if (!iRes.ok) return NextResponse.json({ success: false, error: '找不到这个物品' }, { status: 404 })
     const item = await iRes.json()
     if ((item.status || 'active') !== 'active') {
@@ -82,17 +82,12 @@ export async function POST(request: NextRequest) {
     const nextCurrent = current + points
     const reached = target > 0 && nextCurrent >= target
 
-    await fetch(`${PB_URL}/api/collections/contribution_items/records/${encodeURIComponent(itemId)}`, {
-      method: 'PATCH', headers: H,
-      body: JSON.stringify({
+    await pbFetchRaw(`/api/collections/contribution_items/records/${encodeURIComponent(itemId)}`, { method: 'PATCH', token: token, body: {
         current_points: nextCurrent,
         ...(reached ? { status: 'achieved' } : {}),
-      }),
-    }).catch(() => {})
+      } }).catch(() => {})
 
-    const logRes = await fetch(`${PB_URL}/api/collections/contribution_logs/records`, {
-      method: 'POST', headers: H,
-      body: JSON.stringify({
+    const logRes = await pbFetchRaw(`/api/collections/contribution_logs/records`, { method: 'POST', token: token, body: {
         student: sid, student_name: student.name || '',
         item: itemId, item_name: item.name || '',
         points, kind: 'donate', center: student.center || '',
@@ -101,8 +96,7 @@ export async function POST(request: NextRequest) {
         status: 'pending',
         rate,
         earned,
-      }),
-    })
+      } })
     if (!logRes.ok) {
       // 记录写不进去就把这一笔退回（走唯一入口，留痕在 point_logs）
       await applyPoints({

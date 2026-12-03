@@ -15,7 +15,7 @@ import { getAdminToken } from '@/lib/pb-admin-token'
 const STUDENT_FIELDS = 'id,name,student_id,grade,points,center,avatar,status'
 
 async function pb(path: string, token: string) {
-  const r = await pbFetchRaw(`${PB_URL}/api/collections/${path}`, { token: token })
+  const r = await pbFetchRaw(`/api/collections/${path}`, { token: token })
   if (!r.ok) return { items: [] as any[] }
   return r.json()
 }
@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
     if (!id) return NextResponse.json({ success: false, error: '缺少 id 或 q' }, { status: 400 })
 
     // 详情：档案 + 课表 + 作业（只读、字段裁剪）
-    const sRes = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${encodeURIComponent(id)}?fields=${STUDENT_FIELDS}`, { token: token })
+    const sRes = await pbFetchRaw(`/api/collections/students/records/${encodeURIComponent(id)}?fields=${STUDENT_FIELDS}`, { token: token })
     if (!sRes.ok) return NextResponse.json({ success: false, error: '找不到学生' }, { status: 404 })
     const s = await sRes.json()
 

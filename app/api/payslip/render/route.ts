@@ -26,7 +26,7 @@ export const maxDuration = 60
 
 async function pbGet(auth: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
-  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records?${params}`, { token: auth })
+  const res = await pbFetchRaw(`/api/collections/${collection}/records?${params}`, { token: auth })
   if (!res.ok) throw new Error(`PB ${collection} ${res.status}`)
   return res.json()
 }
@@ -38,7 +38,7 @@ async function renderPdf(recordId: string, teacherId: string, year: number, mont
 
   let record: any = null
   if (recordId) {
-    const r = await pbFetchRaw(`${PB_URL}/api/collections/teacher_salary_records/records/${recordId}?expand=teacher_id`, { token: auth })
+    const r = await pbFetchRaw(`/api/collections/teacher_salary_records/records/${recordId}?expand=teacher_id`, { token: auth })
     if (r.ok) record = await r.json()
   } else if (teacherId) {
     const filter = [`teacher_id="${teacherId}"`, 'deleted!=true']

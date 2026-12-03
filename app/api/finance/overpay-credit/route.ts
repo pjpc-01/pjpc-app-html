@@ -14,10 +14,7 @@ import { getAdminToken } from '@/lib/pb-admin-token'
  */
 
 async function pb(path: string, token: string, init?: RequestInit) {
-  const res = await fetch(`${PB_URL}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', Authorization: token, ...(init?.headers || {}) },
-  })
+  const res = await pbFetchRaw(`${path}`, { token: token })
   const text = await res.text()
   let data: any = null
   try { data = text ? JSON.parse(text) : null } catch { data = null }

@@ -93,8 +93,8 @@ export async function PATCH(request: NextRequest) {
     const payload = { points_rate: rate, note: String(body.note || '').slice(0, 300), updated_by: gate.session.name || 'admin' }
 
     const r = row
-      ? await fetch(`${PB_URL}/api/collections/contribution_settings/records/${row.id}`, { method: 'PATCH', headers: H, body: JSON.stringify(payload) })
-      : await fetch(`${PB_URL}/api/collections/contribution_settings/records`, { method: 'POST', headers: H, body: JSON.stringify(payload) })
+      ? await pbFetchRaw(`/api/collections/contribution_settings/records/${row.id}`, { method: 'PATCH', token: token, body: payload })
+      : await pbFetchRaw(`/api/collections/contribution_settings/records`, { method: 'POST', token: token, body: payload })
     if (!r.ok) throw new Error('保存失败')
 
     return NextResponse.json({ success: true, rate, note: payload.note })

@@ -26,7 +26,7 @@ export const maxDuration = 60
 
 async function pbGet(token: string, collection: string, query: Record<string, string>) {
   const params = new URLSearchParams(query)
-  const res = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records?${params}`, { token: token })
+  const res = await pbFetchRaw(`/api/collections/${collection}/records?${params}`, { token: token })
   if (!res.ok) throw new Error(`PB ${collection} ${res.status}`)
   return res.json()
 }
@@ -56,7 +56,7 @@ async function renderPdf(receiptNumber: string): Promise<{ pdf: Buffer; name: st
   let center = ''
   if (receipt.studentId) {
     try {
-      const st = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${receipt.studentId}`, { token: auth })
+      const st = await pbFetchRaw(`/api/collections/students/records/${receipt.studentId}`, { token: auth })
       if (st.ok) {
         const s = await st.json()
         studentName = s?.student_name || s?.name || studentName

@@ -6,11 +6,7 @@ const enc = (s: string) => encodeURIComponent(s)
 
 async function pb(path: string, init: RequestInit = {}) {
   const token = await getAdminToken()
-  const res = await fetch(`${PB_URL}/api/collections/${path}`, {
-    ...init,
-    headers: { Authorization: token, "Content-Type": "application/json", ...(init.headers || {}) },
-    cache: "no-store",
-  })
+  const res = await pbFetchRaw(`/api/collections/${path}`, { token: token })
   const raw = await res.text()
   const body = raw ? JSON.parse(raw) : {}
   if (!res.ok) throw new Error(`PB ${res.status}: ${raw.slice(0, 200)}`)

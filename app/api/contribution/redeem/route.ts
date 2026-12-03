@@ -29,17 +29,17 @@ export async function POST(request: NextRequest) {
     const token = await getAdminToken()
     const H = { 'Content-Type': 'application/json', Authorization: token }
     const get = async (path: string) => {
-      const r = await pbFetchRaw(`${PB_URL}/api/collections/${path}`, { token: token })
+      const r = await pbFetchRaw(`/api/collections/${path}`, { token: token })
       return r.ok ? r.json() : { items: [] }
     }
 
     const [student, item, logs, reds] = await Promise.all([
       (async () => {
-        const r = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${encodeURIComponent(sid)}`, { token: token })
+        const r = await pbFetchRaw(`/api/collections/students/records/${encodeURIComponent(sid)}`, { token: token })
         return r.ok ? r.json() : null
       })(),
       (async () => {
-        const r = await pbFetchRaw(`${PB_URL}/api/collections/reward_items/records/${encodeURIComponent(itemId)}`, { token: token })
+        const r = await pbFetchRaw(`/api/collections/reward_items/records/${encodeURIComponent(itemId)}`, { token: token })
         return r.ok ? r.json() : null
       })(),
       get(`contribution_logs/records?perPage=200&filter=${encodeURIComponent(`student="${pbEsc(sid)}" && kind="donate"`)}`),
@@ -65,14 +65,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: `你的贡献积分只剩 ${available}（余额 ${balanceNow}，待批占用 ${held}），不够换这个（要 ${cost}）` }, { status: 400 })
     }
 
-    const rRes = await fetch(`${PB_URL}/api/collections/reward_redemptions/records`, {
-      method: 'POST', headers: H,
-      body: JSON.stringify({
+    const rRes = await pbFetchRaw(`/api/collections/reward_redemptions/records`, { method: 'POST', token: token, body: {
         student: sid, student_name: student.name || '',
         item: itemId, item_name: item.name || '',
         cost, status: 'pending', note: String(body.note || '').slice(0, 200),
-      }),
-    })
+      } })
     if (!rRes.ok) {
       const b = await rRes.json().catch(() => ({}))
       return NextResponse.json({ success: false, error: b?.message || '提交兑换失败' }, { status: 500 })

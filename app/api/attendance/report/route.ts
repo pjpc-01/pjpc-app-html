@@ -227,7 +227,7 @@ export async function GET(request: NextRequest) {
       const onLeave = new Set<string>()
       try {
         const lf = `status="approved" && start_date <= "${date} 23:59:59" && end_date >= "${date} 00:00:00"`
-        const lr = await pbFetchRaw(`${PB_URL}/api/collections/student_leave_record/records?perPage=500&fields=student_id&filter=${encodeURIComponent(lf)}`, { token: token }).then(r => r.json())
+        const lr = await pbFetchRaw(`/api/collections/student_leave_record/records?perPage=500&fields=student_id&filter=${encodeURIComponent(lf)}`, { token: token }).then(r => r.json())
         for (const r of (lr.items || [])) onLeave.add(r.student_id)
       } catch { /* ignore */ }
       absentStudents = (studentsRes.items || [])

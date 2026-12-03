@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
     if (gate.session.role === 'student') {
       const sid = String(gate.session.studentId || '')
       if (sid) {
-        const sr = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${sid}?fields=name,center`, { token: token })
+        const sr = await pbFetchRaw(`/api/collections/students/records/${sid}?fields=name,center`, { token: token })
         if (sr.ok) {
           const s = await sr.json()
           name = s.name || name
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
         }
       }
     } else if (gate.session.teacherId) {
-      const tr = await pbFetchRaw(`${PB_URL}/api/collections/teachers/records/${gate.session.teacherId}?fields=name,center`, { token: token })
+      const tr = await pbFetchRaw(`/api/collections/teachers/records/${gate.session.teacherId}?fields=name,center`, { token: token })
       if (tr.ok) {
         const tt = await tr.json()
         name = tt.name || name
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const r = await pbFetchRaw(`${PB_URL}/api/collections/suggestions/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+    const r = await pbFetchRaw(`/api/collections/suggestions/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         user: gate.session.id,
         submitter_name: name,
         submitter_role: gate.session.role,
@@ -137,12 +137,12 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const token = await getAdminToken()
-    const r = await pbFetchRaw(`${PB_URL}/api/collections/suggestions/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), token: token })
+    const r = await pbFetchRaw(`/api/collections/suggestions/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), token: token })
     if (!r.ok) throw new Error('更新失败')
 
     // 回复了 → 通知提问的同学（站内铃铛）
     if (payload.reply) {
-      const cur = await pbFetchRaw(`${PB_URL}/api/collections/suggestions/records/${id}`, { token: token })
+      const cur = await pbFetchRaw(`/api/collections/suggestions/records/${id}`, { token: token })
       if (cur.ok) {
         const row = await cur.json()
         if (row.user) {

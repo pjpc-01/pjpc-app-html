@@ -39,11 +39,7 @@ function accountEmailFor(parent: any): string {
 }
 
 async function pb(path: string, token: string, init?: RequestInit) {
-  const res = await fetch(`${PB_URL}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init?.headers || {}) },
-    cache: 'no-store',
-  })
+  const res = await pbFetchRaw(`${path}`, { token: token })
   const text = await res.text()
   let json: any = null
   try { json = text ? JSON.parse(text) : null } catch { /* ignore */ }

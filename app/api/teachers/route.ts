@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
 
     console.log('🔧 Creating teacher with data:', data)
 
-    const res = await pbFetchRaw(`${PB_URL}/api/collections/teachers/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
+    const res = await pbFetchRaw(`/api/collections/teachers/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
 
     const result = await res.json()
 

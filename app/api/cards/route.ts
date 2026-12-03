@@ -12,9 +12,9 @@ export async function GET(request: NextRequest) {
     const token = await getAdminToken()
 
     const [cardsRes, studentsRes, teachersRes] = await Promise.all([
-      pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records?perPage=500&sort=-created`, { token: token }).then(r => r.json()),
-      pbFetchRaw(`${PB_URL}/api/collections/students/records?perPage=500&fields=id,name,cardNumber,center,status,student_name,grade`, { token: token }).then(r => r.json()),
-      pbFetchRaw(`${PB_URL}/api/collections/teachers/records?perPage=200&fields=id,name,cardNumber`, { token: token }).then(r => r.json()),
+      pbFetchRaw(`/api/collections/nfc_cards/records?perPage=500&sort=-created`, { token: token }).then(r => r.json()),
+      pbFetchRaw(`/api/collections/students/records?perPage=500&fields=id,name,cardNumber,center,status,student_name,grade`, { token: token }).then(r => r.json()),
+      pbFetchRaw(`/api/collections/teachers/records?perPage=200&fields=id,name,cardNumber`, { token: token }).then(r => r.json()),
     ])
 
     const sMap: Record<string, { id: string; name: string; cardNumber?: string; center?: string; status?: string; grade?: string }> = {}

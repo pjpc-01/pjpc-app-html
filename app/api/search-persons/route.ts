@@ -21,8 +21,8 @@ export async function GET(request: NextRequest) {
     const encTeacher = encodeURIComponent(teacherFilter)
 
     const [sRes, tRes] = await Promise.all([
-      pbFetchRaw(`${PB_URL}/api/collections/students/records?perPage=8&filter=${encStudent}`, { token: token }).then(r => r.json()),
-      pbFetchRaw(`${PB_URL}/api/collections/teachers/records?perPage=8&filter=${encTeacher}`, { token: token }).then(r => r.json()),
+      pbFetchRaw(`/api/collections/students/records?perPage=8&filter=${encStudent}`, { token: token }).then(r => r.json()),
+      pbFetchRaw(`/api/collections/teachers/records?perPage=8&filter=${encTeacher}`, { token: token }).then(r => r.json()),
     ])
 
     return NextResponse.json({

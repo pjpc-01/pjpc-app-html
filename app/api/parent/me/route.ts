@@ -42,10 +42,10 @@ export async function GET(request: NextRequest) {
 
     const token = await getAdminToken()
     const filter = scope.childIds.map((id) => `id="${id}"`).join('||')
-    const res = await pbFetchRaw(`${PB_URL}/api/collections/students/records` +
+    const res = await pbFetchRaw(`/api/collections/students/records` +
         `?perPage=50&filter=${encodeURIComponent(filter)}`, { token: token })
     const data = res.ok ? await res.json() : { items: [] }
-    const linksRes = await pbFetchRaw(`${PB_URL}/api/collections/student_parents/records` +
+    const linksRes = await pbFetchRaw(`/api/collections/student_parents/records` +
         `?perPage=200&filter=${encodeURIComponent(`parentId="${scope.parentId}"`)}`, { token: token })
     const links = linksRes.ok ? await linksRes.json() : { items: [] }
     const relByChild: Record<string, string> = {}

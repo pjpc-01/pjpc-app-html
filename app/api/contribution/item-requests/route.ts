@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
     if (center) fd.append('center', center)
     if (image) fd.append('image', image, image.name || 'photo.jpg')
 
-    const r = await pbFetchRaw(`${PB_URL}/api/collections/item_requests/records`, { method: 'POST', body: fd, token: token })
+    const r = await pbFetchRaw(`/api/collections/item_requests/records`, { method: 'POST', body: fd, token: token })
     if (!r.ok) throw new Error('提交失败')
     // 通知老师和行政：有新的物品提议
     await notifyRoles(token, ['admin', 'teacher', 'office_admin'], {
@@ -145,7 +145,7 @@ export async function PATCH(request: NextRequest) {
   try {
     const token = await getAdminToken()
     const H = { 'Content-Type': 'application/json', Authorization: token }
-    const reqRes = await pbFetchRaw(`${PB_URL}/api/collections/item_requests/records/${id}`, { token: token })
+    const reqRes = await pbFetchRaw(`/api/collections/item_requests/records/${id}`, { token: token })
     if (!reqRes.ok) return NextResponse.json({ success: false, error: '找不到这个提议' }, { status: 404 })
     const rec = await reqRes.json()
 
@@ -154,36 +154,30 @@ export async function PATCH(request: NextRequest) {
       review_note: String(body.review_note || '').slice(0, 500),
       reviewed_by: gate.session.name || gate.session.role,
     }
-    const u = await fetch(`${PB_URL}/api/collections/item_requests/records/${id}`, { method: 'PATCH', headers: H, body: JSON.stringify(payload) })
+    const u = await pbFetchRaw(`/api/collections/item_requests/records/${id}`, { method: 'PATCH', token: token, body: payload })
     if (!u.ok) return NextResponse.json({ success: false, error: '更新失败' }, { status: 500 })
 
     // 通过 = 直接建成正式物品（除非前端说不要）
     let created: any = null
     if (status === 'approved' && body.create_item !== false && rec.status !== 'approved') {
       if (rec.type === 'reward') {
-        const r = await fetch(`${PB_URL}/api/collections/reward_items/records`, {
-          method: 'POST', headers: H,
-          body: JSON.stringify({
+        const r = await pbFetchRaw(`/api/collections/reward_items/records`, { method: 'POST', token: token, body: {
             name: rec.name,
             description: rec.description || '',
             cost_points: Math.max(0, Math.round(Number(body.cost_points || 0))),
             stock: Math.max(0, Math.round(Number(body.stock ?? 1))),
             status: 'active',
-          }),
-        })
+          } })
         if (r.ok) created = await r.json()
       } else {
-        const r = await fetch(`${PB_URL}/api/collections/contribution_items/records`, {
-          method: 'POST', headers: H,
-          body: JSON.stringify({
+        const r = await pbFetchRaw(`/api/collections/contribution_items/records`, { method: 'POST', token: token, body: {
             name: rec.name,
             description: rec.description || '',
             center: rec.center || String(body.center || ''),
             target_points: Math.max(1, Math.round(Number(body.target_points || 1000))),
             current_points: 0,
             status: 'active',
-          }),
-        })
+          } })
         if (r.ok) created = await r.json()
       }
     }

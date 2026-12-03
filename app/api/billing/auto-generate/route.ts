@@ -21,7 +21,7 @@ async function getNextInvoiceNumber(token: string, period: string): Promise<stri
     // First call: query PB for existing count this period
     const yearMonth = period.replace("-", "")
     const prefix = `INV-${yearMonth}-`
-    const res = await pbFetchRaw(`${PB_URL}/api/collections/invoices/records?perPage=1&filter=invoiceNumber~'${prefix}'`, { token: token })
+    const res = await pbFetchRaw(`/api/collections/invoices/records?perPage=1&filter=invoiceNumber~'${prefix}'`, { token: token })
     const data = await res.json()
     _invoiceSeq = (data.totalItems || 0) + 1
   } else {
@@ -65,10 +65,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
     let latePaymentGraceDays = 0
     let latePaymentRule = ""
     try {
-      const settingsRes = await fetch(
-        `${PB_URL}/api/collections/invoice_settings/records?perPage=1&filter=(isDefault=true)`,
-        { headers }
-      )
+      const settingsRes = await pbFetchRaw(`/api/collections/invoice_settings/records?perPage=1&filter=(isDefault=true)`, { token: token })
       if (settingsRes.ok) {
         const settingsData = await settingsRes.json()
         if (settingsData.items?.length > 0) {
@@ -83,10 +80,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
     }
 
     // 1. 获取学生的费用分配
-    const studentFeesRes = await fetch(
-      `${PB_URL}/api/collections/student_fees/records?perPage=500`,
-      { headers }
-    )
+    const studentFeesRes = await pbFetchRaw(`/api/collections/student_fees/records?perPage=500`, { token: token })
     if (!studentFeesRes.ok) {
       return NextResponse.json({ success: false, error: "Failed to fetch student fees" }, { status: 500 })
     }
@@ -96,10 +90,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
     )
 
     // 2.5 获取所有 fee_items（需要 type 字段区分 recurring vs one-time）
-    const allFeeItemsRes = await fetch(
-      `${PB_URL}/api/collections/fee_items/records?perPage=500`,
-      { headers }
-    )
+    const allFeeItemsRes = await pbFetchRaw(`/api/collections/fee_items/records?perPage=500`, { token: token })
     const allFeeItems = allFeeItemsRes.ok ? (await allFeeItemsRes.json()).items : []
     const feeItemMap = new Map<string, any>(allFeeItems.map((f: any) => [f.id, f]))
 
@@ -117,10 +108,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
     const studentMap = new Map<string, any>(students.map((s: any) => [s.id, s]))
 
     // 3. 获取所有未付清的旧 invoice（非本期，状态为 issued/partially_paid/overdue）
-    const prevInvoicesRes = await fetch(
-      `${PB_URL}/api/collections/invoices/records?perPage=1000&filter=(period!="${pbEsc(period)}"%26%26(status="issued"||status="partially_paid"||status="overdue"))`,
-      { headers }
-    )
+    const prevInvoicesRes = await pbFetchRaw(`/api/collections/invoices/records?perPage=1000&filter=(period!="${pbEsc(period)}"%26%26(status="issued"||status="partially_paid"||status="overdue"))`, { token: token })
     // ⚠️ 必须排除 period 为空、以及已删除的 invoice：
     // 若某处开单忘了写 period（曾发生：学费矩阵开单），会生成 period='' 的单；
     // 而这里的条件是 period != 当期 → '' 也算「上期」，于是它被当成欠款，金额被「减负为加」→ 账单翻倍。
@@ -128,10 +116,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
       .filter((inv: any) => (inv.period || '') !== '' && inv.deleted !== true)
 
     // 4. 获取所有 payments
-    const paymentsRes = await fetch(
-      `${PB_URL}/api/collections/payments/records?perPage=2000&filter=deleted%3Dfalse`,
-      { headers }
-    )
+    const paymentsRes = await pbFetchRaw(`/api/collections/payments/records?perPage=2000&filter=deleted%3Dfalse`, { token: token })
     const payments = paymentsRes.ok ? (await paymentsRes.json()).items : []
 
     // 按 invoiceId 汇总 payments
@@ -183,10 +168,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
     }
 
     // 5. 检查本月已存在的 invoice（避免重复）
-    const existingInvoicesRes = await fetch(
-      `${PB_URL}/api/collections/invoices/records?perPage=500&filter=(period="${pbEsc(period)}")`,
-      { headers }
-    )
+    const existingInvoicesRes = await pbFetchRaw(`/api/collections/invoices/records?perPage=500&filter=(period="${pbEsc(period)}")`, { token: token })
     const existingInvoices = existingInvoicesRes.ok ? (await existingInvoicesRes.json()).items : []
     const existingStudentPeriods = new Set(
       existingInvoices
@@ -312,12 +294,9 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
       // 11-26 的 03:58 / 04:01 / 04:15 三次跑同时进循环，靠「开始时拉的列表」
       // 判断已存在，三个请求都判定「还没开」，于是同一个学生开出两张。
       try {
-        const recheckRes = await fetch(
-          `${PB_URL}/api/collections/invoices/records?perPage=1&filter=${encodeURIComponent(
+        const recheckRes = await pbFetchRaw(`/api/collections/invoices/records?perPage=1&filter=${encodeURIComponent(
             `studentId="${sid}" && period="${period}" && deleted!=true && status!="cancelled"`
-          )}`,
-          { headers }
-        )
+          )}`, { token: token })
         if (recheckRes.ok) {
           const rd = await recheckRes.json()
           if ((rd.totalItems || 0) > 0) {
@@ -330,11 +309,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
       // 票号撞号就换号重试（票号有唯一约束，并发时序号会撞）
       let createRes: any = null
       for (let attempt = 0; attempt < 3; attempt++) {
-        createRes = await fetch(`${PB_URL}/api/collections/invoices/records`, {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ ...invoiceData, invoiceNumber: await getNextInvoiceNumber(token, period) }),
-        })
+        createRes = await pbFetchRaw(`/api/collections/invoices/records`, { method: 'POST', token: token, body: { ...invoiceData, invoiceNumber: await getNextInvoiceNumber(token, period) } })
         if (createRes.ok) break
         const errText = await createRes.clone().text().catch(() => '')
         if (!/invoiceNumber|unique|已被占用/i.test(errText)) break
@@ -373,11 +348,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
               const ia = inv.totalAmount || 0
               const pa = paymentSumByInvoice.get(inv.id) || 0
               if (pa !== ia) {
-                await fetch(`${PB_URL}/api/collections/invoices/records/${inv.id}`, {
-                  method: "PATCH",
-                  headers,
-                  body: JSON.stringify({ status: "carried_forward" }),
-                })
+                await pbFetchRaw(`/api/collections/invoices/records/${inv.id}`, { method: 'PATCH', token: token, body: { status: "carried_forward" } })
                 markedSettled.push(inv.id)
               }
             }
@@ -386,11 +357,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
 
         // 重置 student.balance
         if (student?.balance && student.balance !== 0) {
-          await fetch(`${PB_URL}/api/collections/students/records/${sid}`, {
-            method: "PATCH",
-            headers,
-            body: JSON.stringify({ balance: 0 }),
-          })
+          await pbFetchRaw(`/api/collections/students/records/${sid}`, { method: 'PATCH', token: token, body: { balance: 0 } })
         }
       } else {
         const errText = await createRes.text()
