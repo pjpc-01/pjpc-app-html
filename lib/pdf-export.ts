@@ -1,8 +1,32 @@
 // PDF 报表导出工具
 // 使用 jspdf + jspdf-autotable 生成财务 PDF
 
-import jsPDF from "jspdf"
-import "jspdf-autotable"
+type JsPDFCtor = typeof import("jspdf").default
+
+let _jsPdf: Promise<JsPDFCtor> | null = null
+// 懒加载：这些导出函数只在用户点导出时才用到，不该进首屏。
+// 注意取构造器的写法要兼容 CJS interop：jspdf 4.x 在 ESM 下可能是 default.jsPDF 或 jsPDF。
+async function getJsPDF(): Promise<JsPDFCtor> {
+  if (!_jsPdf)
+    _jsPdf = import("jspdf").then(
+      (m: any) => (m.jsPDF ?? m.default?.jsPDF ?? m.default) as JsPDFCtor
+    )
+  return _jsPdf
+}
+
+type AutoTableFn = (doc: unknown, options: unknown) => void
+let _autoTable: Promise<AutoTableFn> | null = null
+/**
+ * jspdf-autotable 5.x 起不再给 doc 挂 autoTable 方法（v3/v4 的老写法 `doc.autoTable()` 现在直接 undefined），
+ * 必须拿到函数自己调用：autoTable(doc, options)。这也是「导出 PDF 报表」之前一直弹失败的原因。
+ */
+async function getAutoTable(): Promise<AutoTableFn> {
+  if (!_autoTable)
+    _autoTable = import("jspdf-autotable").then(
+      (m: any) => (m.default?.default ?? m.default ?? m.autoTable) as AutoTableFn
+    )
+  return _autoTable
+}
 import { localDateKey } from '@/lib/date-utils'
 
 // ============================================================
@@ -18,8 +42,8 @@ export interface PnLData {
   expenseItems: { label: string; amount: number }[]
 }
 
-export function exportPnLPDF(data: PnLData) {
-  const doc = new jsPDF()
+export async function exportPnLPDF(data: PnLData) {
+  const doc = new (await getJsPDF())()
   const pageWidth = doc.internal.pageSize.getWidth()
 
   // Title
@@ -47,7 +71,7 @@ export function exportPnLPDF(data: PnLData) {
   // Revenue table
   doc.setFontSize(12)
   doc.text("收入明细", 14, summaryY + 30)
-  ;(doc as any).autoTable({
+  ;(await getAutoTable())(doc, {
     startY: summaryY + 36,
     head: [["项目", "金额 (RM)"]],
     body: data.revenueItems.map((item) => [item.label, item.amount.toLocaleString("en-MY", { minimumFractionDigits: 2 })]),
@@ -61,7 +85,7 @@ export function exportPnLPDF(data: PnLData) {
   const expenseStartY = (doc as any).lastAutoTable.finalY + 10
   doc.setFontSize(12)
   doc.text("支出明细", 14, expenseStartY)
-  ;(doc as any).autoTable({
+  ;(await getAutoTable())(doc, {
     startY: expenseStartY + 6,
     head: [["项目", "金额 (RM)"]],
     body: data.expenseItems.map((item) => [item.label, item.amount.toLocaleString("en-MY", { minimumFractionDigits: 2 })]),
@@ -93,8 +117,8 @@ export interface InvoicePDFData {
   status: string
 }
 
-export function exportInvoicePDF(data: InvoicePDFData) {
-  const doc = new jsPDF()
+export async function exportInvoicePDF(data: InvoicePDFData) {
+  const doc = new (await getJsPDF())()
   const pageWidth = doc.internal.pageSize.getWidth()
 
   // Header
@@ -127,7 +151,7 @@ export function exportInvoicePDF(data: InvoicePDFData) {
   doc.text(data.studentName, 14, 57)
 
   // Items table
-  ;(doc as any).autoTable({
+  ;(await getAutoTable())(doc, {
     startY: 65,
     head: [["项目 Description", "金额 Amount (RM)"]],
     body: data.items.map((item) => [item.description, item.amount.toLocaleString("en-MY", { minimumFractionDigits: 2 })]),
@@ -170,8 +194,8 @@ export interface AgingData {
   items: { student: string; amount: number; daysOverdue: number }[]
 }
 
-export function exportAgingPDF(data: AgingData) {
-  const doc = new jsPDF()
+export async function exportAgingPDF(data: AgingData) {
+  const doc = new (await getJsPDF())()
   const pageWidth = doc.internal.pageSize.getWidth()
 
   doc.setFontSize(18)
@@ -209,7 +233,7 @@ export function exportAgingPDF(data: AgingData) {
   doc.setTextColor(0)
   doc.setFontSize(11)
   doc.text("逾期明细", 14, 80)
-  ;(doc as any).autoTable({
+  ;(await getAutoTable())(doc, {
     startY: 86,
     head: [["学生", "逾期金额 (RM)", "逾期天数"]],
     body: data.items.map((item) => [
@@ -259,8 +283,8 @@ const getGradeColor = (score: number): number[] => {
   return [220, 38, 38]
 }
 
-export function exportReportCardPDF(data: ReportCardData) {
-  const doc = new jsPDF()
+export async function exportReportCardPDF(data: ReportCardData) {
+  const doc = new (await getJsPDF())()
   const pageWidth = doc.internal.pageSize.getWidth()
 
   // === HEADER ===
@@ -323,7 +347,7 @@ export function exportReportCardPDF(data: ReportCardData) {
     ]
   })
 
-  ;(doc as any).autoTable({
+  ;(await getAutoTable())(doc, {
     startY: tableY,
     head: [["科目 Subject", "分数 Score", "等级 Grade", "备注 Remark"]],
     body: bodyWithStyles,

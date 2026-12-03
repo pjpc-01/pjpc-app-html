@@ -263,9 +263,9 @@ export default function FinancialReports() {
     }
   })()
 
-  const handleExportPnL = () => {
+  const handleExportPnL = async () => {
     try {
-      exportPnLPDF({
+      await exportPnLPDF({
         title: "PJPC 损益报表",
         period: new Date().toLocaleDateString("zh-CN"),
         totalRevenue: financialSummary.totalIncome,
