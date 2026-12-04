@@ -38,7 +38,10 @@ onRecordAfterCreateSuccess((e) => {
             try { const ri2 = e.requestInfo ? e.requestInfo() : null; if (ri2 && ri2.auth && ri2.auth.get) actor = String(ri2.auth.get("email") || ri2.auth.get("name") || ""); } catch (x) {}
           }
         } catch (x) {}
+        // 没有操作人 = 用管理员 token 直连 API 的脚本（2026-11-27 改 74 张票号就是这种）。
+        // 以前留空，事后追不到是谁干的；现在至少标出「不是人手点的」。
         if (actor) { try { actor = decodeURIComponent(actor); } catch (x) {} a.set("user_name", actor.slice(0, 500)); }
+        else { a.set("user_name", "系统/API（无账号）"); }
         a.set("metadata", JSON.stringify({ collection: cname, record_id: rec.id, action: "create" }));
         app.save(a);
       }
@@ -92,7 +95,10 @@ onRecordAfterUpdateSuccess((e) => {
               try { const ri2 = e.requestInfo ? e.requestInfo() : null; if (ri2 && ri2.auth && ri2.auth.get) actor = String(ri2.auth.get("email") || ri2.auth.get("name") || ""); } catch (x) {}
             }
           } catch (x) {}
+          // 没有操作人 = 管理员 token 直连 API 的脚本（2026-11-27 改 74 张票号就是这种）。
+          // 以前留空，事后追不到是谁干的；现在至少标出「不是人手点的」。
           if (actor) { try { actor = decodeURIComponent(actor); } catch (x) {} a.set("user_name", actor.slice(0, 500)); }
+          else { a.set("user_name", "系统/API（无账号）"); }
           a.set("description", cname + " #" + rec.id + " | " + JSON.stringify(changes).slice(0, 800));
           a.set("metadata", JSON.stringify({ collection: cname, record_id: rec.id, action: "update", changes: changes }));
           app.save(a);
@@ -131,7 +137,10 @@ onRecordAfterDeleteSuccess((e) => {
             try { const ri2 = e.requestInfo ? e.requestInfo() : null; if (ri2 && ri2.auth && ri2.auth.get) actor = String(ri2.auth.get("email") || ri2.auth.get("name") || ""); } catch (x) {}
           }
         } catch (x) {}
+        // 没有操作人 = 用管理员 token 直连 API 的脚本（2026-11-27 改 74 张票号就是这种）。
+        // 以前留空，事后追不到是谁干的；现在至少标出「不是人手点的」。
         if (actor) { try { actor = decodeURIComponent(actor); } catch (x) {} a.set("user_name", actor.slice(0, 500)); }
+        else { a.set("user_name", "系统/API（无账号）"); }
         a.set("metadata", JSON.stringify({ collection: cname, record_id: rec.id, action: "delete" }));
         app.save(a);
       }

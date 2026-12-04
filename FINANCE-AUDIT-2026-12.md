@@ -80,12 +80,15 @@ UI 上「已发出」是按 `status=issued` 推的；真发了没有、发了几
 **F-18 已收清但状态停在 `partially_paid`** — 已修 2026-12-05
 `INV-202610-180` 票面 390 = 实收 390，状态已改 paid。
 
-**F-19 发票状态五种并存**：`issued / carried_forward / partially_paid / paid / cancelled`，
+**F-19 发票状态五种并存**（下一步要先定口径，再改统计，不动数据）：`issued / carried_forward / partially_paid / paid / cancelled`，
 `carried_forward` 只有 4 张，语义与「未付」重叠 —— 统计口径容易各算各的。
 
 **F-20 `invoices.discount` 字段不可信**：真实折扣在明细负数行，两个数经常不一致（读哪个都能得出不同结论）。
 
-**F-21 审计无操作人**：走 API 的脚本没有服务账号名，改完只留空字符串（11-27 改 74 张票就是这种，事后追不到人）。
+**F-21 审计无操作人** — 已修 2026-12-05
+`pb_hooks/main.pb.js` 三处审计（create/update/delete）：没有操作人时不再留空，写「系统/API（无账号）」。
+实测：管理员 token 直连建票 → 审计记 `系统/API（无账号）`。
+注意：它只区分「人点的 / 脚本干的」，认不出是哪个脚本（要认到脚本得让脚本带 `x-actor` 头）。
 
 ---
 
