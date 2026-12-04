@@ -25,7 +25,7 @@
     --secondary: 0 0% 94%;
     --secondary-foreground: 0 0% 18%;
     --muted: 0 0% 94%;
-    --muted-foreground: 0 0% 52%;
+    --muted-foreground: 0 0% 42%;
     --accent: 0 0% 90%;
     --accent-foreground: 0 0% 25%;
     --destructive: 0 65% 50%;
@@ -40,7 +40,7 @@
     --chart-5: 0 14% 38%;
     --radius: 0.75rem;
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 0 0% 38%;
+    --sidebar-foreground: 0 0% 32%;
     --sidebar-primary: 0 0% 18%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 0 0% 94%;
@@ -993,4 +993,127 @@
   border: 1px solid hsl(var(--border)) !important;
   border-radius: 6px !important;
   box-shadow: 0 8px 24px rgba(20, 22, 26, 0.10) !important;
+}
+
+
+/* ============================================================================
+   🪟 幽灵玻璃 · 真玻璃拟态（2026-12-04 老板反馈）
+   ---------------------------------------------------------------------------
+   问题：以前玻璃面板是半透明 + blur，但底色是一条几乎没色差的灰渐变
+   （#FAFAFA → #EEEEEE），背后没有东西可模糊 —— 观感跟纸墨一样「平」。
+   玻璃拟态的三件套：① 背后要有彩色／有明暗的东西可糊 ② 面板半透明 + 模糊
+   ③ 1px 高光边 + 柔和投影。这次把 ① 补上，②③ 加强。
+   只作用于默认主题（不设 data-theme），不影响 paper / glitch / scramble。
+   ============================================================================ */
+
+/* ① 彩色底：四个大色团 + 一层近白渐变（pastel，不抢字的对比度） */
+html:not([data-theme]) .glass-body {
+  background:
+    radial-gradient(46% 40% at 10% 4%,  rgba(255, 176, 87, 0.85) 0%, rgba(255, 176, 87, 0) 52%),
+    radial-gradient(44% 38% at 96% 8%,  rgba(96, 190, 250, 0.80) 0%, rgba(96, 190, 250, 0) 54%),
+    radial-gradient(50% 44% at 84% 96%, rgba(167, 139, 250, 0.75) 0%, rgba(167, 139, 250, 0) 52%),
+    radial-gradient(42% 36% at 18% 92%, rgba(110, 231, 183, 0.70) 0%, rgba(110, 231, 183, 0) 52%),
+    radial-gradient(30% 26% at 52% 46%, rgba(251, 146, 200, 0.35) 0%, rgba(251, 146, 200, 0) 60%),
+    linear-gradient(135deg, #F7F6F3 0%, #EFF4FB 52%, #F6F1FA 100%);
+  background-attachment: fixed;
+}
+
+/* ② 面板：模糊更重、饱和拉高，才看得出「霜化」 */
+html:not([data-theme]) .glass,
+html:not([data-theme]) .glass-stat,
+html:not([data-theme]) .glass-btn {
+  background: rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(26px) saturate(200%);
+  -webkit-backdrop-filter: blur(26px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 10px 40px rgba(31, 38, 135, 0.10),
+    0 1px 2px rgba(31, 38, 135, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+html:not([data-theme]) .glass:hover,
+html:not([data-theme]) .glass-stat:hover {
+  background: rgba(255, 255, 255, 0.68);
+  border-color: rgba(255, 255, 255, 0.90);
+  box-shadow:
+    0 14px 48px rgba(31, 38, 135, 0.14),
+    0 2px 6px rgba(31, 38, 135, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+html:not([data-theme]) .glass-strong {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+html:not([data-theme]) .glass-sidebar {
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(30px) saturate(190%);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  border-right: 1px solid rgba(255, 255, 255, 0.70);
+  box-shadow: 2px 0 30px rgba(31, 38, 135, 0.08);
+}
+
+/* ③ 玻璃里再套白卡会变成「实心补丁」—— 一起半透明，才像一整块玻璃 */
+html:not([data-theme]) .glass .bg-white,
+html:not([data-theme]) .glass-stat .bg-white,
+html:not([data-theme]) .glass-strong .bg-white {
+  background-color: rgba(255, 255, 255, 0.55) !important;
+}
+
+/* 表格：玻璃上的斑马纹淡一点，别把霜化感盖掉 */
+html:not([data-theme]) thead th {
+  background: rgba(255, 255, 255, 0.45) !important;
+}
+html:not([data-theme]) tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+html:not([data-theme]) tbody tr:hover {
+  background: rgba(255, 255, 255, 0.55) !important;
+}
+
+
+/* 主页面的卡片大多是写死的 bg-white / bg-card（不是 .glass）——
+   玻璃拟态要盖到它们身上，否则只有侧栏像玻璃，内容区还是一块块实心白。 */
+html:not([data-theme]) main .bg-white,
+html:not([data-theme]) main .bg-card,
+html:not([data-theme]) main [class*="rounded-2xl"][class*="bg-white"] {
+  background-color: rgba(255, 255, 255, 0.46) !important;
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  border-color: rgba(255, 255, 255, 0.82) !important;
+  box-shadow: 0 8px 32px rgba(31, 38, 135, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* （表格自身垫白见文件末尾「表格是读数据的地方」那段；这里不要写 transparent，会盖掉它） */
+
+/* 弹窗/抽屉：玻璃层要更实，否则字压在花底上读不清 */
+html:not([data-theme]) [role="dialog"] .bg-white,
+html:not([data-theme]) [role="dialog"] .bg-card {
+  background-color: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+
+
+/* 玻璃底下写死的浅灰会糊：默认主题把它们压深一档（不改 paper 的） */
+html:not([data-theme]) .text-gray-400 { color: hsl(0 0% 45%) !important; }
+html:not([data-theme]) .text-gray-500 { color: hsl(0 0% 38%) !important; }
+
+
+/* 表格是读数据的地方：给它自己垫一层更实的白，别让背后色团干扰金额和斑马纹 */
+html:not([data-theme]) main table {
+  background: rgba(255, 255, 255, 0.70);
+  border-radius: 10px;
+}
+html:not([data-theme]) main thead th {
+  background: rgba(255, 255, 255, 0.62) !important;
+}
+html:not([data-theme]) main tbody tr:nth-child(even) {
+  background: rgba(240, 244, 250, 0.62) !important;
+}
+html:not([data-theme]) main tbody tr:hover {
+  background: rgba(255, 255, 255, 0.78) !important;
 }
