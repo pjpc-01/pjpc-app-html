@@ -63,6 +63,40 @@ export function refundsTotal(refunds: RefundLike[] = []): number {
     .reduce((s, r) => s + (Number(r.amount) || 0), 0)
 }
 
+// ─── 发票状态派生（全站唯一口径，2026-12-04 收敛）─────────────────────────────
+// 以前「收了钱以后发票该是什么状态」在三处各写一遍：hooks/usePayments.resyncInvoiceStatus、
+// pb_hooks/payment-invoice-sync.pb.js、以及助理脚本。前两处曾经漂移过一次（前端那句少传
+// fullList，导致从来没重算过，21 张票钱收满了还挂 issued）。
+//
+// 现在：**TS 侧只认这个函数**；PB hook 是它的镜像（PB 的 JSVM 不能 import TS，只能照抄），
+// 改规则必须两边一起改 —— 这条写在 hook 顶部注释里。
+
+/** 收满的判定容差（PB 里是 float，1 分钱以内算收满） */
+export const PAID_TOLERANCE = 0.01
+
+/** 这些状态一律冻结，钱再多也不许复活（作废票被钱「救活」是财务事故） */
+export const FROZEN_STATUSES = ['cancelled', 'void', 'carried_forward']
+
+/**
+ * 由「票面 + 已收 + 当前状态」推导发票状态。
+ *   票面 > 0 且 已收 >= 票面 − 0.01 → paid
+ *   已收 > 0                        → partially_paid
+ *   已收 = 0                        → 原来 paid / partially_paid 才回落 issued
+ *   冻结状态                        → 原样返回
+ */
+export function deriveInvoiceStatus(
+  opts: { face: number | string | null | undefined; paid: number | string | null | undefined; current: string },
+): string {
+  const current = String(opts.current || '')
+  if (FROZEN_STATUSES.includes(current)) return current
+  const face = Number(opts.face) || 0
+  const paid = Number(opts.paid) || 0
+  if (face > 0 && paid >= face - PAID_TOLERANCE) return 'paid'
+  if (paid > 0) return 'partially_paid'
+  if (current === 'paid' || current === 'partially_paid') return 'issued'
+  return current
+}
+
 /** 未收金额 = 应收 − （实收 − 退款），不为负 */
 export function computeUnreceived(
   invoices: InvoiceLike[] = [],

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import {
   isInvoiceOverdue, daysOverdue, invoiceReceivable,
   paymentsReceived, refundsTotal, computeUnreceived, INVOICE_VOID_STATUSES,
+  deriveInvoiceStatus, FROZEN_STATUSES, PAID_TOLERANCE,
 } from '../lib/invoice-status'
 
 const TODAY = '2026-12-04'
@@ -68,6 +69,42 @@ test('未收 = 应收 −（实收 − 退款），不为负', () => {
   assert.equal(computeUnreceived(invoices, [{ amount: 400 }], [{ amount: 100 }]), 700)
   // 多收了也不能变成负数
   assert.equal(computeUnreceived(invoices, [{ amount: 1500 }], []), 0)
+})
+
+// ─── 状态派生（PB hook payment-invoice-sync.pb.js 是这段的镜像）───────────────
+
+test('收满 → paid（1 分钱以内算收满）', () => {
+  assert.equal(deriveInvoiceStatus({ face: 725, paid: 725, current: 'issued' }), 'paid')
+  assert.equal(deriveInvoiceStatus({ face: 725, paid: 724.99, current: 'issued' }), 'paid')
+  assert.equal(deriveInvoiceStatus({ face: 725, paid: 724.5, current: 'issued' }), 'partially_paid')
+  assert.equal(PAID_TOLERANCE, 0.01)
+})
+
+test('收了一部分 → partially_paid；一分没收 → 保持原状', () => {
+  assert.equal(deriveInvoiceStatus({ face: 725, paid: 300, current: 'issued' }), 'partially_paid')
+  assert.equal(deriveInvoiceStatus({ face: 725, paid: 0, current: 'issued' }), 'issued')
+  assert.equal(deriveInvoiceStatus({ face: 725, paid: 0, current: 'overdue' }), 'overdue')
+})
+
+test('钱被删掉了 → paid/partially_paid 回落 issued（不能一直挂着已付清）', () => {
+  assert.equal(deriveInvoiceStatus({ face: 725, paid: 0, current: 'paid' }), 'issued')
+  assert.equal(deriveInvoiceStatus({ face: 725, paid: 0, current: 'partially_paid' }), 'issued')
+})
+
+test('作废/结转的票不许被钱复活', () => {
+  for (const st of FROZEN_STATUSES) {
+    assert.equal(deriveInvoiceStatus({ face: 725, paid: 725, current: st }), st, st)
+  }
+  assert.deepEqual(FROZEN_STATUSES, ['cancelled', 'void', 'carried_forward'])
+})
+
+test('票面 0（还没定价）不算收满', () => {
+  assert.equal(deriveInvoiceStatus({ face: 0, paid: 0, current: 'issued' }), 'issued')
+  assert.equal(deriveInvoiceStatus({ face: 0, paid: 50, current: 'issued' }), 'partially_paid')
+})
+
+test('多收也还是 paid（多出来的钱走 student_credits 结转，不改状态）', () => {
+  assert.equal(deriveInvoiceStatus({ face: 725, paid: 900, current: 'issued' }), 'paid')
 })
 
 test('作废状态清单本身是口径的一部分', () => {

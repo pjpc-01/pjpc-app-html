@@ -8,7 +8,8 @@
 // 前端那句已经修了，但前端只覆盖「在页面上点的」收款；别的入口（脚本、助理、导入）
 // 照样漏 —— 状态是派生数据，必须在唯一绕不过的关口（库）算。
 //
-// 口径：
+// 口径（⚠️ 这是 lib/invoice-status.ts 的 deriveInvoiceStatus 的镜像 —— PB 的 JSVM
+// 不能 import TS，只能照抄；改规则必须两边一起改，TS 侧有 tests/invoice-status.test.ts 兜底）：
 //   已收 = Σ payments.amount where deleted != true && status not in (failed, refunded)
 //   票面 > 0 且 已收 >= 票面 - 0.01 → paid
 //   已收 > 0                        → partially_paid
