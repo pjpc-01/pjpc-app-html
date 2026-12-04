@@ -148,6 +148,12 @@ export async function GET(request: NextRequest) {
           usedInvoice: c.usedInvoiceNumber || '',
           usedAt: String(c.usedAt || '').slice(0, 10),
           note: c.note || '',
+          // 台账自洽检查：amount 必须等于 remaining + usedAmount。
+          // 12-03 有人手工改 remaining/status 没清 usedAmount，账表上说「用过 100、还剩 100」，
+          // 账面上凭空多出 100 又少 100 —— 这种只能靠这里查出来。
+          // void / refunded 的 remaining 是有意清零的（余额被封），不算错
+          inconsistent: !['void', 'refunded'].includes(String(c.status || 'unused'))
+            && Math.abs(num(c.amount) - num(c.remaining ?? c.amount) - num(c.usedAmount || 0)) > 0.01,
         }))
         .sort((a, b) => (a.status === b.status ? b.amount - a.amount : a.status === 'unused' ? -1 : 1))
       return NextResponse.json({
@@ -156,6 +162,7 @@ export async function GET(request: NextRequest) {
         count: rows.length,
         // 待抵扣合计看「还剩多少」：部分抵扣后 amount 不变，remaining 才是可用额度
         unusedTotal: Math.round(rows.filter((r) => r.status === 'unused').reduce((s, r) => s + r.remaining, 0) * 100) / 100,
+        inconsistentCount: rows.filter((r) => r.inconsistent).length,
       })
     }
 
