@@ -18,7 +18,7 @@ function tokenOk(req: NextRequest) {
 }
 
 async function pb(path: string, token: string) {
-  const res = await pbFetchRaw(`${PB_URL}${path}`, { token: token })
+  const res = await pbFetchRaw(`${path}`, { token: token })
   if (!res.ok) throw new Error(`PocketBase ${res.status}`)
   return res.json()
 }

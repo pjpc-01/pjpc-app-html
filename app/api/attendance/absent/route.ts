@@ -50,11 +50,11 @@ export async function POST(request: NextRequest) {
     const token = await getAdminToken()
 
     // 1. Get attendance settings
-    const settingsRes = await pbFetchRaw(`${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center || 'default')}`, { token: token }).then(r => r.json())
+    const settingsRes = await pbFetchRaw(`/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center || 'default')}`, { token: token }).then(r => r.json())
 
     let settings = settingsRes.items?.[0]?.config
     if (!settings) {
-      const fallback = await pbFetchRaw(`${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${encodeURIComponent('center="default"')}`, { token: token }).then(r => r.json())
+      const fallback = await pbFetchRaw(`/api/collections/attendance_settings/records?perPage=1&filter=${encodeURIComponent('center="default"')}`, { token: token }).then(r => r.json())
       settings = fallback.items?.[0]?.config
     }
 

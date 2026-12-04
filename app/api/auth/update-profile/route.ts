@@ -42,7 +42,7 @@ export async function PATCH(request: NextRequest) {
 
     const adminToken = await getAdminToken()
 
-    const meRes = await pbFetchRaw(`${PB_URL}/api/collections/users/records/${userId}`, { token: adminToken })
+    const meRes = await pbFetchRaw(`/api/collections/users/records/${userId}`, { token: adminToken })
     if (!meRes.ok) {
       return NextResponse.json({ success: false, error: '账号不存在' }, { status: 404 })
     }
@@ -54,11 +54,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ success: false, error: '请输入当前密码' }, { status: 400 })
       }
       const identity = me.username || me.email
-      const check = await fetch(`${PB_URL}/api/collections/users/auth-with-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identity, password: oldPassword }),
-      })
+      const check = await pbFetchRaw(`/api/collections/users/auth-with-password`, { method: 'POST', token: adminToken, body: { identity, password: oldPassword } })
       if (!check.ok) {
         return NextResponse.json({ success: false, error: '当前密码不正确' }, { status: 400 })
       }
@@ -71,7 +67,7 @@ export async function PATCH(request: NextRequest) {
       updateBody.passwordConfirm = passwordConfirm
     }
 
-    const updateRes = await pbFetchRaw(`${PB_URL}/api/collections/users/records/${userId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(updateBody), token: adminToken })
+    const updateRes = await pbFetchRaw(`/api/collections/users/records/${userId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(updateBody), token: adminToken })
 
     if (!updateRes.ok) {
       const errData = await updateRes.json().catch(() => ({} as any))

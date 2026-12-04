@@ -51,7 +51,6 @@ class ApiService {
       if (stored) {
         const parsed = JSON.parse(stored)
         this.cache = new Map(Object.entries(parsed))
-        console.log('[API] 缓存已从存储加载')
       }
     } catch (e) {
       console.error('[API] 加载缓存失败:', e)
@@ -72,14 +71,12 @@ class ApiService {
   clearCache() {
     this.cache.clear()
     if (typeof window !== 'undefined') localStorage.removeItem(this.STORAGE_KEY)
-    console.log('[API] 缓存已清除')
   }
 
   // 清除特定模式的缓存
   clearCacheByPattern(pattern: string) {
     const keysToDelete = Array.from(this.cache.keys()).filter(key => key.includes(pattern))
     keysToDelete.forEach(key => this.cache.delete(key))
-    console.log(`[API] 已清除 ${keysToDelete.length} 个匹配 "${pattern}" 的缓存项`)
   }
 
   private async fetchWithRetry<T>(
@@ -95,7 +92,6 @@ class ApiService {
     const cacheKey = `${url}_${JSON.stringify(options)}`
     const cached = this.cache.get(cacheKey)
     if (cached && Date.now() - cached.timestamp < this.cacheTimeout) {
-      console.log(`[API] 使用缓存数据: ${url}`)
       return { success: true, data: cached.data }
     }
   }
@@ -207,7 +203,6 @@ class ApiService {
         
         if (attempt < finalConfig.retries!) {
           const delay = finalConfig.retryDelay! * Math.pow(2, attempt)
-          console.log(`[API] 重试 ${attempt + 1}/${finalConfig.retries} 在 ${delay}ms 后...`)
           await new Promise(resolve => setTimeout(resolve, delay))
         }
       }
@@ -222,7 +217,6 @@ class ApiService {
 
   // 获取学生数据
   async getStudents(center: string): Promise<ApiResponse<any[]>> {
-    console.log('[API] getStudents 调用:', { center })
     
     // 优先使用最稳定的端点
     const endpoints = [
@@ -230,32 +224,13 @@ class ApiService {
     ]
 
     for (const endpoint of endpoints) {
-      console.log('[API] 尝试端点:', endpoint)
       const result = await this.fetchWithRetry<any>(endpoint, {}, {
         timeout: 45000, // 减少超时时间
         retries: 2 // 减少重试次数
       })
-      console.log('[API] 端点结果:', { 
-        endpoint, 
-        success: result.success, 
-        dataLength: result.data?.length || 0,
-        studentsLength: (result as any).students?.length || 0
-      })
       if (result.success) {
         // 学生API返回的数据结构是 {success: true, data: [...], total: ...}
         const finalData = unwrapList(result.data)
-        console.log('[API] getStudents 结果:', { 
-          success: result.success,
-          dataLength: Array.isArray(finalData) ? finalData.length : 0,
-          hasData: Array.isArray(finalData) && finalData.length > 0,
-          isArray: Array.isArray(finalData),
-          dataType: typeof finalData,
-          hasStudentsField: !!(result as any).students,
-          studentsLength: (result as any).students?.length || 0,
-          totalFromAPI: (result as any).total || 0,
-          sampleData: Array.isArray(finalData) ? finalData.slice(0, 2) : finalData,
-          allStudentIds: Array.isArray(finalData) ? finalData.map(s => s.student_id) : []
-        })
         return {
           success: true,
           data: Array.isArray(finalData) ? finalData : []
@@ -271,14 +246,6 @@ class ApiService {
     if (result.success) {
       // 学生API返回的数据结构是 {success: true, data: [...], total: ...}
       const finalData = unwrapList(result.data)
-      console.log('[API] getStudents 全量获取结果:', { 
-        success: result.success,
-        dataLength: Array.isArray(finalData) ? finalData.length : 0,
-        isArray: Array.isArray(finalData),
-        dataType: typeof finalData,
-        hasStudentsField: !!(result as any).students,
-        studentsLength: (result as any).students?.length || 0
-      })
       return {
         success: true,
         data: Array.isArray(finalData) ? finalData : []
@@ -290,24 +257,13 @@ class ApiService {
 
   // 获取积分数据
   async getPoints(): Promise<ApiResponse<any[]>> {
-    console.log('[API] getPoints 调用')
     
     const result = await this.fetchWithRetry<any>('/api/tv-board/data?resource=points&page=1&per_page=300', {}, {
       timeout: 45000, // 减少超时时间
       retries: 2 // 减少重试次数
     })
-    console.log('[API] getPoints 结果:', { 
-      success: result.success, 
-      dataLength: result.data?.length || 0,
-      itemsLength: result.data?.items?.length || 0
-    })
     if (result.success) {
       const finalData = unwrapList(result.data)
-      console.log('[API] getPoints 成功:', { 
-        dataLength: Array.isArray(finalData) ? finalData.length : 0,
-        isArray: Array.isArray(finalData),
-        dataType: typeof finalData
-      })
       return {
         success: true,
         data: Array.isArray(finalData) ? finalData : []

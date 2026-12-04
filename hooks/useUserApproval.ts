@@ -43,17 +43,11 @@ export function useUserApproval() {
       setError(null)
       
       const pb = await getPocketBase()
-      console.log('开始获取用户数据...')
-      console.log('PocketBase URL:', pb.baseUrl)
-      console.log('认证状态:', pb.authStore.isValid)
-      console.log('当前用户:', pb.authStore.model)
       
       // 如果未认证，尝试使用管理员账户登录
       if (!pb.authStore.isValid) {
-        console.log('未认证，尝试使用管理员账户登录...')
         try {
           const authData = await pb.collection('users').authWithPassword(process.env.POCKETBASE_ADMIN_EMAIL || '', process.env.POCKETBASE_ADMIN_PASSWORD || '')
-          console.log('管理员登录成功:', authData.record.email)
         } catch (loginError) {
           console.error('管理员登录失败:', loginError)
           setError('需要管理员权限才能访问用户数据，请先登录')
@@ -67,15 +61,12 @@ export function useUserApproval() {
         filter = `status = "${status}"`
       }
       
-      console.log('使用的过滤器:', filter)
       
       const records = await pb.collection('users').getList(1, 50, {
         filter,
         sort: '-created'
       })
       
-      console.log('获取到的记录数量:', records.items.length)
-      console.log('原始数据:', records.items)
       
       const userData: UserRecord[] = records.items.map((item: any) => ({
         id: item.id,
@@ -92,7 +83,6 @@ export function useUserApproval() {
         approvedAt: item.approvedAt || undefined
       }))
 
-      console.log('处理后的用户数据:', userData)
       setUsers(userData)
       updateStats(userData)
       

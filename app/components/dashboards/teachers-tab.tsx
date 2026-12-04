@@ -107,7 +107,6 @@ export default function TeachersTab({ setActiveTab }: TeachersTabProps) {
   // 处理添加教师
   const handleAddTeacher = async (teacherData: any) => {
     try {
-      console.log('TeachersTab 接收到的数据:', teacherData)
       await addTeacher(teacherData)
       setIsAddDialogOpen(false)
       refetchTeachers()
@@ -120,11 +119,6 @@ export default function TeachersTab({ setActiveTab }: TeachersTabProps) {
   const handleUpdateTeacher = async (teacherData: any) => {
     if (!editingTeacher) return
     try {
-      console.log('准备更新教师:', {
-        teacherId: editingTeacher.id,
-        teacherData: teacherData,
-        editingTeacher: editingTeacher
-      })
       await updateTeacher(editingTeacher.id, teacherData)
       setEditingTeacher(null)
       refetchTeachers()

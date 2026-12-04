@@ -25,8 +25,8 @@ export async function GET(request: NextRequest) {
     const mine = encodeURIComponent(base)
 
     const [listRes, unreadRes] = await Promise.all([
-      fetch(`${PB_URL}/api/collections/notifications/records?perPage=${limit}&sort=-created&filter=${mine}`, { headers: H }),
-      fetch(`${PB_URL}/api/collections/notifications/records?perPage=1&filter=${encodeURIComponent(base + ' && read=false')}`, { headers: H }),
+      pbFetchRaw(`/api/collections/notifications/records?perPage=${limit}&sort=-created&filter=${mine}`, { token: token }),
+      pbFetchRaw(`/api/collections/notifications/records?perPage=1&filter=${encodeURIComponent(base + ' && read=false')}`, { token: token }),
     ])
     const list = listRes.ok ? await listRes.json() : { items: [] }
     const unread = unreadRes.ok ? await unreadRes.json() : { totalItems: 0 }
@@ -67,13 +67,11 @@ export async function PATCH(request: NextRequest) {
     if (body.all === true) {
       // 全部已读：先找出未读的，再逐条 PATCH（PB 不支持批量改）
       const q = encodeURIComponent(`user="${uid}" && read=false`)
-      const r = await fetch(`${PB_URL}/api/collections/notifications/records?perPage=200&filter=${q}`, { headers: H })
+      const r = await pbFetchRaw(`/api/collections/notifications/records?perPage=200&filter=${q}`, { token: token })
       const d = r.ok ? await r.json() : { items: [] }
       let n = 0
       for (const x of d.items || []) {
-        const p = await fetch(`${PB_URL}/api/collections/notifications/records/${x.id}`, {
-          method: 'PATCH', headers: H, body: JSON.stringify({ read: true, read_at: now }),
-        })
+        const p = await pbFetchRaw(`/api/collections/notifications/records/${x.id}`, { method: 'PATCH', token: token, body: { read: true, read_at: now } })
         if (p.ok) n++
       }
       return NextResponse.json({ success: true, updated: n })
@@ -82,16 +80,14 @@ export async function PATCH(request: NextRequest) {
     const id = String(body.id || '')
     if (!id) return NextResponse.json({ success: false, error: '要指定通知' }, { status: 400 })
 
-    const rec = await fetch(`${PB_URL}/api/collections/notifications/records/${id}`, { headers: H })
+    const rec = await pbFetchRaw(`/api/collections/notifications/records/${id}`, { token: token })
     if (!rec.ok) return NextResponse.json({ success: false, error: '通知不存在' }, { status: 404 })
     const row = await rec.json()
     if (String(row.user || '') !== String(uid)) {
       return NextResponse.json({ success: false, error: '不能标记别人的通知' }, { status: 403 })
     }
 
-    const p = await fetch(`${PB_URL}/api/collections/notifications/records/${id}`, {
-      method: 'PATCH', headers: H, body: JSON.stringify({ read: true, read_at: now }),
-    })
+    const p = await pbFetchRaw(`/api/collections/notifications/records/${id}`, { method: 'PATCH', token: token, body: { read: true, read_at: now } })
     if (!p.ok) throw new Error(`标记失败（${p.status}）`)
     return NextResponse.json({ success: true, updated: 1 })
   } catch (e) {

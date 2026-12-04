@@ -43,12 +43,12 @@ export async function GET(request: NextRequest) {
     const token = await getAdminToken()
     const H = { Authorization: token }
     const get = async (path: string) => {
-      const r = await fetch(`${PB_URL}/api/collections/${path}`, { headers: H, cache: 'no-store' })
+      const r = await pbFetchRaw(`/api/collections/${path}`, { token: token })
       return r.ok ? r.json() : { items: [] }
     }
 
     // 1) 档案
-    const sRes = await fetch(`${PB_URL}/api/collections/students/records/${encodeURIComponent(sid)}`, { headers: H, cache: 'no-store' })
+    const sRes = await pbFetchRaw(`/api/collections/students/records/${encodeURIComponent(sid)}`, { token: token })
     if (!sRes.ok) return NextResponse.json({ success: false, error: '找不到学生资料' }, { status: 404 })
     const student = await sRes.json()
     const canon = gradeCanon(student.grade)

@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
     // audit_logs 集合权限规则全为 null（本项目有意设计：读写一律走服务端）
     // → 匿名直连会被 403，必须带管理员 token，否则这里永远读到 0 条
     const token = await getAdminToken()
-    const res = await pbFetchRaw(`${PB_URL}/api/collections/audit_logs/records?sort=-created&perPage=50`, { cache: "no-store", token: token })
+    const res = await pbFetchRaw(`/api/collections/audit_logs/records?sort=-created&perPage=50`, { cache: "no-store", token: token })
 
     if (!res.ok) {
       const body = await res.text().catch(() => "")

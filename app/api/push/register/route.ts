@@ -39,35 +39,27 @@ export async function POST(request: NextRequest) {
 
   try {
     const q = encodeURIComponent(`token="${token}"`)
-    const existed = await fetch(`${PB_URL}/api/collections/device_tokens/records?perPage=1&filter=${q}`, { headers: H })
+    const existed = await pbFetchRaw(`/api/collections/device_tokens/records?perPage=1&filter=${q}`, { token: admin })
       .then((r) => (r.ok ? r.json() : { items: [] }))
       .catch(() => ({ items: [] }))
 
     // 一个账号最多留 5 台设备，防着有人刷一堆 token 占库
     if (!existed?.items?.[0]) {
       const mine = encodeURIComponent(`user="${uid}"`)
-      const list = await fetch(`${PB_URL}/api/collections/device_tokens/records?perPage=50&sort=-last_seen&filter=${mine}`, { headers: H })
+      const list = await pbFetchRaw(`/api/collections/device_tokens/records?perPage=50&sort=-last_seen&filter=${mine}`, { token: admin })
         .then((r) => (r.ok ? r.json() : { items: [] }))
         .catch(() => ({ items: [] }))
       const extra = (list?.items || []).slice(4)
       for (const row of extra) {
-        await fetch(`${PB_URL}/api/collections/device_tokens/records/${row.id}`, { method: 'DELETE', headers: H }).catch(() => {})
+        await pbFetchRaw(`/api/collections/device_tokens/records/${row.id}`, { method: 'DELETE', token: admin }).catch(() => {})
       }
     }
 
     const payload = { user: uid, token, platform, app_version: appVersion, last_seen: new Date().toISOString() }
     const row = existed?.items?.[0]
     const res = row
-      ? await fetch(`${PB_URL}/api/collections/device_tokens/records/${row.id}`, {
-          method: 'PATCH',
-          headers: H,
-          body: JSON.stringify(payload),
-        })
-      : await fetch(`${PB_URL}/api/collections/device_tokens/records`, {
-          method: 'POST',
-          headers: H,
-          body: JSON.stringify(payload),
-        })
+      ? await pbFetchRaw(`/api/collections/device_tokens/records/${row.id}`, { method: 'PATCH', token: admin, body: payload })
+      : await pbFetchRaw(`/api/collections/device_tokens/records`, { method: 'POST', token: admin, body: payload })
 
     if (!res.ok) {
       return NextResponse.json({ success: false, error: `保存失败 ${res.status}` }, { status: 500 })
@@ -94,12 +86,12 @@ export async function DELETE(request: NextRequest) {
   const admin = await getAdminToken()
   const H = { Authorization: admin }
   const q = encodeURIComponent(`token="${token}"`)
-  const list = await fetch(`${PB_URL}/api/collections/device_tokens/records?perPage=50&filter=${q}`, { headers: H })
+  const list = await pbFetchRaw(`/api/collections/device_tokens/records?perPage=50&filter=${q}`, { token: admin })
     .then((r) => (r.ok ? r.json() : { items: [] }))
     .catch(() => ({ items: [] }))
 
   for (const row of list?.items || []) {
-    await fetch(`${PB_URL}/api/collections/device_tokens/records/${row.id}`, { method: 'DELETE', headers: H }).catch(() => {})
+    await pbFetchRaw(`/api/collections/device_tokens/records/${row.id}`, { method: 'DELETE', token: admin }).catch(() => {})
   }
   return NextResponse.json({ success: true, removed: (list?.items || []).length })
 }

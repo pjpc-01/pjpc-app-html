@@ -77,9 +77,7 @@ export const useTeachers = (includeInactive = false) => {
   // 添加教师
   const addTeacher = useCallback(async (teacherData: Partial<Teacher>) => {
     try {
-      console.log('useTeachers: 添加教师', teacherData)
       const newTeacher = await addTeacherToPb(teacherData as any)
-      console.log('教师添加成功:', newTeacher)
       await fetchTeachers() // 刷新数据
       return newTeacher
     } catch (err: any) {
@@ -91,11 +89,9 @@ export const useTeachers = (includeInactive = false) => {
   // 更新教师 - 使用 updateTeacherInPb（带认证重试逻辑）
   const updateTeacher = useCallback(async (teacherId: string, teacherData: Partial<Teacher>) => {
     try {
-      console.log('useTeachers: 更新教师', teacherId, teacherData)
       
       const result = await updateTeacherInPb({ id: teacherId, ...teacherData })
       
-      console.log('教师更新成功:', result)
       await fetchTeachers() // 刷新数据
       return result
     } catch (err: any) {
@@ -107,9 +103,7 @@ export const useTeachers = (includeInactive = false) => {
   // 删除教师
   const deleteTeacher = useCallback(async (teacherId: string) => {
     try {
-      console.log('useTeachers: 删除教师', teacherId)
       await deleteTeacherFromPb(teacherId)
-      console.log('教师删除成功')
       await fetchTeachers() // 刷新数据
     } catch (err: any) {
       console.error('删除教师失败:', err)

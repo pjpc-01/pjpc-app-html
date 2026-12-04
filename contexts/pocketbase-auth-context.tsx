@@ -91,7 +91,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error("用户ID无效")
       }
 
-      console.log('🔍 Fetching user profile for:', user.id)
       
       // 直接使用认证时的用户数据，避免额外的数据库查询
       const profile = {
@@ -106,7 +105,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginAttempts: 0
       } as UserProfile
 
-      console.log('✅ User profile created from auth data:', profile)
       setUserProfile(profile)
       return profile
     } catch (error) {
@@ -132,14 +130,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         
         // 监听认证状态变化
         const unsubscribe = pbInstance.authStore.onChange((token, model) => {
-          console.log('Auth state changed:', model ? 'User logged in' : 'No user')
         
           // 只有在有有效模型时才设置用户
           if (model && model.id && token) {
-            console.log('Setting user and fetching profile for user ID:', model.id)
             setUser(model)
             fetchUserProfile(model).then(profile => {
-              console.log('Profile fetched successfully:', profile)
               setLoading(false)
             }).catch(error => {
               console.error("获取用户资料失败:", error)
@@ -148,7 +143,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               setLoading(false)
             })
           } else if (!model || !model.id || !token) {
-            console.log('No user, no user ID, or no token, clearing state...')
             setUser(null)
             setUserProfile(null)
             setLoading(false)
@@ -171,7 +165,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 const sessionActive = sessionStorage.getItem('pb_session_active')
                 if (!sessionActive) {
                   // 这是新打开的tab或浏览器重启，清除认证
-                  console.log('🔒 Session-only mode: clearing auth for new tab')
                   pbInstance.authStore.clear()
                   setUser(null)
                   setUserProfile(null)
@@ -187,7 +180,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setUser(pbInstance.authStore.model)
             try {
               const profile = await fetchUserProfile(pbInstance.authStore.model)
-              console.log('Initialization profile fetched:', profile)
               setLoading(false) // 只有在成功获取用户资料后才设置loading为false
             } catch (error) {
               console.error("初始化时获取用户资料失败:", error)
@@ -202,37 +194,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setLoading(false)
           } else if (manualLogoutRef.current) {
             // 手动登出后，不再自动登录
-            console.log('🔒 手动登出，跳过自动登录')
             manualLogoutRef.current = false
             setLoading(false)
           } else {
             // 没有认证状态，开发环境自动登录
             // 生产环境需要用户手动登录
             if (process.env.NODE_ENV !== 'development') {
-              console.log('🔒 生产环境，需要手动登录')
               setLoading(false)
               return
             }
-            console.log('🔧 [DEV] 尝试自动登录...')
             try {
               // 开发环境自动登录：账号口令只能从 .env.local 的 DEV_AUTO_EMAIL / DEV_AUTO_PASSWORD 读。
               // 以前这里直接写死了真实管理员的邮箱和口令，而仓库是公开的 —— 等于把门钥匙贴在门上。
               const devEmail = process.env.NEXT_PUBLIC_DEV_AUTO_EMAIL || ''
               const devPassword = process.env.NEXT_PUBLIC_DEV_AUTO_PASSWORD || ''
               if (!devEmail || !devPassword) {
-                console.log('🔧 [DEV] 没配 DEV_AUTO_EMAIL / DEV_AUTO_PASSWORD，跳过自动登录')
                 setLoading(false)
                 return
               }
 
               const authData = await pbInstance.collection('users').authWithPassword(devEmail, devPassword)
-              console.log('✅ 自动登录成功:', authData.record.email)
               
               setUser(authData.record)
               const profile = await fetchUserProfile(authData.record)
-              console.log('✅ 自动获取资料成功:', profile)
             } catch (autoLoginError) {
-              console.log('⚠️ 自动登录失败:', autoLoginError)
               setLoading(false)
             }
           }
@@ -263,13 +248,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   useEffect(() => {
-    console.log('Connection status changed:', connectionStatus)
     
     if (connectionStatus === 'connected' && !user && loading) {
-      console.log('Connection successful and no user, setting loading to false')
       setLoading(false)
     } else if (connectionStatus === 'disconnected') {
-      console.log('Connection failed, setting loading to false')
       setLoading(false)
     }
   }, [connectionStatus, user, loading])
@@ -279,29 +261,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setError(null)
       setLoading(true) // 确保登录过程中loading为true
       
-      console.log('Attempting to authenticate with:', { email, password: '***' })
       
       // 获取智能PocketBase实例
       const pbInstance = await getPocketBaseInstance()
-      console.log('PocketBase URL:', pbInstance.baseUrl)
       
       // Try to authenticate with the users collection first
       let authData
       try {
-        console.log('🔍 Attempting authentication with users collection...')
-        console.log('PocketBase URL:', pbInstance.baseUrl)
-        console.log('Email:', email)
         
         authData = await pbInstance.collection('users').authWithPassword(email, password)
-        console.log('✅ Authentication successful with users collection')
       } catch (authError: any) {
-        console.log('❌ Authentication failed with users collection:', authError.message)
-        console.log('Error details:', {
-          status: authError.status,
-          response: authError.response,
-          data: authError.data,
-          originalError: authError.originalError
-        })
         
         // 检查是否是404错误（集合不存在）
         if (authError.status === 404) {
@@ -340,13 +309,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // 手动设置认证状态，确保authStore正确设置
       if (userRecord && authToken) {
         pbInstance.authStore.save(authToken, userRecord)
-        console.log('Context signIn: 手动设置认证状态完成')
       }
 
       // 检查用户状态
       if (userRecord) {
         const userStatus = userRecord.status
-        console.log('User status:', userStatus)
         
         if (userStatus === "suspended") {
           await pbInstance.authStore.clear()
@@ -370,7 +337,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       // 设置用户状态 - 简化流程
       if (userRecord && authToken) {
-        console.log('✅ Setting user state with authenticated data')
         setUser(userRecord)
         
         // 直接使用认证时的用户数据作为用户资料
@@ -388,7 +354,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         
         setUserProfile(profile)
         setLoading(false)
-        console.log('✅ Authentication flow completed successfully')
       } else {
         console.error("❌ No user record or token found")
         setError("认证成功但未获取到用户信息")
@@ -434,11 +399,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginAttempts: 0,
       }
 
-      console.log('Creating user with data:', { ...userData, password: '[HIDDEN]' })
-
       const pbInstance = await getPocketBaseInstance()
       const record = await pbInstance.collection('users').create(userData)
-      console.log('User created successfully:', record)
 
              // 通知管理员新用户注册
        await notifyAdminNewUser(record as unknown as UserProfile)
@@ -563,21 +525,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const notifyAdminNewUser = async (userProfile: UserProfile) => {
     try {
       // 暂时禁用通知功能，因为notifications集合可能不存在
-      console.log('通知功能已禁用，notifications集合可能不存在')
-      console.log('新用户注册:', {
-        type: "new_user_registration",
-        userId: userProfile.id,
-        userName: userProfile.name,
-        userEmail: userProfile.email,
-        userRole: userProfile.role,
-      })
     } catch (error) {
       console.error("通知管理员失败:", error)
     }
   }
 
   const getErrorMessage = (errorCode: string) => {
-    console.log('Processing error code:', errorCode)
     
     // Handle specific error patterns
     if (errorCode.includes('ClientResponseError 0')) {

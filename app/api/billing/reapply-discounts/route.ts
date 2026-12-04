@@ -34,11 +34,11 @@ export async function POST(request: NextRequest) {
     // 未删除发票（只处理未缴清的）
     let filter = 'deleted=false'
     if (period) filter += ` && period = "${period}"`
-    const invRes = await fetch(`${PB_URL}/api/collections/invoices/records?perPage=500&filter=${encodeURIComponent(filter)}`, { headers })
+    const invRes = await pbFetchRaw(`/api/collections/invoices/records?perPage=500&filter=${encodeURIComponent(filter)}`, { token: token })
     const invoices = invRes.ok ? (await invRes.json()).items || [] : []
 
     // 学生费用（含折扣）
-    const sfRes = await fetch(`${PB_URL}/api/collections/student_fees/records?perPage=500`, { headers })
+    const sfRes = await pbFetchRaw(`/api/collections/student_fees/records?perPage=500`, { token: token })
     const assignments = sfRes.ok ? (await sfRes.json()).items || [] : []
     const byStudent = new Map<string, any>()
     for (const a of assignments) {
@@ -113,18 +113,14 @@ export async function POST(request: NextRequest) {
     let updated = 0
     const failed: any[] = []
     for (const p of plan) {
-      const r = await fetch(`${PB_URL}/api/collections/invoices/records/${p.invoiceId}`, {
-        method: 'PATCH',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const r = await pbFetchRaw(`/api/collections/invoices/records/${p.invoiceId}`, { method: 'PATCH', token: token, body: {
           items: p.items,
           totalAmount: p.newTotal,
           amount: p.newTotal,
           // 同 auto-generate：存的是钱，类型就说 amount，别留 percent 让人再乘一次
           discount: p.newDiscount,
           discountType: 'amount',
-        }),
-      })
+        } })
       if (r.ok) updated++
       else failed.push({ invoiceNumber: p.invoiceNumber, status: r.status })
     }

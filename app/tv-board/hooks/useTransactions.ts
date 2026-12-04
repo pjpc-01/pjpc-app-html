@@ -26,7 +26,6 @@ interface UseTransactionsResult {
 // 调试日志工具
 const debugLog = (message: string, ...args: any[]) => {
   if (process.env.NODE_ENV !== 'production') {
-    console.log(`[Transactions] ${message}`, ...args)
   }
 }
 

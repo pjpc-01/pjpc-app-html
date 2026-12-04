@@ -302,7 +302,6 @@ export const getAllStudents = async (): Promise<Student[]> =>
 // 添加学生
 export const addStudent = async (studentData: StudentCreateData): Promise<Student> => {
   try {
-    console.log('开始添加学生...')
     
     // 准备要保存的数据（映射到 PB 的字段名）
     const dataToSave: Record<string, any> = {
@@ -326,7 +325,6 @@ export const addStudent = async (studentData: StudentCreateData): Promise<Studen
       phone: studentData.phone || '',
     }
     
-    console.log('保存学生数据:', dataToSave)
     
     // 使用API路由添加学生
     const response = await fetch('/api/students', {
@@ -347,7 +345,6 @@ export const addStudent = async (studentData: StudentCreateData): Promise<Studen
       throw new Error(data.error || '添加学生失败')
     }
     
-    console.log('学生添加成功:', data.student.id)
     
     // 返回添加后的学生数据
     const newStudent: Student = {
@@ -419,7 +416,6 @@ export const addStudent = async (studentData: StudentCreateData): Promise<Studen
 // 更新学生
 export const updateStudent = async (id: string, studentData: StudentUpdateData): Promise<Student> => {
   try {
-    console.log('🔍 开始更新学生:', id)
 
     // If a new avatar file was attached, upload it directly via multipart PATCH
     if (studentData._avatarFile instanceof File) {
@@ -495,7 +491,6 @@ export const updateStudent = async (id: string, studentData: StudentUpdateData):
       if (get(`authorizedPickup${n}Relation`) !== undefined) pbData[`authorizedPickup${n}Relation`] = get(`authorizedPickup${n}Relation`)
     }
     
-    console.log('📤 映射后的 PB 数据:', pbData)
     
     const response = await fetch('/api/students', {
       method: 'PUT',
@@ -514,7 +509,6 @@ export const updateStudent = async (id: string, studentData: StudentUpdateData):
     }
     
     const result = await response.json()
-    console.log('✅ 学生更新成功:', result.student)
     
     return result.student
   } catch (error) {
@@ -526,7 +520,6 @@ export const updateStudent = async (id: string, studentData: StudentUpdateData):
 // 删除学生 - 通过 proxy API 调用 PocketBase DELETE
 export const deleteStudent = async (id: string): Promise<void> => {
   try {
-    console.log('🗑️ 软删除学生:', id)
     const response = await fetch(`/api/pocketbase-proxy/api/collections/students/records/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -536,7 +529,6 @@ export const deleteStudent = async (id: string): Promise<void> => {
       const errData = await response.json().catch(() => ({}))
       throw new Error(errData?.message || `HTTP ${response.status}`)
     }
-    console.log('✅ 学生已标记删除:', id)
   } catch (error) {
     console.error('❌ 删除学生失败:', error)
     throw new Error(`删除学生失败: ${error instanceof Error ? error.message : '未知错误'}`)

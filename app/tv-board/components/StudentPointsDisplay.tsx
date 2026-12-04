@@ -24,13 +24,6 @@ export default function StudentPointsDisplay({
 }: StudentPointsDisplayProps) {
   const { t } = useLanguage();
   // 调试信息
-  console.log('StudentPointsDisplay 渲染:', {
-    dataLength: data?.length || 0,
-    currentPageIndex,
-    totalStudents,
-    studentsPerPage,
-    sampleData: data?.slice(0, 3)
-  })
   // 获取排名图标 - 基于全局排名
   const getRankIcon = (index: number) => {
     const globalRank = currentPageIndex * studentsPerPage + index + 1

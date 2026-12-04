@@ -103,6 +103,13 @@ export const StudentFeeMatrix = () => {
       discount: adj.discount || 0,
       discountType: (adj.discount_type || 'amount') as 'amount' | 'percent',
     })
+    // 折扣设定可疑（>100% 或折扣 ≥ 学费）时不开票，先让人核 —— 否则开出来是 0 元票，
+    // 或者把一个本意是 RM110 的折扣当 110% 全额折免（2026-12 潘晴 Jess 那次）。
+    if (built.warning) {
+      alert(`折扣设定有问题：${built.warning}。未开票，请先改学费设定。`)
+      setCreatingId(null)
+      return
+    }
     const items = built.items
     const total = built.total
     const discount = Number(adj.discount || 0)

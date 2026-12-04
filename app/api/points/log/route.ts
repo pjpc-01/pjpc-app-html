@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
     })
     if (filter) params.set('filter', filter)
 
-    const res = await pbFetchRaw(`${PB_URL}/api/collections/point_logs/records?${params}`, { token: token })
+    const res = await pbFetchRaw(`/api/collections/point_logs/records?${params}`, { token: token })
     const data = await res.json()
 
     const logs = (data.items || []).map((item: any) => ({

@@ -10,12 +10,10 @@ export async function GET(request: NextRequest) {
   if ('error' in gate) return gate.error
 
   try {
-    console.log('🔍 开始获取用户数据...')
     
     // 管理员认证
     try {
       await authenticateAdmin(pb)
-      console.log('✅ 管理员认证成功')
     } catch (authError) {
       console.error('❌ 管理员认证失败:', authError)
       return NextResponse.json(
@@ -30,7 +28,6 @@ export async function GET(request: NextRequest) {
         sort: '-created'
       })
       
-      console.log(`✅ 获取到 ${usersResult.items.length} 个用户`)
       
       return NextResponse.json({
         success: true,
@@ -45,7 +42,6 @@ export async function GET(request: NextRequest) {
       
       // 如果集合不存在，返回空结果
       if (fetchError.status === 400 || fetchError.status === 404) {
-        console.log('⚠️ users集合可能不存在，返回空结果')
         return NextResponse.json({
           success: true,
           users: [],

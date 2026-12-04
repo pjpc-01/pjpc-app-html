@@ -63,7 +63,6 @@ export function useStudentFees() {
 
   const debugLog = useCallback((message: string, data?: any) => {
     const timestamp = new Date().toISOString().split('T')[1].split('.')[0];
-    console.log(`🔍 [StudentFees] [${timestamp}] ${message}`, data || '');
   }, []);
 
   // Initialize PocketBase instance when user is authenticated

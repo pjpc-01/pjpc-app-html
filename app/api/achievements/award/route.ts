@@ -70,9 +70,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: '这个学生已经有这个成就了' }, { status: 400 })
     }
 
-    const r = await fetch(`${PB_URL}/api/collections/student_achievements/records`, {
-      method: 'POST', headers: H,
-      body: JSON.stringify({
+    const r = await pbFetchRaw(`/api/collections/student_achievements/records`, { method: 'POST', token: token, body: {
         student: sid,
         student_name: stu.name || '',
         achievement_code: code,
@@ -80,8 +78,7 @@ export async function POST(request: NextRequest) {
         icon: def.icon || '',
         awarded_by: gate.session.name || gate.session.role,
         note: String(body.note || '').slice(0, 300),
-      }),
-    })
+      } })
     if (!r.ok) throw new Error('授予失败')
     // 通知学生：拿到新成就
     await notify(token, {
@@ -109,7 +106,7 @@ export async function DELETE(request: NextRequest) {
 
   try {
     const token = await getAdminToken()
-    const r = await pbFetchRaw(`${PB_URL}/api/collections/student_achievements/records/${id}`, { method: 'DELETE', token: token })
+    const r = await pbFetchRaw(`/api/collections/student_achievements/records/${id}`, { method: 'DELETE', token: token })
     if (!r.ok) throw new Error('撤销失败')
     return NextResponse.json({ success: true })
   } catch (e) {

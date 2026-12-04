@@ -276,7 +276,6 @@ function AttendanceAndPoints({ teacherId, teacherName, t }: { teacherId: string;
   )
 }
 
-
 /**
  * 没绑定教师档案时的兜底工作台。
  *
@@ -361,7 +360,6 @@ export default function TeacherWorkspace() {
     
     // 检查用户角色，管理员不应该访问教师工作台
     if (user.role === 'admin') {
-      console.log('⚠️ 管理员账户尝试访问教师工作台，重定向到管理员面板')
       router.push('/admin-dashboard')
       return
     }

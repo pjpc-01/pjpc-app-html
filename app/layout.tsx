@@ -5,7 +5,6 @@ import type { Metadata, Viewport } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
 import { AuthProvider } from "@/contexts/pocketbase-auth-context"
-import QueryProvider from "@/components/providers/query-provider"
 import DashboardLayout from "@/components/layouts/DashboardLayout"
 import { NfcAuthProvider } from "@/contexts/nfc-auth-context"
 import { LanguageProvider } from "@/contexts/language-context"
@@ -65,8 +64,7 @@ export default function RootLayout({
         />
       </head>
       <body className={inter.className}>
-        <QueryProvider>
-          <ThemeProvider>
+        <ThemeProvider>
           <LanguageProvider>
             <AuthProvider>
               <NfcAuthProvider>
@@ -82,8 +80,7 @@ export default function RootLayout({
               </NfcAuthProvider>
             </AuthProvider>
           </LanguageProvider>
-          </ThemeProvider>
-        </QueryProvider>
+        </ThemeProvider>
       </body>
     </html>
   )

@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
 
     const token = await getAdminToken()
 
-    const res = await pbFetchRaw(`${PB_URL}/api/collections/users/records/${encodeURIComponent(userId)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: newPassword, passwordConfirm: newPassword }), token: token })
+    const res = await pbFetchRaw(`/api/collections/users/records/${encodeURIComponent(userId)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: newPassword, passwordConfirm: newPassword }), token: token })
 
     if (!res.ok) {
       const detail = await res.text().catch(() => '')

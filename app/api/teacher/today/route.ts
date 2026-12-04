@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
     const token = await getAdminToken()
     const H = { Authorization: token }
     const get = async (path: string) => {
-      const r = await fetch(`${PB_URL}/api/collections/${path}`, { headers: H, cache: 'no-store' })
+      const r = await pbFetchRaw(`/api/collections/${path}`, { token: token })
       return r.ok ? r.json() : { items: [] }
     }
 
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
     const nowHM = `${pad(now.getHours())}:${pad(now.getMinutes())}`
 
     // 1) 教师档案
-    const tRes = await fetch(`${PB_URL}/api/collections/teachers/records/${encodeURIComponent(tid)}`, { headers: H, cache: 'no-store' })
+    const tRes = await pbFetchRaw(`/api/collections/teachers/records/${encodeURIComponent(tid)}`, { token: token })
     if (!tRes.ok) return NextResponse.json({ success: false, error: '找不到教师档案' }, { status: 404 })
     const teacher = await tRes.json()
 

@@ -12,19 +12,10 @@ import { getAdminToken } from "@/lib/pb-admin-token"
 
 const AMOUNT_TOLERANCE = 0.02 // allow ±$0.02 difference
 
-async function getAdminHeaders(): Promise<Record<string, string>> {
-  // 统一走共享 token 模块，凭证只在 .env.local 维护一份
-  const token = await getAdminToken()
-  return {
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
-  }
-}
-
-async function pbGet(headers: Record<string, string>, collection: string, options: Record<string, string> = {}): Promise<any> {
+async function pbGet(token: string, collection: string, options: Record<string, string> = {}): Promise<any> {
   const params = new URLSearchParams(options)
-  const url = `${PB_URL}/api/collections/${collection}/records${params.toString() ? "?" + params.toString() : ""}`
-  const res = await fetch(url, { headers })
+  const url = `/api/collections/${collection}/records${params.toString() ? "?" + params.toString() : ""}`
+  const res = await pbFetchRaw(url, { token })
   if (!res.ok) {
     const text = await res.text()
     throw new Error(`PB GET ${collection} failed: ${res.status} — ${text}`)
@@ -32,12 +23,8 @@ async function pbGet(headers: Record<string, string>, collection: string, option
   return res.json()
 }
 
-async function pbUpdate(headers: Record<string, string>, collection: string, id: string, data: Record<string, any>): Promise<any> {
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records/${id}`, {
-    method: "PATCH",
-    headers,
-    body: JSON.stringify(data),
-  })
+async function pbUpdate(token: string, collection: string, id: string, data: Record<string, any>): Promise<any> {
+  const res = await pbFetchRaw(`/api/collections/${collection}/records/${id}`, { method: 'PATCH', token, body: data })
   if (!res.ok) {
     const text = await res.text()
     throw new Error(`PB PATCH ${collection}/${id} failed: ${res.status} — ${text}`)
@@ -45,12 +32,8 @@ async function pbUpdate(headers: Record<string, string>, collection: string, id:
   return res.json()
 }
 
-async function pbCreate(headers: Record<string, string>, collection: string, data: Record<string, any>): Promise<any> {
-  const res = await fetch(`${PB_URL}/api/collections/${collection}/records`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(data),
-  })
+async function pbCreate(token: string, collection: string, data: Record<string, any>): Promise<any> {
+  const res = await pbFetchRaw(`/api/collections/${collection}/records`, { method: 'POST', token, body: data })
   if (!res.ok) {
     const text = await res.text()
     throw new Error(`PB POST ${collection} failed: ${res.status} — ${text}`)
@@ -88,11 +71,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const headers = await getAdminHeaders()
+    const token = await getAdminToken()
 
     // --- 1. Fetch all unreconciled bank transactions for this account in date range ---
     const filterStr = `bankAccountId="${bankAccountId}" && reconciled=false && date>="${startDate}" && date<="${endDate}"`
-    const txResult = await pbGet(headers, "bank_transactions", {
+    const txResult = await pbGet(token, "bank_transactions", {
       filter: filterStr,
       perPage: "500",
       sort: "date",
@@ -118,7 +101,7 @@ export async function POST(request: NextRequest) {
       if (!matched) {
         try {
           const invFilter = `totalAmount~${txAmount} && status!="paid"`
-          const invResult = await pbGet(headers, "invoices", {
+          const invResult = await pbGet(token, "invoices", {
             filter: invFilter,
             perPage: "50",
           })
@@ -126,7 +109,7 @@ export async function POST(request: NextRequest) {
             const invAmount = invoice.totalAmount || 0
             if (amountsMatch(txAmount, invAmount)) {
               // Update the bank transaction
-              await pbUpdate(headers, "bank_transactions", tx.id, {
+              await pbUpdate(token, "bank_transactions", tx.id, {
                 matchedTo: invoice.id,
                 matchType: "invoice",
                 reconciled: true,
@@ -151,7 +134,7 @@ export async function POST(request: NextRequest) {
       if (!matched) {
         try {
           const pmtFilter = `amount~${txAmount}`
-          const pmtResult = await pbGet(headers, "payments", {
+          const pmtResult = await pbGet(token, "payments", {
             filter: pmtFilter,
             perPage: "50",
           })
@@ -159,7 +142,7 @@ export async function POST(request: NextRequest) {
             const pmtAmount = payment.amount || 0
             const pmtDate = payment.payment_date || payment.created
             if (amountsMatch(txAmount, pmtAmount) && datesWithin(txDate, pmtDate, 3)) {
-              await pbUpdate(headers, "bank_transactions", tx.id, {
+              await pbUpdate(token, "bank_transactions", tx.id, {
                 matchedTo: payment.id,
                 matchType: "payment",
                 reconciled: true,
@@ -184,7 +167,7 @@ export async function POST(request: NextRequest) {
       if (!matched) {
         try {
           const expFilter = `amount~${txAmount}`
-          const expResult = await pbGet(headers, "expenses", {
+          const expResult = await pbGet(token, "expenses", {
             filter: expFilter,
             perPage: "50",
           })
@@ -192,7 +175,7 @@ export async function POST(request: NextRequest) {
             const expAmount = expense.amount || 0
             const expDate = expense.expense_date || expense.created
             if (amountsMatch(txAmount, expAmount) && datesWithin(txDate, expDate, 3)) {
-              await pbUpdate(headers, "bank_transactions", tx.id, {
+              await pbUpdate(token, "bank_transactions", tx.id, {
                 matchedTo: expense.id,
                 matchType: "expense",
                 reconciled: true,
@@ -220,7 +203,7 @@ export async function POST(request: NextRequest) {
     }
 
     // --- 3. Create reconciliation_runs record ---
-    const runRecord = await pbCreate(headers, "reconciliation_runs", {
+    const runRecord = await pbCreate(token, "reconciliation_runs", {
       bankAccountId: bankAccountId,
       runDate: new Date().toISOString(),
       startDate: startDate,

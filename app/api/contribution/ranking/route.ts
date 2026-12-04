@@ -22,10 +22,7 @@ export async function GET(request: NextRequest) {
     let page = 1
     let logs: any[] = []
     while (page <= 10) {
-      const r = await fetch(
-        `${PB_URL}/api/collections/contribution_logs/records?perPage=500&page=${page}&filter=${encodeURIComponent('kind="donate"')}`,
-        { headers: H, cache: 'no-store' }
-      )
+      const r = await pbFetchRaw(`/api/collections/contribution_logs/records?perPage=500&page=${page}&filter=${encodeURIComponent('kind="donate"')}`, { token: token })
       if (!r.ok) break
       const d = await r.json()
       const items = d.items || []

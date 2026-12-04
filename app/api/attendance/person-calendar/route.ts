@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
 
     // Also get person name
     const personCollection = isTeacher ? 'teachers' : 'students'
-    const personRes = await pbFetchRaw(`${PB_URL}/api/collections/${personCollection}/records?perPage=1&filter=id="${pbEsc(person_id)}"`, { token: token }).then(r => r.json())
+    const personRes = await pbFetchRaw(`/api/collections/${personCollection}/records?perPage=1&filter=id="${pbEsc(person_id)}"`, { token: token }).then(r => r.json())
     const personName = personRes.items?.[0]?.name || person_id
 
     return NextResponse.json({

@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
     const token = await getAdminToken()
     
     // Get centers via fetch
-    const centersRes = await pbFetchRaw(`${PB_URL}/api/collections/centers/records?sort=name&perPage=100`, { token: token })
+    const centersRes = await pbFetchRaw(`/api/collections/centers/records?sort=name&perPage=100`, { token: token })
     if (!centersRes.ok) {
       const text = await centersRes.text()
       return NextResponse.json({ success: false, error: text.slice(0, 200) }, { status: 500 })
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     const records = centersData.items || []
     
     // Get student counts
-    const studentsRes = await pbFetchRaw(`${PB_URL}/api/collections/students/records?perPage=500&fields=id,centerId,center,status`, { token: token })
+    const studentsRes = await pbFetchRaw(`/api/collections/students/records?perPage=500&fields=id,centerId,center,status`, { token: token })
     const studentsData = await studentsRes.json()
     const students = studentsData.items || []
 
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
     const token = await getAdminToken()
     const body = await request.json()
     
-    const res = await pbFetchRaw(`${PB_URL}/api/collections/centers/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), token: token })
+    const res = await pbFetchRaw(`/api/collections/centers/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), token: token })
     
     if (!res.ok) {
       const text = await res.text()
@@ -80,7 +80,7 @@ export async function PATCH(request: NextRequest) {
     const { id, ...fields } = body
     if (!id) return NextResponse.json({ success: false, error: '缺少ID' }, { status: 400 })
     
-    const res = await pbFetchRaw(`${PB_URL}/api/collections/centers/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields), token: token })
+    const res = await pbFetchRaw(`/api/collections/centers/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields), token: token })
     
     if (!res.ok) {
       const text = await res.text()
@@ -104,7 +104,7 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get('id')
     if (!id) return NextResponse.json({ success: false, error: '缺少ID' }, { status: 400 })
     
-    const res = await pbFetchRaw(`${PB_URL}/api/collections/centers/records/${id}`, { method: 'DELETE', token: token })
+    const res = await pbFetchRaw(`/api/collections/centers/records/${id}`, { method: 'DELETE', token: token })
     
     if (!res.ok) {
       const text = await res.text()

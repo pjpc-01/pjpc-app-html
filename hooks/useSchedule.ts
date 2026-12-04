@@ -97,7 +97,6 @@ export const useSchedule = () => {
     } catch (err) {
       // 如果是取消错误，不设置错误状态
       if (err instanceof Error && err.name === 'AbortError') {
-        console.log('排班数据请求被取消')
         return
       }
       console.error('获取排班数据失败:', err)
