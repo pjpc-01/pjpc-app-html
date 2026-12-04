@@ -13,7 +13,7 @@ import KineticHeadings from "@/components/motion/KineticHeadings"
  * 真正深色底需要逐页改，暂时不做，免得一换主题整站花掉。
  */
 
-export type ThemeId = "phantom" | "glitch" | "scramble"
+export type ThemeId = "phantom" | "paper" | "glitch" | "scramble"
 
 export type ThemeMeta = {
   id: ThemeId
@@ -33,6 +33,14 @@ export const THEMES: ThemeMeta[] = [
     desc: "原本的中性灰白玻璃质感，最稳、最耐看",
     emoji: "🪟",
     swatch: { bg: "#FAFAFA", primary: "#2E2E2E", accent: "#E5E5E5", text: "#2E2E2E" },
+  },
+  {
+    id: "paper",
+    name: "纸墨台账",
+    nameEn: "Paper Ledger",
+    desc: "暖灰纸底 + 墨色字 + 发丝线表格，像一份干净的台账；金额等宽右对齐",
+    emoji: "📜",
+    swatch: { bg: "#F8F8F7", primary: "#1E2126", accent: "#0F766E", text: "#1E2126" },
   },
   {
     id: "glitch",
@@ -81,7 +89,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     let saved = "phantom" as ThemeId
     try {
       const v = localStorage.getItem(STORAGE_KEY)
-      if (v === "glitch" || v === "scramble" || v === "phantom") saved = v
+      if (v === "glitch" || v === "scramble" || v === "phantom" || v === "paper") saved = v
     } catch { /* 隐私模式读不到就用默认 */ }
     setThemeState(saved)
     applyTheme(saved)

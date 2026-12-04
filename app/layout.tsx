@@ -59,7 +59,7 @@ export default function RootLayout({
         {/* 主题：在首帧前就把 data-theme 设好，避免打开页面先闪一下默认配色 */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('pjpc_theme');if(t==='glitch'||t==='scramble'){document.documentElement.dataset.theme=t;}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('pjpc_theme');if(t==='glitch'||t==='scramble'||t==='paper'){document.documentElement.dataset.theme=t;}}catch(e){}})();`,
           }}
         />
       </head>

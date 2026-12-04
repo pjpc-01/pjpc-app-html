@@ -74,12 +74,20 @@
     - 状态徽章「已发出」和「已缴费」都是深色实心，语义分不开 → 徽章配色规则要定
     - 统计卡与列表仍有卡片堆叠感 → 纸墨下应压成台账分栏
     - 「列表 / 按学生」下方有个孤立小字形，待查是什么元素
-- [ ] **2. 写 `[data-theme="paper"]` 主题块**（`app/globals.css`）
-  - [ ] 变量层（上面那批色值）
-  - [ ] 写死类名覆盖（`bg-white` / `bg-gray-*` / `text-gray-*` / 蓝色系 / `border-gray-*`）
-  - [ ] 玻璃收窄（`.glass-body` 去 `backdrop-filter`，侧栏/弹层保留）
-  - [ ] 表格质感：发丝线 + 斑马 + `tabular-nums` 金额右对齐
-- [ ] **3. 设为默认**：`theme-context.tsx` 默认走 paper；旧皮改名「经典玻璃」保留可选
+- [x] **2. 写 `[data-theme="paper"]` 主题块**（`app/globals.css`，2026-12-04 完成）
+  - [x] 变量层（上面那批色值）
+  - [x] 写死类名覆盖（`bg-white` / `bg-gray-*` / `text-gray-*` / 蓝色系 / `border-gray-*`）
+  - [x] 玻璃收窄（`.glass-body` 去 `backdrop-filter`，侧栏/弹层保留）
+  - [x] 表格质感：发丝线 + 斑马
+  - [x] `theme-context.tsx` 加 `paper`（纸墨台账 / Paper Ledger）+ `layout.tsx` 首帧脚本白名单
+  - [x] `KineticHeadings` 对 paper 早退（跟幽灵玻璃一样不搞文字乱码）
+  - [x] 现在可以在 **设置 → 主题** 或 **我的账号** 里直接选到它（默认仍是幽灵玻璃）
+- [x] **2b. 样张评审修掉的四条**（2026-12-04）
+  - [x] 发票表金额列右对齐 + `tabular-nums`（`InvoiceList.tsx` 表头与单元格）
+  - [x] 徽章语义：`已发出` 改浅灰（secondary），`已缴费` 保持墨黑，两个不再长得一样
+  - [x] 页头 390 挤压：外层 `flex-wrap` + 标题 `whitespace-nowrap`（实测 390 下一行 36px 高）
+  - [x] 「反引号孤立字形」查清：是「发票列表」卡片标题前的 24×24 图标，不是残留字符，无需改
+- [ ] **3. 设为默认**（**等老板一句话**）：`theme-context.tsx` 默认值改 `paper`；幽灵玻璃改名「经典玻璃」保留可选
 - [ ] **4. 家长端容器变量覆盖**（不是主题）
 - [ ] **5. 动效**（只这四件）
   - [ ] 金额数字滚动 220ms
