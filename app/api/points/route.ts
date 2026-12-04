@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
 
     if (mode === 'direct' && student_id) {
       // 直接查学生
-      const sRes = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${student_id}`, { token: token }).then(r => r.json())
+      const sRes = await pbFetchRaw(`/api/collections/students/records/${student_id}`, { token: token }).then(r => r.json())
       if (!sRes.id) return NextResponse.json({ error: '学生不存在' }, { status: 404 })
       student = sRes
     } else if (card_uid) {
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
       const variants = generateIdentifierVariants(card_uid)
       let card: any = null
       for (const v of variants.all) {
-        const cardRes = await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records?perPage=1&expand=studentId&filter=${encodeURIComponent(`card_uid="${pbEsc(v)}"`)}`, { token: token }).then(r => r.json())
+        const cardRes = await pbFetchRaw(`/api/collections/nfc_cards/records?perPage=1&expand=studentId&filter=${encodeURIComponent(`card_uid="${pbEsc(v)}"`)}`, { token: token }).then(r => r.json())
         if (cardRes.items?.length) {
           card = cardRes.items[0]
           break
@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const limit = parseInt(searchParams.get('limit') || '50')
 
-    const res = await pbFetchRaw(`${PB_URL}/api/collections/students/records?perPage=${limit}&sort=-points&filter=points_enabled!=false%26%26status%3D%22active%22&fields=id,name,points,center,grade,student_id,avatar,title,title_icon`, { token: token }).then(r => r.json())
+    const res = await pbFetchRaw(`/api/collections/students/records?perPage=${limit}&sort=-points&filter=points_enabled!=false%26%26status%3D%22active%22&fields=id,name,points,center,grade,student_id,avatar,title,title_icon`, { token: token }).then(r => r.json())
 
     return NextResponse.json({
       success: true,

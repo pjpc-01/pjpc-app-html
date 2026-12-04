@@ -33,13 +33,13 @@ export async function GET(request: NextRequest) {
         if (filter) params.set('filter', `${filter} && points_enabled!=false && ${baseFilter}`)
         else params.set('filter', `points_enabled!=false && ${baseFilter}`)
 
-        const res = await pbFetchRaw(`${PB_URL}/api/collections/students/records?${params}`, { token: token }).then(r => r.json())
+        const res = await pbFetchRaw(`/api/collections/students/records?${params}`, { token: token }).then(r => r.json())
 
         // Get total count
         const countParams = new URLSearchParams({ perPage: '1' })
         if (filter) countParams.set('filter', `${filter} && ${baseFilter}`)
         else countParams.set('filter', baseFilter)
-        const countRes = await pbFetchRaw(`${PB_URL}/api/collections/students/records?${countParams}`, { token: token }).then(r => r.json())
+        const countRes = await pbFetchRaw(`/api/collections/students/records?${countParams}`, { token: token }).then(r => r.json())
 
     return NextResponse.json({
       success: true,

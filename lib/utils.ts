@@ -145,7 +145,6 @@ export class PerformanceMonitor {
     return () => {
       const duration = performance.now() - start
       this.recordMetric(label, duration)
-      console.log(`${label}: ${duration.toFixed(2)}ms`)
     }
   }
 
@@ -634,7 +633,6 @@ export const defaultInvoiceDates = (base: Date = new Date()): { issueDate: strin
     dueDate: fmt(new Date(base.getFullYear(), base.getMonth() + 1, 7)),
   }
 }
-
 
 /**
  * 学生头像 URL —— students.avatar 字段只存文件名（如 333195832626_xxx.jpeg），

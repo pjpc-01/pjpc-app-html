@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: '缺少 student_id' }, { status: 400 })
     }
 
-    const studentRes = await pbFetchRaw(`${PB_URL}/api/collections/students/records/${studentId}`, { token: token })
+    const studentRes = await pbFetchRaw(`/api/collections/students/records/${studentId}`, { token: token })
     if (!studentRes.ok) {
       return NextResponse.json({ error: '学生不存在' }, { status: 404 })
     }

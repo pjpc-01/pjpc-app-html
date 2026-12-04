@@ -32,6 +32,8 @@ google-service-account.json
 pb_data/
 pocketbase.exe
 pocketbase
+# 运行时二进制：本地要在，但不进版本库（31 MB，且每次升级都变）
+pocketbase-*
 
 # IDE
 .vscode/

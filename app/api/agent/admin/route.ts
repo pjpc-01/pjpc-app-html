@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
     const meta = { path, method, reason, before: summarize(before), after: summarize(data) }
 
     // 审计：和 /api/agent/actions 用同一张表，user_name 固定 principal-agent
-    pbFetchRaw(`${PB_URL}/api/collections/audit_logs/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'agent:admin_api', description: desc, metadata: meta, user_name: 'principal-agent' }), token: token }).catch(() => {})
+    pbFetchRaw(`/api/collections/audit_logs/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'agent:admin_api', description: desc, metadata: meta, user_name: 'principal-agent' }), token: token }).catch(() => {})
 
     // 汇报留痕：20:00 汇总读的就是这个文件
     ;(async () => {

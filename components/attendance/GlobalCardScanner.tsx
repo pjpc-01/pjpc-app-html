@@ -67,7 +67,6 @@ export default function GlobalCardScanner() {
     // 学生自助刷卡页：刷卡只用于识别学生（显示其资料），不记录考勤打卡
     const isKioskPage = pathname === "/student-kiosk"
     const isIdentifyPage = isPointsPage || isKioskPage
-    console.log(`💳 [读卡器] 检测到卡号: ${cardId} ${isIdentifyPage ? "(识别模式)" : "(考勤模式)"}`)
     show("loading", `读取卡号: ${cardId}`)
 
     try {
@@ -114,7 +113,6 @@ export default function GlobalCardScanner() {
       }
 
       show("success", `🎉 ${chkData.action}成功`, person.name)
-      console.log(`💳 [考勤] ${chkData.action}成功: ${person.name}`)
       window.dispatchEvent(new CustomEvent("pjpc:attendance-updated"))
       // 同机其他标签页收不到 window 事件，用 localStorage 戳一下（storage 事件只在别的标签页触发）
       try { localStorage.setItem("pjpc:attendance-updated", String(Date.now())) } catch {}
@@ -146,7 +144,6 @@ export default function GlobalCardScanner() {
     }
 
     document.addEventListener("keydown", onKey)
-    console.log("💳 [全局考勤读卡器] ✅ 已启动 (USB 刷卡=打卡)")
     return () => document.removeEventListener("keydown", onKey)
   }, [handleCard, user, pathname])
 

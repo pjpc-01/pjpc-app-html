@@ -69,7 +69,6 @@ export async function PUT(request: NextRequest) {
     }
     
     const proxyUrl = `http://127.0.0.1:3001/api/pocketbase-proxy/api/collections/students/records/${id}`
-    console.log('PUT student:', id, 'keys:', Object.keys(studentData))
     
     const response = await fetch(proxyUrl, {
       method: 'PATCH',
@@ -78,7 +77,6 @@ export async function PUT(request: NextRequest) {
     })
     
     const respText = await response.text()
-    console.log('PB response:', response.status, respText.substring(0, 200))
     
     if (!response.ok) {
       return NextResponse.json({ success: false, error: `PB: ${respText}` }, { status: response.status })

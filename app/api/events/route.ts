@@ -2,7 +2,6 @@ import { NextRequest } from 'next/server'
 import { registerSSEConnection, removeSSEConnection, checkForUpdates } from '@/lib/sse-broadcast'
 
 export async function GET(request: NextRequest) {
-  console.log('[SSE] 新客户端连接')
   
   // 创建Server-Sent Events流
   const stream = new ReadableStream({
@@ -13,7 +12,6 @@ export async function GET(request: NextRequest) {
         controller.close()
         return
       }
-      console.log('[SSE] 客户端连接成功')
       
       // 发送连接确认
       const connectData = {
@@ -30,7 +28,6 @@ export async function GET(request: NextRequest) {
       const cleanup = () => {
         removeSSEConnection(controller)
         controller.close()
-        console.log('[SSE] 连接已关闭')
       }
       
       // 监听客户端断开

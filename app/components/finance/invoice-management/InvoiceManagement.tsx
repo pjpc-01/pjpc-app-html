@@ -297,8 +297,6 @@ Prospek Cemerlang`,
   // Event handlers
   const handleDownloadInvoice = async (invoice: any) => {
     try {
-      console.log('📄 PDF Download - invoice:', { id: invoice.id, studentName: invoice.studentName, itemsCount: invoice.items?.length, items: invoice.items, totalAmount: invoice.totalAmount })
-      console.log('📄 PDF Download - pdfOptions:', { schoolName: pdfOptions.schoolName, primaryColor: pdfOptions.primaryColor, bankName: pdfOptions.bankName })
       await downloadInvoicePDF(invoice, getPresetForInvoice(invoice))
     } catch (error) {
       console.error('Failed to download invoice:', error)
@@ -1056,8 +1054,6 @@ Prospek Cemerlang`,
           setIsCreateInvoiceDialogOpen(false)
         }}
       />
-
-
 
       {/* Settings Dialog */}
       <Dialog open={isSettingsDialogOpen} onOpenChange={setIsSettingsDialogOpen}>

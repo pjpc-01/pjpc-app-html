@@ -54,6 +54,14 @@ export type BuiltInvoice = {
   prepayDiscount: number
   /** 应收总额 = 明细合计 */
   total: number
+  /**
+   * 折扣设定可疑时的说明（折扣率 > 100%、或折扣 ≥ 学费）。
+   *
+   * 有值就说明「照这样开出来的票是 0 元 / 完全不收钱」——调用方不许静默当成正常票，
+   * 要么跳过并把它报出来，要么让人先核。2026-12 潘晴 Jess 的 discount=110 配
+   * discount_type=percent（本意是 RM110）就是这么被当成 110% 的。
+   */
+  warning?: string
 }
 
 const isOneTime = (t?: string) => t === 'one-time' || t === 'annual'
@@ -93,9 +101,17 @@ export function buildInvoiceLines(input: BuildInvoiceLinesInput): BuiltInvoice {
 
   // 2. 学生折扣
   let discountAmount = 0
+  let warning: string | undefined
   const disc = Number(discount) || 0
+  const isPercent = (discountType || 'amount') === 'percent'
   if (disc > 0) {
     discountAmount = discountValueOf(subtotal, disc, discountType || 'amount')
+    if (isPercent && disc > 100) {
+      // 110% 这种一定是「把金额填进了百分比框」，不能当成全额折免
+      warning = `折扣填成 ${disc}%（超过 100%），疑似把金额当成了百分比`
+    } else if (subtotal > 0 && discountAmount >= subtotal) {
+      warning = `折扣 RM${discountAmount.toFixed(2)} ≥ 学费 RM${subtotal.toFixed(2)}，会把票面抵成 0`
+    }
     if (discountAmount > 0) {
       items.push({
         name: (discountType || 'amount') === 'percent' ? `学生折扣 (${disc}%)` : '学生折扣',
@@ -123,7 +139,7 @@ export function buildInvoiceLines(input: BuildInvoiceLinesInput): BuiltInvoice {
     }
   }
 
-  return { items, subtotal, discountAmount, prepayDiscount, total: sumLines(items) }
+  return { items, subtotal, discountAmount, prepayDiscount, total: sumLines(items), warning }
 }
 
 /**

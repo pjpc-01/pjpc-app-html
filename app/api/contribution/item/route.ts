@@ -84,7 +84,7 @@ export async function DELETE(request: NextRequest) {
       refunded = await refundItemContributions(token, id, `物品「${item.name || ''}」未完成已删除`, gate.session.name || 'system')
     }
 
-    const r = await pbFetchRaw(`${PB_URL}/api/collections/${collection}/records/${id}`, { method: 'DELETE', token: token })
+    const r = await pbFetchRaw(`/api/collections/${collection}/records/${id}`, { method: 'DELETE', token: token })
     if (!r.ok && r.status !== 204) {
       const t = await r.text().catch(() => '')
       return NextResponse.json({ success: false, error: `删除失败（${r.status}）${t.slice(0, 80)}` }, { status: 500 })
@@ -128,7 +128,7 @@ export async function PATCH(request: NextRequest) {
 
     if (action === 'close') {
       const refunded = await refundItemContributions(token, id, `物品「${item.name || ''}」已下架`, gate.session.name || 'system')
-      const r = await pbFetchRaw(`${PB_URL}/api/collections/contribution_items/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'closed', current_points: 0 }), token: token })
+      const r = await pbFetchRaw(`/api/collections/contribution_items/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'closed', current_points: 0 }), token: token })
       if (!r.ok) throw new Error(`下架失败（${r.status}）`)
       return NextResponse.json({ success: true, action, refunded })
     }
@@ -140,7 +140,7 @@ export async function PATCH(request: NextRequest) {
         received_by: gate.session.name || gate.session.role || '',
         received_note: String(body.note || '').slice(0, 300),
       }
-      const rr = await pbFetchRaw(`${PB_URL}/api/collections/contribution_items/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), token: token })
+      const rr = await pbFetchRaw(`/api/collections/contribution_items/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), token: token })
       if (!rr.ok) throw new Error(`记录领取失败（${rr.status}）`)
       return NextResponse.json({ success: true, action, received: payload })
     }
@@ -164,13 +164,13 @@ export async function PATCH(request: NextRequest) {
           error: '这个物品完成时已经把贡献积分入账了，退回会重复发分。要重开请新建一个物品。',
         }, { status: 409 })
       }
-      const rr = await pbFetchRaw(`${PB_URL}/api/collections/contribution_items/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'active' }), token: token })
+      const rr = await pbFetchRaw(`/api/collections/contribution_items/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'active' }), token: token })
       if (!rr.ok) throw new Error(`退回失败（${rr.status}）`)
       return NextResponse.json({ success: true, action, status: 'active' })
     }
 
     // complete
-    const r = await pbFetchRaw(`${PB_URL}/api/collections/contribution_items/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'achieved' }), token: token })
+    const r = await pbFetchRaw(`/api/collections/contribution_items/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'achieved' }), token: token })
     if (!r.ok) throw new Error(`标记完成失败（${r.status}）`)
     const released = await releaseItemContributions(token, id, gate.session.name || 'system')
     return NextResponse.json({ success: true, action, released })

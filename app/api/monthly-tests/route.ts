@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     const token = await getAdminToken()
     const H = { Authorization: token }
     const get = async (path: string) => {
-      const r = await fetch(`${PB_URL}/api/collections/${path}`, { headers: H, cache: 'no-store' })
+      const r = await pbFetchRaw(`/api/collections/${path}`, { token: token })
       return r.ok ? r.json() : { items: [] }
     }
 
@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
     const H = { 'Content-Type': 'application/json', Authorization: token }
 
     // 现有记录：同一学生+科目 → id，用来覆盖而不是新增
-    const existing = await pbFetchRaw(`${PB_URL}/api/collections/monthly_test_scores/records?perPage=1000&filter=${encodeURIComponent(`year=${year} && month=${month}`)}`, { token: token }).then((r) => (r.ok ? r.json() : { items: [] }))
+    const existing = await pbFetchRaw(`/api/collections/monthly_test_scores/records?perPage=1000&filter=${encodeURIComponent(`year=${year} && month=${month}`)}`, { token: token }).then((r) => (r.ok ? r.json() : { items: [] }))
     const key = (sid: string, subject: string) => `${sid}|${subject}`
     const idMap = new Map<string, string>()
     for (const x of existing.items || []) idMap.set(key(String(x.studentId), String(x.subject)), x.id)
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
       if (empty) {
         // 清空 = 删掉这条
         if (existId) {
-          await pbFetchRaw(`${PB_URL}/api/collections/monthly_test_scores/records/${existId}`, { method: 'DELETE', token: token })
+          await pbFetchRaw(`/api/collections/monthly_test_scores/records/${existId}`, { method: 'DELETE', token: token })
           removed++
         }
         continue

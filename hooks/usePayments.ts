@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { fetchSecureData, createRecord, updateRecord, deleteRecord } from '@/lib/secure-api-client'
 import { Invoice } from '@/lib/pocketbase-schema'
+import { deriveInvoiceStatus } from '@/lib/invoice-status'
 
 export interface Payment {
   id: string
@@ -77,10 +78,9 @@ export const usePayments = () => {
         .filter(p => p.status !== 'failed' && p.status !== 'refunded')
         .reduce((s, p) => s + (Number(p.amount) || 0), 0)
       const face = Number(inv.totalAmount || 0)
-      let status = inv.status
-      if (paid >= face - 0.01 && face > 0) status = 'paid'
-      else if (paid > 0) status = 'partially_paid'
-      else if (['paid', 'partially_paid'].includes(inv.status)) status = 'issued'
+      // 状态怎么算只有一处：lib/invoice-status.deriveInvoiceStatus
+      // （PB hook 是它的镜像，两边要一起改）
+      const status = deriveInvoiceStatus({ face, paid, current: String(inv.status || '') })
       if (status !== inv.status) await updateRecord('invoices', invoiceId, { status })
 
       // 多收的钱要有落点：超出票面部分记成 student_credits（下期自动抵扣）

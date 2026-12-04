@@ -68,17 +68,13 @@ export async function PATCH(request: NextRequest) {
     if (body.action === 'mark_seen') {
       const res = await computeEarned(token, sid)
       if (!res) return NextResponse.json({ success: false, error: '找不到学生资料' }, { status: 404 })
-      const r = await fetch(`${PB_URL}/api/collections/students/records/${sid}`, {
-        method: 'PATCH', headers: H, body: JSON.stringify({ achievements_seen: [...res.earned] }),
-      })
+      const r = await pbFetchRaw(`/api/collections/students/records/${sid}`, { method: 'PATCH', token: token, body: { achievements_seen: [...res.earned] } })
       return NextResponse.json({ success: r.ok, seen: [...res.earned] })
     }
 
     const code = String(body.code || '')
     if (!code) {
-      const r = await fetch(`${PB_URL}/api/collections/students/records/${sid}`, {
-        method: 'PATCH', headers: H, body: JSON.stringify({ title: '', title_icon: '' }),
-      })
+      const r = await pbFetchRaw(`/api/collections/students/records/${sid}`, { method: 'PATCH', token: token, body: { title: '', title_icon: '' } })
       return NextResponse.json({ success: r.ok, title: '', title_icon: '' })
     }
 
@@ -90,9 +86,7 @@ export async function PATCH(request: NextRequest) {
     if (!res) return NextResponse.json({ success: false, error: '找不到学生资料' }, { status: 404 })
     if (!res.earned.has(code)) return NextResponse.json({ success: false, error: '这个成就还没解锁' }, { status: 403 })
 
-    const r = await fetch(`${PB_URL}/api/collections/students/records/${sid}`, {
-      method: 'PATCH', headers: H, body: JSON.stringify({ title: ach.name, title_icon: ach.icon || '' }),
-    })
+    const r = await pbFetchRaw(`/api/collections/students/records/${sid}`, { method: 'PATCH', token: token, body: { title: ach.name, title_icon: ach.icon || '' } })
     if (!r.ok) throw new Error('设置失败')
     return NextResponse.json({ success: true, title: ach.name, title_icon: ach.icon || '' })
   } catch (e) {

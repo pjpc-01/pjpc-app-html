@@ -6,12 +6,10 @@ export const dynamic = 'force-static'
 
 export async function GET(request: NextRequest) {
   try {
-    console.log('🔍 检查PocketBase连接状态...')
     
     const connectionStatus = await checkPocketBaseConnection()
     
     if (connectionStatus.connected) {
-      console.log('✅ PocketBase连接正常:', connectionStatus.url)
       return NextResponse.json({
         status: 'healthy',
         connected: true,
@@ -19,7 +17,6 @@ export async function GET(request: NextRequest) {
         timestamp: new Date().toISOString()
       })
     } else {
-      console.log('❌ PocketBase连接失败:', connectionStatus.error)
       return NextResponse.json({
         status: 'unhealthy',
         connected: false,

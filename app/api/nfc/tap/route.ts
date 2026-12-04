@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     const filter = encodeURIComponent(`(${cardFilters}) || (${nfcFilters})`)
 
     // 1. Look up NFC card
-    const cardRes = await pbFetchRaw(`${PB_URL}/api/collections/nfc_cards/records?perPage=1&expand=studentId,teacherId&filter=${filter}`, { token: token })
+    const cardRes = await pbFetchRaw(`/api/collections/nfc_cards/records?perPage=1&expand=studentId,teacherId&filter=${filter}`, { token: token })
     const cardData = await cardRes.json()
 
     if (!cardData.items || cardData.items.length === 0) {

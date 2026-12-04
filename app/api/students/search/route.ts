@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     const escaped = q.replace(/'/g, "\\'")
     const filter = `(name~'${escaped}' || student_id~'${escaped}') && status='active' && points_enabled!=false`
     
-    const res = await pbFetchRaw(`${PB_URL}/api/collections/students/records?filter=${encodeURIComponent(filter)}&perPage=20&sort=name`, { token: token })
+    const res = await pbFetchRaw(`/api/collections/students/records?filter=${encodeURIComponent(filter)}&perPage=20&sort=name`, { token: token })
     if (!res.ok) {
       return NextResponse.json({ students: [] })
     }

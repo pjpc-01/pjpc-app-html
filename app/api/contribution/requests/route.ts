@@ -31,14 +31,12 @@ export async function PATCH(request: NextRequest) {
     const token = await getAdminToken()
     const H = { 'Content-Type': 'application/json', Authorization: token }
 
-    const rRes = await pbFetchRaw(`${PB_URL}/api/collections/reward_redemptions/records/${encodeURIComponent(id)}`, { token: token })
+    const rRes = await pbFetchRaw(`/api/collections/reward_redemptions/records/${encodeURIComponent(id)}`, { token: token })
     if (!rRes.ok) return NextResponse.json({ success: false, error: '找不到这个申请' }, { status: 404 })
     const rec = await rRes.json()
     if (rec.status === 'delivered') return NextResponse.json({ success: false, error: '这个已经领走了' }, { status: 400 })
 
-    const u = await fetch(`${PB_URL}/api/collections/reward_redemptions/records/${encodeURIComponent(id)}`, {
-      method: 'PATCH', headers: H, body: JSON.stringify({ status }),
-    })
+    const u = await pbFetchRaw(`/api/collections/reward_redemptions/records/${encodeURIComponent(id)}`, { method: 'PATCH', token: token, body: { status } })
     if (!u.ok) return NextResponse.json({ success: false, error: '更新失败' }, { status: 500 })
 
     // 贡献积分：批准时扣，从已批改回拒绝时退
@@ -71,14 +69,12 @@ export async function PATCH(request: NextRequest) {
 
     // 批准时扣库存
     if (status === 'approved' && rec.item) {
-      const iRes = await pbFetchRaw(`${PB_URL}/api/collections/reward_items/records/${encodeURIComponent(rec.item)}`, { token: token })
+      const iRes = await pbFetchRaw(`/api/collections/reward_items/records/${encodeURIComponent(rec.item)}`, { token: token })
       if (iRes.ok) {
         const item = await iRes.json()
         if (item.stock !== undefined && item.stock !== null) {
           const next = Math.max(0, Number(item.stock) - 1)
-          await fetch(`${PB_URL}/api/collections/reward_items/records/${encodeURIComponent(rec.item)}`, {
-            method: 'PATCH', headers: H, body: JSON.stringify({ stock: next }),
-          }).catch(() => {})
+          await pbFetchRaw(`/api/collections/reward_items/records/${encodeURIComponent(rec.item)}`, { method: 'PATCH', token: token, body: { stock: next } }).catch(() => {})
         }
       }
     }

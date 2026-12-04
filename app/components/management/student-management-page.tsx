@@ -94,7 +94,6 @@ const studentAvatarUrl = (st: any): string | undefined => {
   return withThumb(`/api/pocketbase-proxy/api/files/students/${st.id}/${f}`, '100x100')
 }
 
-
 interface FilterState {
   // 基本信息筛选
   searchTerm: string
@@ -545,7 +544,6 @@ export default function StudentManagementPage() {
   }
 
   const clearFilters = () => {
-    console.log('🔍 清除筛选条件...')
     const clearedFilters: FilterState = {
       searchTerm: "",
       selectedGrade: "all",
@@ -567,7 +565,6 @@ export default function StudentManagementPage() {
       dateRange: { from: undefined, to: undefined },
       quickFilters: []
     }
-    console.log('🔍 清除后的筛选条件:', clearedFilters)
     setFilters(clearedFilters)
     setCurrentPage(1)
   }

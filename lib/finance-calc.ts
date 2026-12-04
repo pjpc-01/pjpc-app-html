@@ -60,6 +60,9 @@ export type ItemDiscountRule = { value: number | string; type?: 'amount' | 'perc
  * 为什么要展开而不是改 amount：全站的总额/小计/PDF/报表都是「明细相加、折扣写成负数行」，
  * 展开后所有下游一行都不用改，也不会出现「明细 100 却收 80」这种对不上的账。
  * 规则按项目名匹配（同名项目套同一条规则）。整单折扣仍然单独一层，走 discountValueOf。
+ *
+ * ⚠️ 契约：每行的 `amount` 必须是**这一行的合计**（单价 × 数量已经乘好），`quantity` 只用于显示。
+ * 折扣按 amount 算；若传进来的 amount 还是单价、数量另放，这里的百分比折扣会少算数量倍。
  */
 export function applyItemDiscounts(
   lines: MoneyLine[] | null | undefined,

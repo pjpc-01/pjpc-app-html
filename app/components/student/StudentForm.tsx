@@ -146,9 +146,6 @@ export default function StudentForm({
 
   useEffect(() => {
     if (student) {
-      console.log('编辑学生数据:', student)
-      console.log('学生serviceType:', student.serviceType)
-      console.log('学生学号:', student.student_id)
       
       setFormData({
         student_name: student.student_name || '',
@@ -319,7 +316,6 @@ export default function StudentForm({
       // Pass the actual File object if a new avatar was selected
       if (avatarFile) cleanData._avatarFile = avatarFile
       
-      console.log('StudentForm 提交的数据:', cleanData)
       await onSubmit(cleanData)
       onOpenChange(false)
     } catch (error: unknown) {
@@ -397,8 +393,6 @@ export default function StudentForm({
       return ''
     }
 
-    console.log(`生成学号 - 中心: ${center}, 性别: ${gender}, 服务类型: ${serviceType}, 前缀: ${prefix}`)
-
     // 获取该中心已存在的学号
     const existingIds = existingStudents
       .filter(s => s.center === center && s.student_id?.startsWith(prefix))
@@ -407,8 +401,6 @@ export default function StudentForm({
         return num
       })
       .sort((a, b) => a - b)
-
-    console.log(`该中心(${center})已存在的${prefix}开头学号:`, existingIds)
 
     // 找到下一个可用的编号
     let nextNumber = 1
@@ -421,7 +413,6 @@ export default function StudentForm({
     }
 
     const newStudentId = `${prefix}${nextNumber}`
-    console.log(`生成的新学号: ${newStudentId}`)
     return newStudentId
   }, [formData.gender, formData.serviceType, formData.center, existingStudents])
 
@@ -437,20 +428,17 @@ export default function StudentForm({
     // 跳过初始加载的自动生成 — 学号留空让用户手动输入
     if (isInitialLoad.current) {
       isInitialLoad.current = false
-      console.log('初始加载，跳过学号自动生成')
       return
     }
     
     if (!isEditing && formData.gender && formData.serviceType && formData.center) {
       // 如果已经生成过学号，则跳过
       if (hasGeneratedStudentId.current) {
-        console.log('学号已经生成过，跳过自动生成')
         return
       }
       
       // ⚠️ 等待学生数据加载完成才生成学号，避免重复
       if (!existingStudents || existingStudents.length === 0) {
-        console.log('学生数据未加载完成，等待...')
         return
       }
       
@@ -463,7 +451,6 @@ export default function StudentForm({
       generateTimeoutRef.current = setTimeout(() => {
         const newStudentId = generateStudentId()
         if (newStudentId) {
-          console.log('用户更改后自动生成学号:', newStudentId)
           setFormData(prev => ({ ...prev, student_id: newStudentId }))
           hasGeneratedStudentId.current = true
         }
@@ -489,7 +476,6 @@ export default function StudentForm({
     // 年级计算：当前年份 - 出生年份
     const grade = currentYear - birthYear
     
-    console.log(`年级计算: ${currentYear} - ${birthYear} = ${grade}${isPeralihan ? ' (Peralihan)' : ''}`)
     
     let result = ''
     // 根据马来西亚教育体系标准计算年级
@@ -520,7 +506,6 @@ export default function StudentForm({
       if (formData.is_peralihan && PERALIHAN_SHIFT_FROM[grade]) {
         grade = PERALIHAN_SHIFT_FROM[grade]
       }
-      console.log(`出生日期: ${formData.dob}, 计算年级: ${grade}`)
       setFormData(prev => ({ ...prev, standard: grade }))
     }
   }, [formData.dob, formData.is_peralihan])
@@ -635,7 +620,6 @@ export default function StudentForm({
                             const newStudentId = generateStudentId()
                             setFormData(prev => ({ ...prev, student_id: newStudentId }))
                             hasGeneratedStudentId.current = true
-                            console.log('手动生成学号:', newStudentId)
                           } else {
                             alert(t("请先选择性别、服务类型和中心"))
                           }

@@ -9,7 +9,6 @@ export async function authenticateAdmin(pb: any): Promise<void> {
   const adminEmail = PB_ADMIN_EMAIL
   const adminPassword = PB_ADMIN_PASSWORD
   
-  console.log('🔐 使用fetch直接进行管理员认证')
   
   try {
     // 直接使用fetch调用admin auth API，避免SDK版本兼容问题
@@ -29,7 +28,6 @@ export async function authenticateAdmin(pb: any): Promise<void> {
     
     // 手动设置PB实例的auth store
     pb.authStore.save(data.token || data.token, data.admin)
-    console.log('✅ 管理员认证成功')
   } catch (error) {
     console.error('❌ 管理员认证失败:', error)
     throw new Error('管理员认证失败，请检查凭据是否正确')

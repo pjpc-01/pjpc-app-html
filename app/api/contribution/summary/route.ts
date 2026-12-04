@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     const token = await getAdminToken()
     const H = { Authorization: token }
     const get = async (path: string) => {
-      const r = await fetch(`${PB_URL}/api/collections/${path}`, { headers: H, cache: 'no-store' })
+      const r = await pbFetchRaw(`/api/collections/${path}`, { token: token })
       return r.ok ? r.json() : { items: [] }
     }
 
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
 
     let student: any = null
     if (sid) {
-      const r = await fetch(`${PB_URL}/api/collections/students/records/${encodeURIComponent(sid)}`, { headers: H, cache: 'no-store' })
+      const r = await pbFetchRaw(`/api/collections/students/records/${encodeURIComponent(sid)}`, { token: token })
       if (r.ok) student = await r.json()
     }
 
