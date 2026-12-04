@@ -1,167 +1,235 @@
 "use client"
-import { localDateKey } from '@/lib/date-utils'
 
-import React, { useState, useEffect } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import { useParentPortal } from "@/hooks/useParentPortal"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { AlertCircle, CreditCard, ArrowLeftRight, CheckCircle2, Clock, AlertTriangle } from "lucide-react"
-import { useSearchParams } from "next/navigation"
-import { useLanguage } from "@/contexts/language-context"
-import PageHelpButton from "@/components/help/PageHelpButton"
-import { fetchAllPaged } from '@/lib/paged-client'
+import { fetchAllPaged } from "@/lib/paged-client"
+import { ChevronLeft, Receipt } from "lucide-react"
+import { useLanguage } from "@/contexts/language-context";
 
-const STATUS_MAP: Record<string, { label: string; color: "default" | "secondary" | "destructive" | "outline" }> = {
-  paid: { label: "已付款", color: "default" },
-  partially_paid: { label: "部分付款", color: "secondary" },
-  overdue: { label: "逾期", color: "destructive" },
-  issued: { label: "待付款", color: "outline" },
+/**
+ * 家长缴费页（2026-12-05 简化）
+ *
+ * 以前：卡片列表，一张票一堆按钮，家长看不出「我现在到底欠多少」。
+ * 现在：上面一个数（本月待付）→ 下面按月一张一张 → 底部「对账单」按日期排成一本账，
+ * 每行 日期 / 项目 / 金额 / 余额，跟家长手上那份 PDF 对得上。
+ */
+
+type Inv = {
+  id: string
+  invoiceNumber: string
+  studentId: string
+  period?: string
+  issueDate?: string
+  dueDate?: string
+  totalAmount?: number
+  status?: string
+}
+
+type Pay = { id: string; invoiceId?: string; amount?: number; date?: string; voucher_no?: string }
+
+const money = (n: number) =>
+  n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+const STATUS: Record<string, string> = {
+  paid: "已付款",
+  partially_paid: "部分付款",
+  issued: "待付款",
+  overdue: "逾期",
 }
 
 export default function ParentPaymentsPage() {
-  const { t } = useLanguage()
-  const { children, loading, error: portalError } = useParentPortal()
-  const searchParams = useSearchParams()
-  const childId = searchParams?.get("child")
+  const { t } = useLanguage();
+  const { children, loading, error } = useParentPortal()
+  const [invoices, setInvoices] = useState<Inv[]>([])
+  const [pays, setPays] = useState<Pay[]>([])
+  const [busy, setBusy] = useState(true)
+  const [statement, setStatement] = useState(false)
 
-  const [invoices, setInvoices] = useState<any[]>([])
-  // invoices.paidAmount 这个字段全库是空的，已付金额只能从 payments 明细求和
-  const [paidByInvoice, setPaidByInvoice] = useState<Record<string, number>>({})
-  const [fetching, setFetching] = useState(false)
-
-  const filteredChildren = childId
-    ? children.filter((c) => c.id === childId)
-    : children
+  const ids = children.map((c) => c.id)
+  const key = ids.join(",")
 
   useEffect(() => {
-    if (filteredChildren.length === 0) return
-
-    const fetchInvoices = async () => {
-      setFetching(true)
+    if (!ids.length) { setBusy(false); return }
+    let alive = true
+    ;(async () => {
+      setBusy(true)
       try {
-        // Fetch invoices for all visible children
-        const studentIds = filteredChildren.map((c) => c.id)
-        // 已作废（cancelled）和已删除的票不该出现在家长端
-        const filter = `(${studentIds.map((id) => `studentId='${id}'`).join("||")}) && status!='cancelled' && deleted!=true`
+        const filter = `(${ids.map((id) => `studentId='${id}'`).join("||")}) && status!='cancelled' && deleted!=true`
         const res = await fetch(
-          `/api/pocketbase-proxy/api/collections/invoices/records?perPage=50&sort=-created&filter=${encodeURIComponent(filter)}`
+          `/api/pocketbase-proxy/api/collections/invoices/records?perPage=200&sort=-issueDate&filter=${encodeURIComponent(filter)}`
         )
         const data = await res.json()
-        const list = data?.items || []
+        const list: Inv[] = data?.items || []
+        if (!alive) return
         setInvoices(list)
 
-        // 已付金额：按发票 id 去 payments 汇总（每张票一条，最多 50 张）
-        if (list.length > 0) {
-          const invFilter = list.map((i: any) => `invoiceId='${i.id}'`).join("||")
-          // 真分页：家长票数多时以前的 500 上限会让「已付金额」偏小
-          const payRows = await fetchAllPaged<any>('payments', `filter=${encodeURIComponent(invFilter + "&&deleted!=true")}`).catch(() => [])
-          const sums: Record<string, number> = {}
-          for (const pay of payRows) {
-            const key = pay.invoiceId || pay.invoice
-            if (!key) continue
-            sums[key] = (sums[key] || 0) + Number(pay.amount || 0)
-          }
-          setPaidByInvoice(sums)
-        } else {
-          setPaidByInvoice({})
-        }
-      } catch (e) {
-        console.error("Failed to fetch invoices:", e)
+        if (list.length) {
+          const f = list.map((i) => `invoiceId='${i.id}'`).join("||")
+          const rows = await fetchAllPaged<Pay>("payments", `filter=${encodeURIComponent(f + "&&deleted!=true")}`).catch(() => [])
+          if (alive) setPays(rows)
+        } else if (alive) setPays([])
       } finally {
-        setFetching(false)
+        if (alive) setBusy(false)
       }
+    })()
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  const paidBy = useMemo(() => {
+    const m: Record<string, number> = {}
+    for (const p of pays) {
+      const k = p.invoiceId || ""
+      if (!k) continue
+      m[k] = (m[k] || 0) + Number(p.amount || 0)
+    }
+    return m
+  }, [pays])
+
+  const dueTotal = useMemo(
+    () => invoices.reduce((s, i) => s + Math.max(0, Number(i.totalAmount || 0) - (paidBy[i.id] || 0)), 0),
+    [invoices, paidBy]
+  )
+
+  // 对账单：发票记借方、收款记贷方，按日期排，滚出余额。
+  // 关键：一张票的「多付」金额已经体现在下期票的「上期多收抵扣」那一行里了，
+  // 如果这里再按实收全额减一次，余额就会少算（Ivan 12 月会显示 814 而不是 882）。
+  // 所以每笔收款只抵到该票剩余为止，超出部分在标签里注明「已抵下期」，金额不再重复减。
+  const ledger = useMemo(() => {
+    type Row = { d: string; label: string; debit: number; credit: number }
+    const rows: Row[] = []
+    const remaining: Record<string, number> = {}
+    for (const i of invoices) remaining[i.id] = Number(i.totalAmount || 0)
+
+    for (const i of invoices) {
+      rows.push({
+        d: String(i.issueDate || "").slice(0, 10),
+        label: `${i.period || ""} · ${i.invoiceNumber}`,
+        debit: Number(i.totalAmount || 0),
+        credit: 0,
+      })
     }
 
-    fetchInvoices()
-  }, [filteredChildren])
+    const sortedPays = [...pays].sort((a, b) =>
+      String(a.date || "") < String(b.date || "") ? -1 : String(a.date || "") > String(b.date || "") ? 1 : 0
+    )
+    for (const p of sortedPays) {
+      const k = p.invoiceId || ""
+      const amt = Number(p.amount || 0)
+      const cap = k && k in remaining ? remaining[k] : amt
+      const applied = Math.min(amt, Math.max(0, cap))
+      if (k && k in remaining) remaining[k] = Math.max(0, remaining[k] - applied)
+      const extra = amt - applied
+      rows.push({
+        d: String(p.date || "").slice(0, 10),
+        label:
+          `家长付款${p.voucher_no ? " · " + p.voucher_no : ""}` +
+          (extra > 0.005 ? `（多付 ${money(extra)}，已抵下期）` : ""),
+        debit: 0,
+        credit: applied,
+      })
+    }
 
-  if (loading) {
+    rows.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.credit > 0 ? 1 : -1))
+    let bal = 0
+    return rows.map((r) => { bal += r.debit - r.credit; return { ...r, bal } })
+  }, [invoices, pays])
+
+  if (loading || busy) {
     return (
-      <div className="p-6 space-y-4">
-        <Skeleton className="h-8 w-48" />
-        {[1, 2].map((i) => <Skeleton key={i} className="h-24 w-full" />)}
+      <div className="space-y-3 pt-6">
+        <div className="h-20 animate-pulse rounded-2xl bg-neutral-200/60" />
+        <div className="h-16 animate-pulse rounded-2xl bg-neutral-200/40" />
+        <div className="h-16 animate-pulse rounded-2xl bg-neutral-200/40" />
+      </div>
+    )
+  }
+
+  if (error) return <div className="pt-6 text-[14px] text-neutral-600">{error}</div>
+
+  if (statement) {
+    return (
+      <div className="pt-3">
+        <button type="button" onClick={() => setStatement(false)} className="mb-3 flex items-center gap-1 text-[13px] text-neutral-500">
+          <ChevronLeft className="h-4 w-4" /> {t("返回")}
+        </button>
+        <div className="text-[17px] font-semibold text-neutral-900">{t("对账单")}</div>
+        <div className="mt-1 text-[12px] text-neutral-500">{children.map((c) => c.name).join("、")}</div>
+
+        <div className="mt-4 flex border-b border-neutral-200 pb-2 text-[11px] text-neutral-400">
+          <span className="w-[74px] shrink-0">{t("日期")}</span>
+          <span className="flex-1">{t("项目")}</span>
+          <span className="w-[70px] text-right">{t("金额")}</span>
+          <span className="w-[70px] text-right">{t("余额")}</span>
+        </div>
+
+        {ledger.length === 0 ? (
+          <div className="py-10 text-center text-[13px] text-neutral-400">{t("还没有记录")}</div>
+        ) : (
+          ledger.map((r, idx) => (
+            <div key={idx} className={"flex py-3 text-[12.5px] " + (r.credit > 0 ? "bg-neutral-50/60" : "")}>
+              <span className="w-[74px] shrink-0 text-neutral-400">{r.d ? r.d.slice(5).replace("-", "/") : "—"}</span>
+              <span className="flex-1 pr-2 leading-snug text-neutral-900">{r.label}</span>
+              <span className={"w-[70px] text-right tabular-nums " + (r.credit > 0 ? "text-emerald-700" : "text-neutral-900")}>
+                {r.credit > 0 ? `−${money(r.credit)}` : money(r.debit)}
+              </span>
+              <span className="w-[70px] text-right tabular-nums text-neutral-500">{money(r.bal)}</span>
+            </div>
+          ))
+        )}
       </div>
     )
   }
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
-      <div className="flex items-center gap-2">
-        <h1 className="text-2xl font-bold text-gray-900">{t('finance.payment_records')}</h1>
-        <PageHelpButton title={t('finance.payment_records')} description={t("查看孩子的学费缴纳情况")} />
-      </div>
-      <p className="text-gray-500">{t("查看孩子的学费缴纳情况")}</p>
+    <div className="pt-3">
+      <div className="text-[17px] font-semibold text-neutral-900">{t("缴费")}</div>
 
-      {portalError ? (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{portalError}</AlertDescription>
-        </Alert>
-      ) : fetching ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
-        </div>
-      ) : invoices.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center py-12">
-            <CreditCard className="h-12 w-12 text-gray-300 mb-4" />
-            <p className="text-gray-500">{t("暂无缴费记录")}</p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {invoices.map((inv) => {
-            const student = filteredChildren.find((c) => c.id === inv.studentId)
-            const status = STATUS_MAP[inv.status] || { label: inv.status, color: "outline" }
-            const paid = paidByInvoice[inv.id] || 0
-            const due = Math.max(0, Number(inv.totalAmount || 0) - paid)
+      <div className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
+        <div className="text-[12px] text-neutral-500">{t("还没付")}</div>
+        <div className="mt-1 text-[28px] font-bold tracking-tight text-neutral-900">RM {money(dueTotal)}</div>
+      </div>
+
+      <div className="mt-4 divide-y divide-neutral-100">
+        {invoices.length === 0 ? (
+          <div className="py-10 text-center text-[13px] text-neutral-400">{t("还没有账单")}</div>
+        ) : (
+          invoices.map((i) => {
+            const paid = paidBy[i.id] || 0
+            const due = Math.max(0, Number(i.totalAmount || 0) - paid)
+            const st = STATUS[i.status || ""] || i.status || ""
             return (
-              <Card key={inv.id} className="hover:shadow-sm transition-shadow">
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">{inv.invoiceNumber || `#${inv.id.slice(0, 8)}`}</span>
-                        <Badge variant={status.color}>{status.label}</Badge>
-                      </div>
-                      <div className="text-sm text-gray-500">
-                        {student?.name || "未知学生"} · {new Date(inv.created || inv.date).toLocaleDateString("zh-CN")}
-                      </div>
-                      {(inv.period || inv.dueDate) && (
-                        <div className="flex flex-wrap gap-x-3 text-xs text-gray-500">
-                          {inv.period && <span>{t("账期")} {inv.period}</span>}
-                          {inv.dueDate && (
-                            <span className={due > 0 && String(inv.dueDate).slice(0, 10) < localDateKey() ? "text-red-600" : ""}>
-                              {t("到期")} {String(inv.dueDate).slice(0, 10)}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <div className="whitespace-nowrap text-lg font-bold">
-                        RM {Number(inv.totalAmount || 0).toFixed(2)}
-                      </div>
-                      {paid > 0 && (
-                        <div className="text-xs text-gray-500">
-                          {t("已付 RM")} {paid.toFixed(2)}
-                        </div>
-                      )}
-                      {paid > 0 && due > 0 && (
-                        <div className="text-xs text-orange-600">
-                          {t("未收 RM")} {due.toFixed(2)}
-                        </div>
-                      )}
-                    </div>
+              <div key={i.id} className="py-3.5">
+                <div className="flex items-baseline justify-between">
+                  <div className="text-[13.5px] font-medium text-neutral-900">{i.period || "—"}</div>
+                  <div className={"text-[12px] " + (i.status === "paid" ? "text-emerald-700" : "text-amber-700")}>{st}</div>
+                </div>
+                <div className="mt-1 flex items-baseline justify-between">
+                  <div className="text-[11.5px] text-neutral-500">
+                    {i.invoiceNumber} · {t("到期")} {String(i.dueDate || "").slice(5).replace("-", "/") || "—"}
                   </div>
-                </CardContent>
-              </Card>
+                  <div className="text-[13px] tabular-nums text-neutral-900">
+                    RM {money(Number(i.totalAmount || 0))}
+                  </div>
+                </div>
+                {paid > 0 && due > 0 && (
+                  <div className="mt-0.5 text-right text-[11.5px] text-neutral-500">
+                    {t("已付")} {money(paid)} · {t("还欠")} {money(due)}
+                  </div>
+                )}
+              </div>
             )
-          })}
-        </div>
-      )}
+          })
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setStatement(true)}
+        className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-neutral-900 py-3 text-[13.5px] font-medium text-white active:bg-neutral-800"
+      >
+        <Receipt className="h-4 w-4" /> {t("对账单")}
+      </button>
     </div>
   )
 }

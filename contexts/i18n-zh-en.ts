@@ -3977,4 +3977,13 @@ export const ZH_TO_EN: Record<string, string> = {
   "当前账期": "Current period",
   "欠款": "Outstanding",
   "发票明细": "Invoices",
+  "假期与活动": "Holidays & events",
+  "还没有排期": "Nothing scheduled yet",
+  "您好": "Hello",
+  "打开菜单": "Open menu",
+  "对账单": "Statement",
+  "还没付": "Outstanding",
+  "还没有账单": "No invoices yet",
+  "已付": "Paid",
+  "还欠": "Still due",
 }
