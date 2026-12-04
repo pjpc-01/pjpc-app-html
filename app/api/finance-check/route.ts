@@ -174,6 +174,83 @@ export async function GET(request: NextRequest) {
     const { paidByInvoice, live } = buildIndex(invoices, payments)
     const scoped = period ? live.filter((i) => i.period === period) : live
 
+    // 欠款明细（F-14 / F-15）：按学生汇总「没付完的票」，标出哪张是上月的、有抵扣的还剩多少。
+    // 以前的坑：上月没付只在库里躺着，没有页面汇总，全靠人翻票 —— 9/10/11 月共 13 张、RM3,275.50 悬空。
+    if (view === 'arrears') {
+      const credits = await allRecords('student_credits', token)
+      const creditByStudent = new Map<string, number>()
+      for (const c of credits) {
+        if (c.deleted === true || String(c.status || 'unused') !== 'unused') continue
+        const sid = String(c.studentId || '')
+        if (!sid) continue
+        creditByStudent.set(sid, round2((creditByStudent.get(sid) || 0) + num(c.remaining ?? c.amount)))
+      }
+
+      // 当前账期 = 本月（UTC+8）。不能拿「最新一张票的账期」当当前账期 ——
+      // 库里已经有 2027-01 的预售票，那样 12 月的票全被算成「越期」，整页数字都错。
+      // 只有在本月一张票都还没有时（比如新年度刚开始），才退回用最新票的账期兜底。
+      const periods = Array.from(new Set(live.map((i) => String(i.period || '')))).filter(Boolean).sort()
+      const nowMY = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 7)
+      const current = periods.some((p) => p <= nowMY) ? nowMY : (periods[periods.length - 1] || nowMY)
+
+      const byStudent = new Map<string, any>()
+      for (const i of live) {
+        const paid = paidByInvoice.get(i.id) || 0
+        const due = round2(num(i.totalAmount) - paid)
+        if (due <= 0.5) continue
+        if (period && String(i.period) !== period) continue
+        const sid = String(i.studentId || '')
+        const cur = byStudent.get(sid) || {
+          studentId: sid,
+          student: i.studentName || '',
+          studentNumber: i.studentNumber || '',
+          due: 0,
+          credit: creditByStudent.get(sid) || 0,
+          oldestPeriod: '',
+          invoices: [] as any[],
+        }
+        cur.due = round2(cur.due + due)
+        const p = String(i.period || '')
+        if (!cur.oldestPeriod || p < cur.oldestPeriod) cur.oldestPeriod = p
+        cur.invoices.push({ number: i.invoiceNumber, period: p, due, status: i.status || '' })
+        byStudent.set(sid, cur)
+      }
+
+      const rows = Array.from(byStudent.values()).map((r) => ({
+        ...r,
+        invoices: r.invoices.sort((a: any, b: any) => String(a.period).localeCompare(String(b.period))),
+        overdue: r.oldestPeriod !== '' && r.oldestPeriod < current,
+        months: Array.from(new Set(r.invoices.map((x: any) => x.period))).sort(),
+      })).sort((a, b) => (a.oldestPeriod || '9999').localeCompare(b.oldestPeriod || '9999') || b.due - a.due)
+
+      const byPeriod = new Map<string, { period: string; students: number; due: number }>()
+      for (const r of rows) {
+        for (const inv of r.invoices) {
+          const b = byPeriod.get(inv.period) || { period: inv.period, students: 0, due: 0 }
+          b.students += 1
+          b.due = round2(b.due + inv.due)
+          byPeriod.set(inv.period, b)
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        view,
+        current,
+        rows,
+        count: rows.length,
+        totalDue: round2(rows.reduce((s, r) => s + r.due, 0)),
+        // 越期只算「本月之前那些票」的欠款；不能把有越期的人整笔欠款都算进去（会把本月的钱也算成越期）
+        overdueDue: round2(rows.reduce(
+          (s, r) => s + r.invoices.filter((inv: any) => String(inv.period) < current).reduce((a: number, inv: any) => a + inv.due, 0),
+          0,
+        )),
+        // 全库未用抵扣合计：只算欠款名单里的学生会漏掉「有抵扣但没欠款」的人
+        creditTotal: round2(Array.from(creditByStudent.values()).reduce((s, v) => s + v, 0)),
+        byPeriod: Array.from(byPeriod.values()).sort((a, b) => a.period.localeCompare(b.period)),
+      })
+    }
+
     if (view === 'duplicates') {
       const groups = new Map<string, any[]>()
       for (const i of scoped) {
