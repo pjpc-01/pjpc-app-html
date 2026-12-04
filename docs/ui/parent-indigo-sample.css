@@ -1,0 +1,104 @@
+/* ============================================================================
+   👨‍👩‍👧 家长端（indigo）—— 样张用
+   不是主题：只在家长门户的容器上覆盖变量。老师后台仍是纸墨。
+   色值见 UI-RESTYLE.md；琥珀 #EA580C 只做图形，文字用 #B45309（3.18 不合格）
+   ============================================================================ */
+
+html[data-theme="parent"] {
+  --background: 231 100% 96.7%;      /* #EEF2FF */
+  --foreground: 243 46% 20%;         /* #1E1B4B */
+  --card: 0 0% 100%;
+  --card-foreground: 243 46% 20%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 243 46% 20%;
+
+  --primary: 243 75% 59%;            /* #4F46E5，白字 6.29 */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 231 100% 93%;
+  --secondary-foreground: 243 46% 22%;
+
+  --muted: 231 60% 95%;
+  --muted-foreground: 219 28% 35%;   /* #475569 在 #EEF2FF 上 6.78 */
+  --accent: 231 100% 92%;
+  --accent-foreground: 243 60% 26%;
+  --destructive: 0 62% 44%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 231 55% 85%;
+  --input: 231 55% 85%;
+  --ring: 243 75% 59%;
+
+  --chart-1: 243 75% 59%;
+  --chart-2: 25 90% 48%;
+  --chart-3: 155 45% 34%;
+  --chart-4: 243 40% 40%;
+  --chart-5: 0 62% 44%;
+
+  --radius: 0.875rem;
+
+  --sidebar-background: 0 0% 100%;
+  --sidebar-foreground: 243 40% 26%;
+  --sidebar-primary: 243 75% 59%;
+  --sidebar-accent: 231 100% 94%;
+  --sidebar-accent-foreground: 243 60% 22%;
+  --sidebar-border: 231 55% 88%;
+  --sidebar-ring: 243 75% 59%;
+}
+
+html[data-theme="parent"] .glass-body {
+  background: linear-gradient(180deg, #F8F9FF 0%, #EEF2FF 38%, #E9EDFE 100%);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme="parent"] .glass,
+html[data-theme="parent"] .glass-stat,
+html[data-theme="parent"] .glass-btn,
+html[data-theme="parent"] .glass-strong,
+html[data-theme="parent"] .glass-sidebar {
+  background: hsl(0 0% 100%);
+  border-color: hsl(var(--border));
+  box-shadow: 0 1px 2px rgba(30, 27, 75, 0.08), 0 10px 28px rgba(79, 70, 229, 0.12);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 写死类名：灰 → 靛蓝灰；蓝 → 靛蓝 */
+html[data-theme="parent"] .bg-white { background-color: #FFFFFF !important; }
+html[data-theme="parent"] .bg-gray-50 { background-color: #F7F8FE !important; }
+html[data-theme="parent"] .bg-gray-100 { background-color: #EEF0FB !important; }
+html[data-theme="parent"] .text-gray-400 { color: #6B7280 !important; }
+html[data-theme="parent"] .text-gray-500 { color: #4B5563 !important; }
+html[data-theme="parent"] .text-gray-600 { color: #374151 !important; }
+html[data-theme="parent"] .text-gray-700,
+html[data-theme="parent"] .text-gray-800,
+html[data-theme="parent"] .text-gray-900 { color: hsl(var(--foreground)) !important; }
+html[data-theme="parent"] .border-gray-100,
+html[data-theme="parent"] .border-gray-200 { border-color: hsl(var(--border)) !important; }
+html[data-theme="parent"] .text-blue-500,
+html[data-theme="parent"] .text-blue-600,
+html[data-theme="parent"] .text-indigo-600 { color: #4F46E5 !important; }
+html[data-theme="parent"] .bg-blue-600,
+html[data-theme="parent"] .bg-blue-500,
+html[data-theme="parent"] .bg-indigo-600 { background-color: #4F46E5 !important; }
+
+/* 钱与金额 */
+html[data-theme="parent"] .text-amber-500,
+html[data-theme="parent"] .text-amber-600 { color: #B45309 !important; }
+html[data-theme="parent"] th,
+html[data-theme="parent"] td,
+html[data-theme="parent"] .tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* 家长端：一张票一张卡，边框比后台柔一点 */
+html[data-theme="parent"] .rounded-xl,
+html[data-theme="parent"] .rounded-2xl { border-radius: 0.875rem !important; }
+
+/* 卡片内功能块：靛蓝一档明确，别和底糊在一起 */
+html[data-theme="parent"] .bg-indigo-50,
+html[data-theme="parent"] .bg-blue-50,
+html[data-theme="parent"] .bg-purple-50 { background: #E4E8FF !important; border: 1px solid #D2D8FA !important; }
+/* 小字加深：家长在手机户外看，浅灰会糊 */
+html[data-theme="parent"] .text-gray-400 { color: #5A6076 !important; }
+html[data-theme="parent"] nav a,
+html[data-theme="parent"] nav button { color: #4B5563 !important; }
+html[data-theme="parent"] h1,
+html[data-theme="parent"] h2 { color: hsl(var(--foreground)) !important; }
