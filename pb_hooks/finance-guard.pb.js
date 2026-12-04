@@ -79,3 +79,82 @@ onRecordUpdateRequest((e) => {
   }
   e.next();
 }, "teacher_salary_records")
+
+
+// ── 发票：票号永久锁定；已发/已收钱的票金额锁定（2026-12-04 加）──────────
+//
+// 事故背景（11-27）：凌晨 02:51 一次性把 74 张票号从 202611-xxx 改成 202612-xxx，
+// 其中 INV-202611-102（周旭学，院长手工给了 50% 折扣 RM340）被改成 202612-113；
+// 同日 11:27:40 又跑了一次批量重算，把金额从 340 覆盖回 680 —— 折扣被抹掉。
+// 家长手里拿着旧票号的 PDF，院长的 340 也对不上账。
+// 两次都走管理员令牌，审计的 user_name 是空的，查不出是谁点的。
+//
+// 规则（放在库这一层，任何脚本 / 接口 / agent 都绕不过去）：
+//   1. **票号**：只要不是 draft，就永远不许改 —— 票号印在 PDF 上，改了家长那张就作废。
+//   2. **金额/明细/折扣/账期/开票日**：满足任一条就锁死 ——
+//        a) sent=true 或 sent_at 有值（家长已收到）
+//        b) 已经有一笔非删除的收款
+//        c) 状态是 paid / partially_paid
+//      还没发、也没收过钱的 issued / unpaid 票仍然可以改（院长发现算错了要能修）。
+//   3. 未付款的票要改就先看这里：真要连票号都换，只能先把状态改回 draft（会留审计），
+//      或者由管理员直接在数据库层处理。
+//   允许改的：备注、到期日、状态、sent 标记 —— 这些不影响家长手里那张纸。
+onRecordUpdateRequest((e) => {
+  let block = false;
+  let changed = "";
+  let reason = "";
+  try {
+    const app = e.app || $app;
+    const orig = e.record.original();
+    const prevStatus = String(orig.getString("status") || "");
+    const nextStatus = String(e.record.getString("status") || "");
+    const isDraft = prevStatus === "draft" || prevStatus === "";
+
+    // 1. 票号：非 draft 一律不许改
+    if (String(orig.getString("invoiceNumber") || "") !== String(e.record.getString("invoiceNumber") || "")) {
+      if (!isDraft) { changed = "invoiceNumber"; reason = "cancelled"; }
+    }
+
+    // 2. 金额类字段：已发 / 已收钱 / 已付款才锁
+    if (!changed) {
+      let frozen = false;
+      const wasSent = String(orig.get("sent")) === "true" || String(orig.get("sent_at") || "") !== "";
+      if (wasSent) frozen = true;
+      if (!frozen && (prevStatus === "paid" || prevStatus === "partially_paid")) frozen = true;
+      if (!frozen) {
+        try {
+          const paid = app.findRecordsByFilter(
+            "payments",
+            'invoiceId = "' + e.record.id + '" && deleted != true && status != "failed"',
+            "", 1, 0);
+          if (paid && paid.length) frozen = true;
+        } catch (xP) {}
+      }
+      if (frozen) {
+        const money = ["totalAmount", "amount", "discount", "discountType", "period", "issueDate"];
+        for (let i = 0; i < money.length; i++) {
+          const f = money[i];
+          if (String(orig.get(f)) !== String(e.record.get(f))) { changed = f; break; }
+        }
+        if (!changed) {
+          const b = JSON.stringify(orig.get("items") || []);
+          const a = JSON.stringify(e.record.get("items") || []);
+          if (b !== a) changed = "items";
+        }
+        reason = "sent";
+      }
+    }
+    block = changed !== "";
+  } catch (x1) { block = false; }
+  if (block) {
+    if (reason === "cancelled") {
+      throw new ForbiddenError(
+        "票号不能改：这张票已经开出去了（状态 " + "非草稿" + "），改号会让家长手里那张 PDF 变成废纸。" +
+        "真要换号：先把状态改回「草稿」（这一步会留在审计里）。");
+    }
+    throw new ForbiddenError(
+      "这张票已经发出去 / 已经收过钱，" + changed + " 不能再改。" +
+      "真要改：先确认对应收款怎么处理（退款或转下期抵扣），再由管理员处理；不要直接覆盖金额。");
+  }
+  e.next();
+}, "invoices")
