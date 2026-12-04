@@ -28,6 +28,7 @@ import {
   ClipboardList, User, Calendar, Image, Printer, Search, Layers, X } from "lucide-react"
 import { toast } from "sonner"
 import { useLanguage } from "@/contexts/language-context"
+import { fetchAllPaged } from '@/lib/paged-client'
 
 // ── Constants ──
 const RATING_OPTIONS = ["优秀", "良好", "中等", "待改善"] as const
@@ -248,11 +249,13 @@ async function fetchReport(id: string): Promise<TeachingReport | null> {
 async function fetchReports(opts: { teacherId?: string; grade?: string; q?: string; page?: number; perPage?: number; bin?: boolean } = {}): Promise<{ items: any[]; totalPages: number; totalItems: number }> {
   const { teacherId, grade, q, page = 1, perPage = 15, bin = false } = opts
   // Load ALL matching records, then sort + paginate client-side (PB proxy can't sort by created field)
-  const allUrl = `${API_BASE}/records?perPage=500`
-  const resp = await fetch(allUrl)
-  if (!resp.ok) return { items: [], totalPages: 1, totalItems: 0 }
-  const data = await resp.json()
-  let items = (data.items || []) as any[]
+  // 真分页（以前 perPage=500，报告超过 500 条后列表就少东西）
+  let items: any[] = []
+  try {
+    items = await fetchAllPaged('student_reports', '')
+  } catch {
+    return { items: [], totalPages: 1, totalItems: 0 }
+  }
   
   // Filter deleted/non-deleted
   items = items.filter((r: any) => bin ? r.deleted === true : !r.deleted)
@@ -297,9 +300,8 @@ export default function TeacherTeachingReportPage() {
   // Fetch students directly instead of using useStudents hook
   const [students, setStudents] = useState<any[]>([])
   useEffect(() => {
-    fetch("/api/pocketbase-proxy/api/collections/students/records?perPage=500&sort=name")
-      .then(r => r.json())
-      .then(d => setStudents(d.items || []))
+    fetchAllPaged('students', 'sort=name')
+      .then(rows => setStudents(rows))
       .catch(e => console.error("Failed to load students:", e))
   }, [])
 

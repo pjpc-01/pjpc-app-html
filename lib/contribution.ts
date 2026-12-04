@@ -1,6 +1,7 @@
 import { notify } from '@/lib/notify'
 import { applyPoints } from '@/lib/points'
 import { pbEsc } from '@/lib/pb-filter'
+import { pbListAll } from '@/lib/pb-fetch'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
@@ -91,11 +92,8 @@ export async function pendingRedeemCost(token: string, studentId: string): Promi
 
 /** 某个物品还没结算（还在锁定中）的投入记录 */
 export async function pendingItemContributions(token: string, itemId: string): Promise<any[]> {
-  const d = await pbGet(
-    token,
-    `contribution_logs/records?perPage=500&filter=${encodeURIComponent(`item="${pbEsc(itemId)}" && kind="donate" && status="pending"`)}`
-  )
-  return d.items || []
+  // 真分页（一个物品可能有很多人投）
+  return await pbListAll<any>('contribution_logs', `filter=${encodeURIComponent(`item="${pbEsc(itemId)}" && kind="donate" && status="pending"`)}`, { token })
 }
 
 /** 物品完成 → 把锁定的贡献积分按各自比率发给投入的学生 */
@@ -199,11 +197,7 @@ export async function refundItemContributions(
 
 /** 学生被锁住的投入分（还没结算）→ 用于学生页提示「X 分等物品完成才入账」 */
 export async function lockedPointsOf(token: string, studentId: string): Promise<{ points: number; willEarn: number }> {
-  const d = await pbGet(
-    token,
-    `contribution_logs/records?perPage=500&filter=${encodeURIComponent(`student="${pbEsc(studentId)}" && kind="donate" && status="pending"`)}`
-  )
-  const rows = d.items || []
+  const rows = await pbListAll<any>('contribution_logs', `filter=${encodeURIComponent(`student="${pbEsc(studentId)}" && kind="donate" && status="pending"`)}`, { token })
   return {
     points: rows.reduce((a: number, x: any) => a + Number(x.points || 0), 0),
     willEarn: rows.reduce((a: number, x: any) => a + Number(x.earned || 0), 0),

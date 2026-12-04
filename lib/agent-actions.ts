@@ -13,6 +13,7 @@
 import { getAdminToken } from './pb-admin-token'
 import { applyCreditsToInvoice } from './credits'
 import { localDateKey } from '@/lib/date-utils'
+import { pbListAll } from '@/lib/pb-fetch'
 
 const PB_URL = process.env.POCKETBASE_URL || process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090'
 const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
@@ -106,7 +107,8 @@ async function nextReceiptNumber(token: string): Promise<string> {
     if (m) max = Math.max(max, Number(m[2]))
   }
   if (!max) {
-    const all = await pb(`/api/collections/receipts/records?perPage=500&fields=receiptNumber`, token)
+    // 收据号取最大 —— 少看一张就可能重号，所以必须拉全
+    const all = { items: await pbListAll<any>('receipts', 'fields=receiptNumber', { token }) }
     for (const r of all.items || []) {
       const m = String(r.receiptNumber || '').match(/RCP-(\d{4})-(\d+)/)
       if (m) max = Math.max(max, Number(m[2]))

@@ -11,6 +11,7 @@ import { useAttendanceStats } from "@/hooks/useAttendanceStats"
 import CalendarScheduleView from "@/app/components/attendance/CalendarScheduleView"
 import TeacherMonthHours from "@/app/components/attendance/TeacherMonthHours"
 import { useLanguage } from "@/contexts/language-context"
+import { fetchAllPaged } from '@/lib/paged-client'
 
 /**
  * 教师排班管理区块：统计卡片 + 月视图 + 教师本月工时面板
@@ -46,15 +47,13 @@ export default function TeacherScheduleSection() {
       const filter = encodeURIComponent(
         `date>="${format(startOfMonth(targetMonth), "yyyy-MM-dd")}" && date<="${format(endOfMonth(targetMonth), "yyyy-MM-dd")}"`
       )
-      const [schedRes, teacherRes, courseRes] = await Promise.all([
-        fetch(`/api/pocketbase-proxy/api/collections/schedules/records?filter=${filter}&sort=-date,start_time&perPage=300`),
-        fetch("/api/teachers?limit=200"),
+      const [schedData, tData, cData] = await Promise.all([
+        // 排班与课程都改真分页（以前 300/500 是赌，课表 1127 行早超了）
+        fetchAllPaged('schedules', `filter=${filter}&sort=-date,start_time`).then(items => ({ items })),
+        fetch("/api/teachers?limit=200").then(r => r.json()),
         // ★ schedules 没有 course_title 字段 → 课程名要从 courses.title 连过来
-        fetch("/api/pocketbase-proxy/api/collections/courses/records?perPage=500&fields=id,title,subject"),
+        fetchAllPaged('courses', 'fields=id,title,subject').then(items => ({ items })),
       ])
-      const schedData = await schedRes.json()
-      const tData = await teacherRes.json()
-      const cData = await courseRes.json()
       const tlist = tData?.data || tData?.items || []
       const tmap: Record<string, string> = {}
       tlist.forEach((tc: any) => { if (tc.id) tmap[tc.id] = (tc.name || tc.teacher_name || "").trim() })

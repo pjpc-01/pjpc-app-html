@@ -1,4 +1,4 @@
-import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
+import { pbFetchRaw, PB_URL, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { NextRequest, NextResponse } from "next/server"
 import { getAdminToken } from "@/lib/pb-admin-token"
@@ -22,8 +22,8 @@ export async function GET(req: NextRequest) {
   try {
     const debtId = new URL(req.url).searchParams.get("debtId")
     const filter = debtId ? `debtId = "${debtId}" && deleted != true` : "deleted != true"
-    const r = await pb(`debt_payments/records?perPage=500&sort=-date&filter=${enc(filter)}`)
-    return NextResponse.json({ success: true, data: r.items || [] })
+    const items = await pbListAll('debt_payments', `sort=-date&filter=${enc(filter)}`)
+    return NextResponse.json({ success: true, data: items })
   } catch (e) {
     console.error("[debt-payments] GET 失败:", e)
     return NextResponse.json({ success: false, error: String(e instanceof Error ? e.message : e) }, { status: 500 })

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
+import { paginateAll } from '@/lib/paginate'
 
 export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
@@ -7,26 +8,28 @@ export async function GET(request: NextRequest) {
 
   try {
     const url = new URL(request.url)
-    const searchParams = url.searchParams.toString()
-    
+    // 客户端传的 page/perPage 不算数（这里要的是全量，分页交给下面）
+    const searchParams = url.searchParams
+      .toString()
+      .split('&')
+      .filter(Boolean)
+      .filter(kv => !/^(page|perPage)=/i.test(kv))
+      .join('&')
+
     // Always exclude soft-deleted students
-    let pbUrl = `/api/pocketbase-proxy/api/collections/students/records?perPage=500&expand=centerId&filter=(status!='deleted')`
-    if (searchParams) pbUrl += `&${searchParams}`
-    
-    const response = await fetch(`http://127.0.0.1:3001${pbUrl}`, {
-      headers: { 'x-pjpc-internal': process.env.PROXY_INTERNAL_KEY || '' },
+    let base = `/api/pocketbase-proxy/api/collections/students/records?expand=centerId&filter=(status!='deleted')`
+    if (searchParams) base += `&${searchParams}`
+
+    // 真分页（以前 perPage=500：学生到 500 人以后这里静默少人）
+    const items = await paginateAll<any>(async (page, perPage) => {
+      const response = await fetch(`http://127.0.0.1:3001${base}&page=${page}&perPage=${perPage}`, {
+        headers: { 'x-pjpc-internal': process.env.PROXY_INTERNAL_KEY || '' },
+      })
+      if (!response.ok) throw new Error(`Proxy error ${response.status}`)
+      return await response.json()
     })
-    
-    if (!response.ok) {
-      return NextResponse.json({ success: false, error: 'Proxy error' }, { status: response.status })
-    }
-    
-    const data = await response.json()
-    
-    return NextResponse.json({
-      success: true,
-      students: data.items || []
-    })
+
+    return NextResponse.json({ success: true, students: items })
   } catch (error: any) {
     console.error('Students API Error:', error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })

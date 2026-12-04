@@ -11,6 +11,7 @@ import { AlertCircle, CreditCard, ArrowLeftRight, CheckCircle2, Clock, AlertTria
 import { useSearchParams } from "next/navigation"
 import { useLanguage } from "@/contexts/language-context"
 import PageHelpButton from "@/components/help/PageHelpButton"
+import { fetchAllPaged } from '@/lib/paged-client'
 
 const STATUS_MAP: Record<string, { label: string; color: "default" | "secondary" | "destructive" | "outline" }> = {
   paid: { label: "已付款", color: "default" },
@@ -54,12 +55,10 @@ export default function ParentPaymentsPage() {
         // 已付金额：按发票 id 去 payments 汇总（每张票一条，最多 50 张）
         if (list.length > 0) {
           const invFilter = list.map((i: any) => `invoiceId='${i.id}'`).join("||")
-          const payRes = await fetch(
-            `/api/pocketbase-proxy/api/collections/payments/records?perPage=500&filter=${encodeURIComponent(invFilter + "&&deleted!=true")}`
-          )
-          const payData = await payRes.json().catch(() => null)
+          // 真分页：家长票数多时以前的 500 上限会让「已付金额」偏小
+          const payRows = await fetchAllPaged<any>('payments', `filter=${encodeURIComponent(invFilter + "&&deleted!=true")}`).catch(() => [])
           const sums: Record<string, number> = {}
-          for (const pay of payData?.items || []) {
+          for (const pay of payRows) {
             const key = pay.invoiceId || pay.invoice
             if (!key) continue
             sums[key] = (sums[key] || 0) + Number(pay.amount || 0)

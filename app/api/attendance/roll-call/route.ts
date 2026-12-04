@@ -67,7 +67,8 @@ export async function GET(request: NextRequest) {
     let filter = `date >= "${startDate} 00:00:00.000Z" && date < "${addDays(endDate, 1)} 00:00:00.000Z"`
     if (center) filter += ` && center="${center}"`
 
-    // ⚠️ 以前写 perPage=5000 —— PB 单页上限是 500，会被压回 500，点名记录一多就少返回。
+    // ⚠️ 以前写 perPage=5000 —— PB 会把 perPage 静默压回自己的上限（本机 0.39.6 实测 1000），
+    //    点名记录一多就少返回，这里真分页。
     // 点名表按「学生 × 天」增长，早晚要撞，这里真分页。
     const records = await pbListAll('roll_call', `filter=${encodeURIComponent(filter)}`, { token: token })
 
