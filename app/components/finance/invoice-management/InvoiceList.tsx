@@ -436,7 +436,8 @@ export function InvoiceList({
                     <TableCell className="text-right font-semibold text-green-600 tabular-nums whitespace-nowrap">
                       {formatCurrency(invoice.totalAmount)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {/* 这一列以前没有 nowrap，列一窄「未缴费」三个字就被挤成竖排 */}
                       {getPaymentStatusBadge(invoice.id)}
                     </TableCell>
                     <TableCell>{formatDate(invoice.issueDate)}</TableCell>
