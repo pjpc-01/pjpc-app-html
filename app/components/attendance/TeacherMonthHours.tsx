@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Clock, Users } from 'lucide-react'
 import { useLanguage } from "@/contexts/language-context"
 import { useTeachers, Teacher } from '@/hooks/useTeachers'
+import { fetchAllPaged } from "@/lib/paged-client"
 
 // 教师本月教学工时面板（独立于月视图，单独显示）
 export default function TeacherMonthHours({
@@ -31,12 +32,12 @@ export default function TeacherMonthHours({
       const nxt = new Date(y, month.getMonth() + 1, 1)
       const nextKey = `${nxt.getFullYear()}-${String(nxt.getMonth() + 1).padStart(2, '0')}-01`
       const monthFilter = `date >= "${prefix}-01" && date < "${nextKey}"`
-      const [schRes, courseRes] = await Promise.all([
-        fetch(`/api/pocketbase-proxy/api/collections/schedules/records?perPage=1000&filter=${encodeURIComponent(monthFilter)}`),
+      // 课表 1127 行、一个月也有几百行 —— 真分页，以前 perPage=1000 等于赌它不超
+      const [schItems, courseRes] = await Promise.all([
+        fetchAllPaged('schedules', `filter=${encodeURIComponent(monthFilter)}`),
         fetch('/api/courses'),
       ])
-      if (!schRes.ok) return
-      const schData = await schRes.json()
+      const schData = { items: schItems }
 
       // course_id → teacher_id 映射
       const courseMap: Record<string, string> = {}

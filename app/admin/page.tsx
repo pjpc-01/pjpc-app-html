@@ -12,6 +12,7 @@ import { useAuth } from '@/contexts/pocketbase-auth-context'
 import { useLanguage } from "@/contexts/language-context"
 import { computeUnreceived } from '@/lib/invoice-status'
 import PageHelpButton from "@/components/help/PageHelpButton"
+import { fetchAllPaged } from "@/lib/paged-client"
 
 export default function AdminDashboard() {
   const { t } = useLanguage()
@@ -45,13 +46,12 @@ export default function AdminDashboard() {
       // 待缴费用 = 未收金额（全站唯一口径：lib/invoice-status.ts::computeUnreceived）
       let unpaid: number | null = null
       try {
-        const invRes = await fetch(`${B}/collections/invoices/records?perPage=500&filter=${encodeURIComponent('deleted != true')}`)
-        const invData = await invRes.json()
-        const payRes = await fetch(`${B}/collections/payments/records?perPage=500`)
-        const payData = await payRes.json()
-        if (Array.isArray(invData.items)) {
-          unpaid = computeUnreceived(invData.items, payData.items || [])
-        }
+        // 发票 663 / 收款 377 —— 以前 perPage=500 直接把发票截掉 163 张，欠费金额是错的
+        const [invItems, payItems] = await Promise.all([
+          fetchAllPaged('invoices', `filter=${encodeURIComponent('deleted != true')}`),
+          fetchAllPaged('payments', ''),
+        ])
+        unpaid = computeUnreceived(invItems, payItems)
       } catch {}
       if (!cancelled) {
         setStats({

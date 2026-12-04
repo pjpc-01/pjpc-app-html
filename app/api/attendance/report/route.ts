@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { gradeCanon } from '@/lib/grades'
@@ -87,8 +87,8 @@ export async function GET(request: NextRequest) {
     // ── Fetch student records ─────────────────────
     if (type === 'all' || type === 'student') {
       const filter = `date >= "${date} 00:00:00" && date <= "${date} 23:59:59"`
-      const url = `${PB_URL}/api/collections/student_attendance/records?perPage=500&sort=created&filter=${encodeURIComponent(filter)}`
-      const res = await pbFetchRaw(url, { token: token }).then(r => r.json())
+      // 学生考勤 5998 行 —— 以前 perPage=500 一天超过 500 条记录就少算，这里真分页
+      const res = { items: await pbListAll('student_attendance', `sort=created&filter=${encodeURIComponent(filter)}`, { token }) }
 
       for (const r of (res.items || [])) {
         const notes = r.notes || ''
@@ -119,8 +119,8 @@ export async function GET(request: NextRequest) {
     if (type === 'all' || type === 'teacher') {
       // 用 date（考勤日期）而不是 created（UTC 写入时间，会漏本地 00:00-08:00 的记录）
       const filter = `date >= "${date} 00:00:00" && date <= "${date} 23:59:59"`
-      const url = `${PB_URL}/api/collections/teacher_attendance/records?perPage=500&sort=created&filter=${encodeURIComponent(filter)}`
-      const res = await pbFetchRaw(url, { token: token }).then(r => r.json())
+      // 教师考勤 951 行 —— 同上，真分页
+      const res = { items: await pbListAll('teacher_attendance', `sort=created&filter=${encodeURIComponent(filter)}`, { token }) }
 
       for (const r of (res.items || [])) {
         const notes = r.notes || ''

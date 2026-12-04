@@ -20,6 +20,7 @@
  */
 
 import { getAdminToken } from './pb-admin-token'
+import { paginateAll } from './paginate'
 
 export const PB_URL =
   process.env.POCKETBASE_URL || process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090'
@@ -107,4 +108,33 @@ export async function pbList<T = any>(collection: string, query = '', opts: PbFe
   const qs = query ? (query.startsWith('?') ? query : '?' + query) : ''
   const data = await pbFetch<{ items?: T[] }>(`/api/collections/${collection}/records${qs}`, opts)
   return Array.isArray(data?.items) ? data.items : []
+}
+
+/**
+ * 拉完一整张表（真分页，不靠 perPage=500 猜）。
+ *
+ * 以前写 `perPage=500` 的地方一旦过 500 条就静默少一半；这里逐页拿直到取完。
+ * `query` 里可以带 filter/sort/expand，但**别带 page/perPage**（这里管）。
+ *
+ *   const rows = await pbListAll('invoices', `filter=${enc('deleted != true')}&sort=-created`)
+ */
+export async function pbListAll<T = any>(
+  collection: string,
+  query = '',
+  opts: PbFetchOptions & { pageSize?: number; maxPages?: number } = {}
+): Promise<T[]> {
+  const raw = query.replace(/^\?/, '')
+  const kept = raw
+    .split('&')
+    .filter(Boolean)
+    .filter(kv => !/^(page|perPage|skipTotal)=/i.test(kv))
+    .join('&')
+
+  return paginateAll<T>(async (page, perPage) => {
+    const qs = [kept, `page=${page}`, `perPage=${perPage}`].filter(Boolean).join('&')
+    return pbFetch<{ items?: T[]; totalItems?: number }>(
+      `/api/collections/${collection}/records?${qs}`,
+      { token: opts.token, headers: opts.headers, timeoutMs: opts.timeoutMs }
+    )
+  }, { pageSize: opts.pageSize, maxPages: opts.maxPages })
 }

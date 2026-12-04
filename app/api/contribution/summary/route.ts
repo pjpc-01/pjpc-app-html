@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
+import { pbFetchRaw, pbListAll, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { getContributionRate, pendingRedeemCost, lockedPointsOf } from '@/lib/contribution'
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
       get('reward_items/records?perPage=100&sort=sort_order,name'),
       sid ? get(`contribution_logs/records?perPage=100&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}`) : { items: [] },
       sid ? get(`reward_redemptions/records?perPage=100&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}`) : { items: [] },
-      get(`contribution_logs/records?perPage=500&fields=student,points,kind,center&filter=${encodeURIComponent('kind="donate"')}`),
+      { items: await pbListAll('contribution_logs', `fields=student,points,kind,center&filter=${encodeURIComponent('kind="donate"')}`) },
       sid ? get(`contribution_point_logs/records?perPage=100&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}`) : { items: [] },
       getContributionRate(token),
     ])

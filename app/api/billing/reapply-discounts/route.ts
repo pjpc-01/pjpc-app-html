@@ -1,8 +1,9 @@
-import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
+import { pbFetchRaw, pbListAll, PB_URL } from '@/lib/pb-fetch'
 import { round2, sumLines, subtotalOf, discountValueOf, isDiscountLine as _isDiscountLine } from '@/lib/finance-calc'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
+import { mapLimit } from '@/lib/concurrency'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,12 +35,11 @@ export async function POST(request: NextRequest) {
     // 未删除发票（只处理未缴清的）
     let filter = 'deleted=false'
     if (period) filter += ` && period = "${period}"`
-    const invRes = await pbFetchRaw(`/api/collections/invoices/records?perPage=500&filter=${encodeURIComponent(filter)}`, { token: token })
-    const invoices = invRes.ok ? (await invRes.json()).items || [] : []
+    // 发票 663 行，perPage=500 会少算 —— 真分页
+    const invoices = await pbListAll('invoices', `filter=${encodeURIComponent(filter)}`, { token: token })
 
     // 学生费用（含折扣）
-    const sfRes = await pbFetchRaw(`/api/collections/student_fees/records?perPage=500`, { token: token })
-    const assignments = sfRes.ok ? (await sfRes.json()).items || [] : []
+    const assignments = await pbListAll('student_fees', '', { token: token })
     const byStudent = new Map<string, any>()
     for (const a of assignments) {
       if (!a.students) continue
@@ -110,9 +110,9 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    let updated = 0
+    // 一次可能重算上百张票 —— 以前逐张串行 PATCH，现在 5 并发（写库仍按 PB 的节奏）
     const failed: any[] = []
-    for (const p of plan) {
+    const results = await mapLimit(plan, 5, async (p: any) => {
       const r = await pbFetchRaw(`/api/collections/invoices/records/${p.invoiceId}`, { method: 'PATCH', token: token, body: {
           items: p.items,
           totalAmount: p.newTotal,
@@ -121,9 +121,10 @@ export async function POST(request: NextRequest) {
           discount: p.newDiscount,
           discountType: 'amount',
         } })
-      if (r.ok) updated++
-      else failed.push({ invoiceNumber: p.invoiceNumber, status: r.status })
-    }
+      if (!r.ok) failed.push({ invoiceNumber: p.invoiceNumber, status: r.status })
+      return r.ok
+    })
+    const updated = results.filter(Boolean).length
 
     return NextResponse.json({
       success: true,

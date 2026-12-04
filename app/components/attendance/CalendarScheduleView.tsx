@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
 import { ChevronLeft, ChevronRight, CalendarDays, Trash2, Plus, CalendarX2, Pencil } from "lucide-react"
+import { fetchAllPaged } from "@/lib/paged-client"
 
 interface ScheduleEvent {
   id: string
@@ -160,10 +161,8 @@ export default function CalendarScheduleView({
       // 教师工作台只取自己的排班
       const tf = teacherId ? ` && teacher_id='${teacherId}'` : ""
       const filter = encodeURIComponent(`date>="${filterStart}" && date<="${filterEnd}"${tf}`)
-      const res = await fetch(
-        `/api/pocketbase-proxy/api/collections/schedules/records?filter=${filter}&sort=date,start_time&perPage=500`
-      )
-      const data = await res.json()
+      // 真分页（以前 perPage=500，一个月排班超 500 行就少显示日子）
+      const data = { items: await fetchAllPaged('schedules', `filter=${filter}&sort=date,start_time`) }
 
       // Build course_id -> title map (course_id is plain TEXT field, expand won't work)
       const courseMap: Record<string, string> = {}

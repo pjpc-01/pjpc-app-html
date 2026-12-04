@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
+import { pbFetchRaw, PB_URL, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { reportSubjectsForGrade } from '@/lib/report-subjects'
@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
     const filter = `grade="${grade}" && status!="inactive"${center ? ` && center="${center}"` : ''}`
     const students = await get(`students/records?perPage=300&sort=name&fields=id,name,student_id,grade,center&filter=${encodeURIComponent(filter)}`)
     const monthFilter = `year=${year}${month ? ` && month=${month}` : ''}${center ? ` && center="${center}"` : ''}`
-    const scores = await get(`monthly_test_scores/records?perPage=1000&filter=${encodeURIComponent(monthFilter)}`)
+    const scores = { items: await pbListAll('monthly_test_scores', `filter=${encodeURIComponent(monthFilter)}`) }
 
     return NextResponse.json({
       success: true,
@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
     const H = { 'Content-Type': 'application/json', Authorization: token }
 
     // 现有记录：同一学生+科目 → id，用来覆盖而不是新增
-    const existing = await pbFetchRaw(`/api/collections/monthly_test_scores/records?perPage=1000&filter=${encodeURIComponent(`year=${year} && month=${month}`)}`, { token: token }).then((r) => (r.ok ? r.json() : { items: [] }))
+    const existing = { items: await pbListAll('monthly_test_scores', `filter=${encodeURIComponent(`year=${year} && month=${month}`)}`, { token }) }
     const key = (sid: string, subject: string) => `${sid}|${subject}`
     const idMap = new Map<string, string>()
     for (const x of existing.items || []) idMap.set(key(String(x.studentId), String(x.subject)), x.id)
