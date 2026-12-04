@@ -1117,3 +1117,48 @@ html:not([data-theme]) main tbody tr:nth-child(even) {
 html:not([data-theme]) main tbody tr:hover {
   background: rgba(255, 255, 255, 0.78) !important;
 }
+
+
+/* ============================================================================
+   🚪 页面切换动效（2026-12-04）—— 每套主题一个手感
+   规矩：只动 transform / opacity；不闪白、不整屏扫光、侧栏不动
+   ============================================================================ */
+
+.route-enter { will-change: transform, opacity; }
+
+/* 🪟 幽灵玻璃：玻璃片抬起来落位（淡入 + 上移 + 极轻缩放） */
+@keyframes route-glass {
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.996); }
+  to   { opacity: 1; transform: none; }
+}
+.route-enter-phantom { animation: route-glass 220ms cubic-bezier(.2, 0, 0, 1) both; }
+
+/* 📜 纸墨：纸落桌（淡入 + 从左侧 8px 进来，收得更快） */
+@keyframes route-paper {
+  from { opacity: 0; transform: translate3d(-8px, 0, 0); }
+  to   { opacity: 1; transform: none; }
+}
+.route-enter-paper { animation: route-paper 190ms cubic-bezier(.2, 0, 0, 1) both; }
+
+/* ⚡ 故障霓虹：两帧硬切 + 极轻横向错位（steps，不做闪白） */
+@keyframes route-glitch {
+  0%   { opacity: 0; transform: translate3d(-3px, 0, 0); }
+  45%  { opacity: 1; transform: translate3d(2px, 0, 0); }
+  70%  { opacity: 1; transform: translate3d(-1px, 0, 0); }
+  100% { opacity: 1; transform: none; }
+}
+.route-enter-glitch { animation: route-glitch 260ms steps(1, end) both; }
+
+/* 💻 乱码终端：逐行落下（分了 4 段，像终端刷屏但没有闪烁） */
+@keyframes route-scramble {
+  0%   { opacity: 0; transform: translate3d(0, -4px, 0); }
+  25%  { opacity: 0.35; }
+  50%  { opacity: 0.6; transform: none; }
+  75%  { opacity: 0.85; }
+  100% { opacity: 1; transform: none; }
+}
+.route-enter-scramble { animation: route-scramble 240ms steps(4, end) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .route-enter { animation: none !important; }
+}

@@ -99,6 +99,15 @@
   - [x] 焦点环：`outline: 2px #0F766E`
   **踩过的坑**：标签页在后台时 `setTimeout` 会被节流到 1s，数字看起来像「直接跳」——
   验动效前先 `cdp('Page.bringToFront')`，否则会误判成没做动画。
+- [x] **5a. 页面切换动效（每套主题一个手感，2026-12-04）**
+  - 组件 `components/motion/ThemeRouteTransition.tsx`，挂在 DashboardLayout 内容区（侧栏不动）
+  - `phantom` 玻璃抬落：220ms `cubic-bezier(.2,0,0,1)`，淡入 + 上移 6px + scale .996
+  - `paper` 纸落桌：190ms，淡入 + 从左 8px 进来
+  - `glitch` 两帧硬切：260ms `steps(1,end)`，±3px 横向错位，**不闪白**
+  - `scramble` 逐行落下：240ms `steps(4,end)`
+  - 实测：切主题后 `.route-enter-<theme>` 的 `animationName`/`duration`/`timing-function` 全对；
+    客户端跳转 `startTime` 从 300 → 12782（证明重播了一次）
+  - `prefers-reduced-motion: reduce` → 无动画
 - [ ] **5b. 动效（旧清单，已并入上面）**（只这四件）
   - [ ] 金额数字滚动 220ms
   - [ ] 行增删 250–350ms
