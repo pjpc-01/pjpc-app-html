@@ -1,89 +1,63 @@
 "use client"
 
-import { useState } from "react"
+import React, { useState } from "react"
 import { useRouter } from "next/navigation"
-import { useSearchParams } from "next/navigation"
+import { toast } from "sonner"
 import { useParentPortal } from "@/hooks/useParentPortal"
 import { useLanguage } from "@/contexts/language-context"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { toast } from "sonner"
-import { CalendarDays, Loader2, Plane, UserRoundPlus } from "lucide-react"
-import PageHelpButton from "@/components/help/PageHelpButton"
 
-const LEAVE_TYPES = [
+/**
+ * 家长端请假（2026-12-05 改成一张表单）
+ * 提交仍走 POST /api/student-leave，payload 不变。
+ */
+
+const TYPES = [
   { value: "sick", label: "病假" },
   { value: "personal", label: "事假" },
-  { value: "emergency", label: "紧急请假" },
+  { value: "emergency", label: "紧急" },
   { value: "other", label: "其他" },
 ]
 
 function todayStr() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+  const d = new Date(Date.now() + 8 * 3600 * 1000)
+  return d.toISOString().slice(0, 10)
 }
 
-function calcDays(start: string, end: string): number {
-  if (!start || !end) return 1
-  const s = new Date(start + "T00:00:00")
-  const e = new Date(end + "T00:00:00")
-  if (isNaN(s.getTime()) || isNaN(e.getTime())) return 1
-  const diff = Math.round((e.getTime() - s.getTime()) / (1000 * 3600 * 24)) + 1
-  return Math.max(1, diff)
+function days(a: string, b: string) {
+  const s = new Date(a + "T00:00:00Z").getTime()
+  const e = new Date(b + "T00:00:00Z").getTime()
+  if (isNaN(s) || isNaN(e)) return 1
+  return Math.max(1, Math.round((e - s) / 86400000) + 1)
 }
 
 export default function ParentLeavePage() {
+  const { children, loading } = useParentPortal()
   const { t } = useLanguage()
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const { children, loading, error } = useParentPortal()
-
-  const initialChild = searchParams?.get("child") || ""
-  const [studentId, setStudentId] = useState(initialChild)
-  const [leaveType, setLeaveType] = useState("")
-  const [startDate, setStartDate] = useState(todayStr())
-  const [endDate, setEndDate] = useState(todayStr())
+  const [kid, setKid] = useState("")
+  const [type, setType] = useState("sick")
+  const [start, setStart] = useState(todayStr())
+  const [end, setEnd] = useState(todayStr())
   const [reason, setReason] = useState("")
-  const [submitting, setSubmitting] = useState(false)
+  const [busy, setBusy] = useState(false)
 
-  const selectedChild = children.find((c) => c.id === studentId)
-  const totalDays = calcDays(startDate, endDate)
+  const studentId = kid || children[0]?.id || ""
+  const total = days(start, end)
 
-  const handleSubmit = async () => {
-    if (!studentId) {
-      toast.error(t("请选择孩子"))
-      return
-    }
-    if (!leaveType) {
-      toast.error(t("请选择请假类型"))
-      return
-    }
-    if (!startDate || !endDate) {
-      toast.error(t("请选择请假日期"))
-      return
-    }
-    if (!reason.trim()) {
-      toast.error(t("请填写请假原因"))
-      return
-    }
-
-    setSubmitting(true)
+  const submit = async () => {
+    if (!studentId) return toast.error(t("请选择孩子"))
+    if (!reason.trim()) return toast.error(t("请填写原因"))
+    setBusy(true)
     try {
       const res = await fetch("/api/student-leave", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           student_id: studentId,
-          leave_type: leaveType,
-          start_date: startDate,
-          end_date: endDate,
-          total_days: totalDays,
+          leave_type: type,
+          start_date: start,
+          end_date: end,
+          total_days: total,
           reason: reason.trim(),
           status: "pending",
           applied_date: todayStr(),
@@ -91,143 +65,107 @@ export default function ParentLeavePage() {
       })
       const data = await res.json()
       if (res.ok && data.success) {
-        toast.success(t("请假申请已提交并生效"))
-        setSubmitting(false)
+        toast.success(t("已提交"))
         router.push("/parent/attendance")
       } else {
-        toast.error(data?.error || t("提交失败，请稍后再试"))
-        setSubmitting(false)
+        toast.error(data?.error || t("提交失败"))
       }
-    } catch (e) {
-      console.error("提交请假失败:", e)
-      toast.error(t("提交失败，请稍后再试"))
-      setSubmitting(false)
+    } catch {
+      toast.error(t("提交失败"))
+    } finally {
+      setBusy(false)
     }
   }
 
+  if (loading) return <div className="pt-6 text-[13px] text-neutral-400">{t("加载中...")}</div>
+
   return (
-    <div className="p-4 sm:p-6 space-y-6">
-      <h1 className="text-xl font-bold text-gray-900 flex flex-wrap items-center gap-2">
-        <CalendarDays className="h-5 w-5 text-indigo-600" />
-        {t("家长请假申请")}
-        <PageHelpButton title={t("家长请假申请")} description={t("为孩子提交请假申请，提交后立即生效")} />
-      </h1>
-      <p className="text-sm text-gray-500">{t("为孩子提交请假申请，提交后立即生效")}</p>
+    <div className="pt-3">
+      <div className="text-[17px] font-semibold text-neutral-900">{t("请假")}</div>
 
-      {loading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-12 w-full rounded-lg" />
-          <Skeleton className="h-12 w-full rounded-lg" />
-          <Skeleton className="h-32 w-full rounded-lg" />
-        </div>
-      ) : error ? (
-        <div className="p-6">
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        </div>
-      ) : children.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <UserRoundPlus className="h-12 w-12 text-gray-300 mb-4" />
-            <p className="text-gray-500 text-lg mb-2">{t("暂无孩子信息")}</p>
-            <p className="text-gray-400 text-sm mb-4">{t("请联系管理员关联您的孩子后，再提交请假申请")}</p>
-            <Button variant="outline" size="sm" onClick={() => router.push("/parent/dashboard")}>
-              {t("返回首页")}
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Plane className="h-5 w-5" />
-              {t("请假表单")}
-            </CardTitle>
-            <CardDescription>{t("请填写请假信息")}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            {/* 选择孩子 */}
-            <div className="space-y-2">
-              <Label>{t("选择孩子")}</Label>
-              <Select value={studentId} onValueChange={setStudentId}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder={t("请选择孩子")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {children.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name} · {c.grade || "-"}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* 请假类型 */}
-            <div className="space-y-2">
-              <Label>{t("请假类型")}</Label>
-              <Select value={leaveType} onValueChange={setLeaveType}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder={t("请选择请假类型")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {LEAVE_TYPES.map((lt) => (
-                    <SelectItem key={lt.value} value={lt.value}>
-                      {t(lt.label)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* 日期 */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>{t("开始日期")}</Label>
-                <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label>{t("结束日期")}</Label>
-                <Input type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} />
-              </div>
-            </div>
-
-            {/* 天数 */}
-            {selectedChild && (
-              <div className="text-sm text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
-                {t("共")} <span className="font-semibold text-indigo-600">{totalDays}</span> {t("天")}
-              </div>
-            )}
-
-            {/* 原因 */}
-            <div className="space-y-2">
-              <Label>{t("请假原因")}</Label>
-              <Textarea
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder={t("请填写请假原因")}
-                rows={4}
-              />
-            </div>
-
-            {/* 提交 */}
-            <div className="flex flex-wrap gap-2 pt-2">
-              <Button onClick={handleSubmit} disabled={submitting} className="flex-1">
-                {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                {t("提交申请")}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => router.push("/parent/attendance")}
-                disabled={submitting}
+      <div className="mt-4 space-y-4">
+        <div>
+          <div className="text-[12px] text-neutral-500">{t("孩子")}</div>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {children.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setKid(c.id)}
+                className={
+                  "rounded-full px-3 py-1.5 text-[12.5px] " +
+                  (studentId === c.id ? "bg-neutral-900 text-white" : "bg-white text-neutral-700 ring-1 ring-neutral-200")
+                }
               >
-                {t("取消")}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+                {c.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="text-[12px] text-neutral-500">{t("类型")}</div>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {TYPES.map((x) => (
+              <button
+                key={x.value}
+                type="button"
+                onClick={() => setType(x.value)}
+                className={
+                  "rounded-full px-3 py-1.5 text-[12.5px] " +
+                  (type === x.value ? "bg-neutral-900 text-white" : "bg-white text-neutral-700 ring-1 ring-neutral-200")
+                }
+              >
+                {t(x.label)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex gap-3">
+          <label className="flex-1">
+            <div className="text-[12px] text-neutral-500">{t("开始")}</div>
+            <input
+              type="date"
+              value={start}
+              onChange={(e) => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value) }}
+              className="mt-1.5 w-full rounded-xl bg-white px-3 py-2.5 text-[13.5px] text-neutral-900 ring-1 ring-neutral-200"
+            />
+          </label>
+          <label className="flex-1">
+            <div className="text-[12px] text-neutral-500">{t("结束")}</div>
+            <input
+              type="date"
+              value={end}
+              min={start}
+              onChange={(e) => setEnd(e.target.value)}
+              className="mt-1.5 w-full rounded-xl bg-white px-3 py-2.5 text-[13.5px] text-neutral-900 ring-1 ring-neutral-200"
+            />
+          </label>
+        </div>
+
+        <div className="text-[12px] text-neutral-400">{t("共")} {total} {t("天")}</div>
+
+        <label className="block">
+          <div className="text-[12px] text-neutral-500">{t("原因")}</div>
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={3}
+            className="mt-1.5 w-full resize-none rounded-xl bg-white px-3 py-2.5 text-[13.5px] text-neutral-900 ring-1 ring-neutral-200"
+            placeholder={t("例如：发烧看医生")}
+          />
+        </label>
+
+        <button
+          type="button"
+          onClick={submit}
+          disabled={busy}
+          className="w-full rounded-2xl bg-neutral-900 py-3 text-[13.5px] font-medium text-white active:bg-neutral-800 disabled:opacity-50"
+        >
+          {busy ? t("提交中...") : t("提交请假")}
+        </button>
+      </div>
     </div>
   )
 }
