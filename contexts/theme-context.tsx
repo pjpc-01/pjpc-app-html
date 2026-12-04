@@ -9,7 +9,7 @@ import KineticHeadings from "@/components/motion/KineticHeadings"
  * 做法：主题 = `<html data-theme="...">` + app/globals.css 里的一组 CSS 变量覆盖。
  * 组件本身只写语义类（bg-card / text-foreground / border-border），所以换主题不用碰页面。
  *
- * 注意：三个主题都是「浅底 + 强性格」，因为页面里有大量写死的 bg-white / text-gray-*，
+ * 注意：四个主题都是「浅底 + 强性格」，因为页面里有大量写死的 bg-white / text-gray-*，
  * 真正深色底需要逐页改，暂时不做，免得一换主题整站花掉。
  */
 

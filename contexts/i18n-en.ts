@@ -25,7 +25,7 @@ export const EN: Record<string, string> = {
     "青洋红双色、扫描线、标题 RGB 错位抖动": "Cyan/magenta split, scanlines, RGB-shifted headings",
     "乱码终端": "Scramble Terminal",
     "荧光绿 + 等宽字 + 闪烁光标，像在敲终端": "Phosphor green, monospace type, blinking cursor",
-    "提示：三个主题都是浅底配色。深色底需要逐页改掉写死的白底，暂时不做。": "Note: all three themes are light-based. A true dark theme needs every hardcoded white replaced — not done yet.",
+    "提示：四个主题都是浅底配色。深色底要逐页改掉写死的白底，已试过并决定不做。": "Note: all four themes are light-based. A dark theme needs every hardcoded white replaced — tried and dropped.",
 
     "学号 / 邮箱 / 手机号": "Student ID / Email / Phone",
     "请输入学号 / 邮箱 / 手机号": "Enter student ID / email / phone",

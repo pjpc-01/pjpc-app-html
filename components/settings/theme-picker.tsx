@@ -59,7 +59,7 @@ export default function ThemePicker({ compact = false }: { compact?: boolean }) 
         })}
       </div>
       <p className="text-xs text-muted-foreground">
-        {t("提示：三个主题都是浅底配色。深色底需要逐页改掉写死的白底，暂时不做。")}
+        {t("提示：四个主题都是浅底配色。深色底要逐页改掉写死的白底，已试过并决定不做。")}
       </p>
     </div>
   )
