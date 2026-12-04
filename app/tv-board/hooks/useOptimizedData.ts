@@ -51,14 +51,6 @@ export function useOptimizedData(center: string) {
   const sortedStudents = useStudentPoints(safeStudents, safePoints, center)
   
   // 调试信息
-  console.log('useOptimizedData 调试:', {
-    safeStudentsLength: safeStudents.length,
-    safePointsLength: safePoints.length,
-    sortedStudentsLength: sortedStudents.length,
-    center: center,
-    safeStudentsSample: safeStudents.slice(0, 2),
-    safePointsSample: safePoints.slice(0, 2)
-  })
   
   // 生日数据处理 - 使用安全数据
   const monthBirthdays = useBirthdaySlides(safeStudents, center, safePoints)
@@ -67,12 +59,6 @@ export function useOptimizedData(center: string) {
   const slides = useSlides(sortedStudents, monthBirthdays, safeAnnouncements, safeTransactions, studentsPerPage)
   
   // 调试信息
-  console.log('useOptimizedData 幻灯片调试:', {
-    slidesLength: slides.length,
-    slideTypes: slides.map(s => s.type),
-    studentPointsSlides: slides.filter(s => s.type === 'student_points').length,
-    slidesSample: slides.slice(0, 2)
-  })
 
   // 缓存数据统计信息 - 依赖整个数组确保数据更新时同步
   const dataStats = useMemo(() => ({
@@ -88,9 +74,7 @@ export function useOptimizedData(center: string) {
   // 优化的数据刷新函数 - 只刷新数据，不reload整页
   const refreshData = useCallback(async () => {
     try {
-      console.log('[useOptimizedData] 开始刷新数据...')
       await refetch()
-      console.log('[useOptimizedData] 数据刷新完成')
     } catch (error) {
       console.error('[useOptimizedData] 数据刷新失败:', error)
     }
@@ -121,13 +105,6 @@ export function useOptimizedData(center: string) {
   }
   
   // 调试信息
-  console.log('useOptimizedData 最终结果:', {
-    sortedStudentsLength: result.sortedStudents.length,
-    slidesLength: result.slides.length,
-    ready: result.ready,
-    error: result.error,
-    slidesSample: result.slides.slice(0, 2)
-  })
   
   return result
 }

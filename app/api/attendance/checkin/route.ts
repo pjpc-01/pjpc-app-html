@@ -7,7 +7,6 @@ import { getAdminToken } from '@/lib/pb-admin-token'
 import { applyPoints } from '@/lib/points'
 import { pbEqParam } from '@/lib/pb-filter'
 
-
 async function pbCreate(token: string, collection: string, data: any) {
   const res = await pbFetchRaw(`/api/collections/${collection}/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
   return res.json()
@@ -251,7 +250,6 @@ async function handlePointsIntegration(
     const pts = settings.points_early ?? -1
     if (!pts) return { skipped: true, reason: '早退不扣分（points_early=0）' }
     const reason = `考勤早退 (${outStr}, 线 ${minimum})`
-    console.log(`[POINTS DEBUG] early-out outStr=${outStr} minimum=${minimum} points=${pts}`)
     return await applyAttendancePoints(token, studentId, pts, reason, ['考勤早退'])
   }
 
@@ -260,7 +258,6 @@ async function handlePointsIntegration(
   const isLate = !!deadline && timeStr > deadline
   const points = isLate ? (settings.points_late ?? -1) : (settings.points_checkin ?? 2)
   const reason = isLate ? `考勤迟到 (${timeStr}, 线 ${deadline})` : '考勤打卡签到'
-  console.log(`[POINTS DEBUG] checkin timeStr=${timeStr} deadline=${deadline} isLate=${isLate} points=${points}`)
   const res = await applyAttendancePoints(token, studentId, points, reason,
     isLate ? ['考勤迟到', '考勤打卡签到'] : ['考勤打卡签到', '考勤迟到'])
   return { ...res, is_late: isLate }

@@ -12,12 +12,10 @@ async function runAbsentOnce() {
   // 周末不扣分（安亲班周末不上课）
   const day = now.getDay()
   if (day === 0 || day === 6) {
-    console.log(`[ABSENT-SCHEDULER] Weekend, skip absent deduction for ${today}`)
     return
   }
 
   const autoOn = process.env.ABSENT_AUTO_DEDUCT === '1'
-  console.log(`[ABSENT-SCHEDULER] Running absent deduction for ${today}${autoOn ? '' : ' (dry run: ABSENT_AUTO_DEDUCT!=1)'}`)
 
   try {
     const res = await fetch('http://127.0.0.1:3001/api/attendance/absent', {
@@ -37,9 +35,7 @@ async function runAbsentOnce() {
       return
     }
     const data = await res.json()
-    console.log(`[ABSENT-SCHEDULER] ${data.message || JSON.stringify(data).slice(0, 200)}`)
     if (Array.isArray(data.wouldDeduct) && data.wouldDeduct.length) {
-      console.log(`[ABSENT-SCHEDULER] 名单: ${data.wouldDeduct.join(', ')}`)
     }
   } catch (e) {
     console.error('[ABSENT-SCHEDULER] Failed:', e)
@@ -48,7 +44,6 @@ async function runAbsentOnce() {
 
 export function startAbsentScheduler() {
   // 启动时打一行，方便 journalctl 确认自动扣分到底是开还是只预演
-  console.log(`[ABSENT-SCHEDULER] armed=${process.env.ABSENT_AUTO_DEDUCT === '1' ? 'yes(自动扣分)' : 'no(只预演)'}`)
   // Check every 5 minutes
   const interval = setInterval(runAbsentOnce, 5 * 60 * 1000)
   // Also run once on startup (the API itself is idempotent via point_logs check)

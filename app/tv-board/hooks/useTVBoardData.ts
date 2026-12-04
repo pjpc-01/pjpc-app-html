@@ -36,7 +36,6 @@ interface SSEEvent {
 // 调试日志工具
 const debugLog = (message: string, ...args: any[]) => {
   if (process.env.NODE_ENV === 'development') {
-    console.log(`[TV] ${message}`, ...args)
   }
 }
 

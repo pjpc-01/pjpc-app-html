@@ -30,8 +30,6 @@ export default function PointsNfcScanner() {
           try { lookupIds.push(BigInt(cardId).toString(16).toUpperCase()) } catch {}
         }
 
-        console.log('[NFC] 查询:', lookupIds)
-
         // Try to find the card
         let tapData: any = { found: false }
         for (const id of lookupIds) {
@@ -42,7 +40,6 @@ export default function PointsNfcScanner() {
               body: JSON.stringify({ card_uid: id }),
             })
             tapData = await tapRes.json()
-            console.log('[NFC] 结果:', tapData.found ? '✅' : '❌', id)
             if (tapData.found) break
           } catch {}
         }
@@ -64,7 +61,6 @@ export default function PointsNfcScanner() {
         }
         setScanning(false)
     } catch (err: any) {
-      console.log('[NFC] 处理错误:', err.message)
       setStatus({ ok: false, msg: err.message })
     } finally {
       setScanning(false)
@@ -72,7 +68,6 @@ export default function PointsNfcScanner() {
   }, [])
 
   const handleNfcTap = useCallback(async () => {
-    console.log('[NFC] 点击扫描')
     setStatus(null)
 
     // 装在手机里的 App：用原生 Reader Mode 读 UID（WebView 里没有 Web NFC）
@@ -95,7 +90,6 @@ export default function PointsNfcScanner() {
     }
 
     if (typeof window === "undefined" || !("NDEFReader" in window)) {
-      console.log('[NFC] 设备不支持')
       setStatus({ ok: false, msg: "此设备不支持 NFC（仅 Android Chrome）" })
       return
     }
@@ -105,15 +99,9 @@ export default function PointsNfcScanner() {
 
     try {
       const ndef = new window.NDEFReader()
-      console.log('[NFC] NDEFReader 创建成功')
       await ndef.scan()
-      console.log('[NFC] scan() 成功，等待 NFC 卡片...')
 
       ndef.onreading = async (event: any) => {
-        console.log('[NFC] ✅ 卡片检测到!', {
-          serialNumber: event.serialNumber,
-          recordCount: event.message?.records?.length
-        })
 
         try {
           let cardId: string | null = null
@@ -121,7 +109,6 @@ export default function PointsNfcScanner() {
           // Try serialNumber first
           if (event.serialNumber) {
             cardId = String(event.serialNumber).replace(/[^0-9A-Fa-f]/g, "")
-            console.log('[NFC] serialNumber:', cardId)
           }
 
           // Try NDEF text records
@@ -133,7 +120,6 @@ export default function PointsNfcScanner() {
                   const text = decoder.decode(record.data).trim()
                   if (text && /^[0-9A-Fa-f :\-]+$/.test(text)) {
                     cardId = text.replace(/[^0-9A-Fa-f]/g, "")
-                    console.log('[NFC] NDEF text:', cardId)
                     break
                   }
                 }
@@ -142,7 +128,6 @@ export default function PointsNfcScanner() {
           }
 
           if (!cardId) {
-            console.log('[NFC] 无法提取卡号')
             setStatus({ ok: false, msg: "无法读取卡号" })
             setScanning(false)
             return
@@ -151,19 +136,16 @@ export default function PointsNfcScanner() {
           await processCardId(cardId)
 
         } catch (err: any) {
-          console.log('[NFC] 处理错误:', err.message)
           setStatus({ ok: false, msg: err.message })
           setScanning(false)
         }
       }
 
       ndef.onreadingerror = () => {
-        console.log('[NFC] 读取错误')
         setStatus({ ok: false, msg: "读取失败，请重试" })
         setScanning(false)
       }
     } catch (err: any) {
-      console.log('[NFC] 启动失败:', err.name, err.message)
       if (err.name === "NotAllowedError") {
         setStatus({ ok: false, msg: "NFC 权限未授予" })
       } else if (err.name === "NotSupportedError") {

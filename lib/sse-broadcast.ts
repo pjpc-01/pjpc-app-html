@@ -35,7 +35,6 @@ export async function checkForUpdates() {
   if (now - lastCheckAt < MIN_CHECK_INTERVAL_MS) return
   lastCheckAt = now
   try {
-    console.log('[SSE] 检查数据更新...')
     
     const pb = await getPocketBase()
     await authenticateAdmin(pb)
@@ -78,7 +77,6 @@ export async function checkForUpdates() {
       }
     })
     
-    console.log(`[SSE] 数据更新已广播给 ${connections.size} 个客户端`)
     
   } catch (error) {
     console.error('[SSE] 检查数据更新失败:', error)

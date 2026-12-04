@@ -112,7 +112,6 @@ export function useSmartAPI<T>(
       // 重试逻辑
       if (retryCountRef.current < retryAttempts) {
         retryCountRef.current++
-        console.log(`[SmartAPI] 重试 ${retryCountRef.current}/${retryAttempts} 在 ${retryDelay}ms 后...`)
         
         setTimeout(() => {
           fetchData(true)

@@ -22,7 +22,6 @@ export async function GET(request: NextRequest) {
     try {
       const { authenticateAdmin } = await import('@/lib/pocketbase')
       await authenticateAdmin()
-      console.log('✅ 管理员认证成功')
     } catch (authError) {
       console.error('❌ 管理员认证失败:', authError)
       return NextResponse.json(
@@ -51,21 +50,14 @@ export async function GET(request: NextRequest) {
       filter = filters.join(' && ')
     }
 
-    console.log(`🔍 查询参数: center="${center}", status="${status}", limit=${limit}, page=${page}`)
-    console.log(`🔍 过滤条件: ${filter || '无过滤'}`)
-    console.log(`🔍 原始URL: ${request.url}`)
-
     try {
       // 从PocketBase获取学生数据 - 应用过滤条件
       const students = await pb.collection('students').getList(page, limit, {
         filter: filter || undefined,
       })
 
-      console.log(`✅ 成功获取 ${students.items.length} 个学生记录`);
-
       // 如果集合为空，返回空数组
       if (!students.items || students.items.length === 0) {
-        console.log('⚠️ students 集合为空，返回空数组');
         return NextResponse.json({
           success: true,
           students: [],
@@ -100,8 +92,6 @@ export async function GET(request: NextRequest) {
         return acc
       }, {} as Record<string, number>)
 
-      console.log(`📊 中心分布:`, centerDistribution)
-
       return NextResponse.json({
         success: true,
         students: formattedStudents,
@@ -122,7 +112,6 @@ export async function GET(request: NextRequest) {
       // 尝试列出所有集合来诊断问题
       try {
         const collections = await pb.collections.getFullList()
-        console.log('可用集合:', collections.map(c => c.name))
         
         return NextResponse.json({
           success: false,

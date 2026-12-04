@@ -53,9 +53,5 @@ for (const inv of invoices) {
   }
 }
 
-console.log(`对照发票 ${invoices.length} 张`)
-console.log(`新算法算出不一致的: ${diffs.length} 张（其中已付款 ${paidTouched} 张，折扣不同步 ${shadowDiscountDiffs} 张）`)
 for (const d of diffs) {
-  console.log(`  ${d.no} [${d.status}] ${d.student} | 库里 ${d.stored} → 新算 ${d.currencyNew}（小计 ${d.subtotal} 折扣 ${d.discountLine}）`)
-  console.log(`     ${d.lines}`)
 }

@@ -69,7 +69,6 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json()
-    console.log('🔧 API: creating teacher from form data:', body)
 
     // Auth
     // PB 管理员 token 统一走 lib/pb-admin-token（凭据只在那里读）
@@ -96,8 +95,6 @@ export async function POST(request: NextRequest) {
     // Defaults
     data.status = 'active'
 
-    console.log('🔧 Creating teacher with data:', data)
-
     const res = await pbFetchRaw(`/api/collections/teachers/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
 
     const result = await res.json()
@@ -109,8 +106,6 @@ export async function POST(request: NextRequest) {
         error: result.message || '创建教师失败',
       }, { status: 500 })
     }
-
-    console.log('✅ Teacher created:', result)
 
     return NextResponse.json({
       success: true,

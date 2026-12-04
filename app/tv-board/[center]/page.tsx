@@ -362,7 +362,6 @@ export default function TVBoardByCenter() {
         teachers={teachers}
         onCardRead={(cardData) => {
           // 处理读卡成功后的逻辑
-          console.log('NFC读卡成功:', cardData)
         }}
       />
       

@@ -5,7 +5,6 @@ import { getPocketBase, authenticateAdmin } from './pocketbase'
 const getPb = async () => {
   try {
     const pb = await getPocketBase()
-    console.log('✅ PocketBase实例获取成功:', pb.baseUrl)
     return pb
   } catch (error) {
     console.error('❌ PocketBase实例获取失败:', error)
@@ -93,7 +92,6 @@ export const getAllTeachers = async (includeInactive = false): Promise<Teacher[]
     // 使用优化的管理员认证
     try {
       await authenticateAdmin()
-      console.log('getAllTeachers - 管理员认证成功')
     } catch (adminAuthError) {
       console.error('getAllTeachers - 管理员认证失败:', adminAuthError)
       throw new Error('无法认证访问教师数据')
@@ -110,8 +108,6 @@ export const getAllTeachers = async (includeInactive = false): Promise<Teacher[]
     }
     const response = await pb.collection('teachers').getList(1, 1000, options)
     
-    console.log(`✅ 获取到 ${response.items.length} 个教师数据`)
-    console.log('原始数据示例:', response.items[0])
     
     // 将 PocketBase 数据映射回应用格式
     const mappedTeachers = response.items.map((item: any) => {
@@ -207,15 +203,11 @@ export const addTeacher = async (teacherData: TeacherCreateData): Promise<Teache
     // 使用优化的管理员认证
     try {
       await authenticateAdmin()
-      console.log('addTeacher - 管理员认证成功')
     } catch (adminAuthError) {
       console.error('addTeacher - 管理员认证失败:', adminAuthError)
       throw new Error('无法认证访问教师数据')
     }
     
-    console.log('准备添加教师:', teacherData)
-    console.log('教师数据类型:', typeof teacherData)
-    console.log('教师数据字段:', Object.keys(teacherData))
     
     // 数据映射和清理 - 将表单字段映射到 PocketBase 字段
     const cleanData: any = {}
@@ -276,7 +268,6 @@ export const addTeacher = async (teacherData: TeacherCreateData): Promise<Teache
       }
     })
     
-    console.log('清理后的数据:', cleanData)
     
     // 检查集合是否存在和权限
     try {
@@ -285,15 +276,6 @@ export const addTeacher = async (teacherData: TeacherCreateData): Promise<Teache
       if (!teachersCollection) {
         throw new Error('teachers 集合不存在')
       }
-      console.log('找到 teachers 集合:', teachersCollection.name)
-      console.log('集合字段:', teachersCollection.schema)
-      console.log('集合规则:', {
-        createRule: teachersCollection.createRule,
-        updateRule: teachersCollection.updateRule,
-        deleteRule: teachersCollection.deleteRule,
-        listRule: teachersCollection.listRule,
-        viewRule: teachersCollection.viewRule
-      })
     } catch (collectionError) {
       console.error('检查集合时出错:', collectionError)
     }
@@ -301,7 +283,6 @@ export const addTeacher = async (teacherData: TeacherCreateData): Promise<Teache
     // 创建教师记录
     const record = await pb.collection('teachers').create(cleanData)
     
-    console.log('✅ 教师添加成功:', record)
     return record as unknown as Teacher
   } catch (error: any) {
     console.error('❌ 添加教师失败:', error)
@@ -336,14 +317,11 @@ export const updateTeacher = async (teacherData: TeacherUpdateData): Promise<Tea
     // 使用优化的管理员认证
     try {
       await authenticateAdmin()
-      console.log('updateTeacher - 管理员认证成功')
     } catch (adminAuthError) {
       console.error('updateTeacher - 管理员认证失败:', adminAuthError)
       throw new Error('无法认证访问教师数据')
     }
     
-    console.log('准备更新教师:', { id, updateData })
-    console.log('原始更新数据字段:', Object.keys(updateData))
     
     // 映射更新数据到 PocketBase 字段
     const mappedUpdateData: any = {}
@@ -414,16 +392,11 @@ export const updateTeacher = async (teacherData: TeacherUpdateData): Promise<Tea
       }
     })
     
-    console.log('映射后的更新数据:', mappedUpdateData)
-    console.log('更新数据字段:', Object.keys(mappedUpdateData))
     
     // 检查记录是否存在并获取更新前的数据
     let existingRecord
     try {
       existingRecord = await pb.collection('teachers').getOne(id)
-      console.log('找到现有记录:', existingRecord)
-      console.log('更新前的department:', existingRecord.department)
-      console.log('更新前的position:', existingRecord.position)
     } catch (getError) {
       console.error('获取现有记录失败:', getError)
       throw new Error('要更新的教师记录不存在')
@@ -435,15 +408,11 @@ export const updateTeacher = async (teacherData: TeacherUpdateData): Promise<Tea
       throw new Error('用户未认证，请先登录')
     }
     
-    console.log('✅ 用户已认证:', pb.authStore.model?.email)
     
     // 更新教师记录
-    console.log('尝试更新记录，ID:', id)
-    console.log('更新数据:', JSON.stringify(mappedUpdateData, null, 2))
     
     try {
       const record = await pb.collection('teachers').update(id, mappedUpdateData)
-      console.log('✅ 教师更新成功:', record)
       return record as unknown as Teacher
     } catch (updateError: any) {
       console.error('❌ 直接更新失败，尝试使用管理员权限:', updateError)
@@ -451,9 +420,7 @@ export const updateTeacher = async (teacherData: TeacherUpdateData): Promise<Tea
       // 如果直接更新失败，尝试使用管理员认证
       try {
         await authenticateAdmin()
-        console.log('✅ 管理员认证成功，重试更新')
         const record = await pb.collection('teachers').update(id, mappedUpdateData)
-        console.log('✅ 使用管理员权限更新成功:', record)
         return record as unknown as Teacher
       } catch (adminError: any) {
         console.error('❌ 管理员认证失败:', adminError)
@@ -494,17 +461,14 @@ export const deleteTeacher = async (teacherId: string): Promise<void> => {
     // 使用优化的管理员认证
     try {
       await authenticateAdmin()
-      console.log('deleteTeacher - 管理员认证成功')
     } catch (adminAuthError) {
       console.error('deleteTeacher - 管理员认证失败:', adminAuthError)
       throw new Error('无法认证访问教师数据')
     }
     
-    console.log('准备删除教师:', teacherId)
     
     await pb.collection('teachers').delete(teacherId)
     
-    console.log('✅ 教师删除成功')
   } catch (error: any) {
     console.error('❌ 删除教师失败:', error)
     throw new Error(error.message || '删除教师失败')

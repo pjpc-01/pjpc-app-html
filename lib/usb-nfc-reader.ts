@@ -74,10 +74,8 @@ export class WebNFCReader implements NFCReader {
     try {
       if ('NDEFReader' in window) {
         this.isConnected = true
-        console.log(`[Web NFC] ${this.name} 已连接`)
       } else {
         this.isConnected = false
-        console.log(`[Web NFC] ${this.name} 不支持`)
       }
     } catch (error) {
       this.isConnected = false
@@ -97,7 +95,6 @@ export class WebNFCReader implements NFCReader {
 
       this.reader.addEventListener('reading', (event: any) => {
         try {
-          console.log(`[Web NFC] ${this.name} 检测到NFC标签:`, event)
           
           // 提取UID
           // 从 NDEF reading 事件里取 UID（Web NFC: event.message.records[0].data 是字节数组）
@@ -121,7 +118,6 @@ export class WebNFCReader implements NFCReader {
               serialNumber: event.serialNumber || 'Unknown'
             }
             
-            console.log(`[Web NFC] ${this.name} UID:`, uid)
             this.onCardDetected(JSON.stringify(cardData))
           } else {
             // 如果没有UID，尝试读取其他数据
@@ -141,7 +137,6 @@ export class WebNFCReader implements NFCReader {
         this.onError(`NFC读取错误: ${event.error}`)
       })
 
-      console.log(`[Web NFC] ${this.name} 开始扫描`)
     } catch (error) {
       this.isScanning = false
       throw new Error(`Web NFC 扫描启动失败: ${error}`)
@@ -159,7 +154,6 @@ export class WebNFCReader implements NFCReader {
       }
     }
     this.isScanning = false
-    console.log(`[Web NFC] ${this.name} 停止扫描`)
   }
 }
 
@@ -207,19 +201,11 @@ export class USBNFCReader implements NFCReader {
 
         // 如果没有找到标准设备，尝试查找任何HID设备
         if (!nfcDevice && devices.length > 0) {
-          console.log(`[USB NFC] ${this.name} 检测到 ${devices.length} 个USB设备:`)
           devices.forEach((device: any, index: number) => {
-            console.log(`  设备 ${index + 1}:`, {
-              productName: device.productName,
-              vendorId: device.vendorId,
-              productId: device.productId,
-              manufacturerName: device.manufacturerName
-            })
           })
           
           // 选择第一个设备作为潜在读卡器
           nfcDevice = devices[0]
-          console.log(`[USB NFC] ${this.name} 尝试使用设备: ${nfcDevice.productName}`)
         }
 
         if (nfcDevice) {
@@ -235,14 +221,11 @@ export class USBNFCReader implements NFCReader {
             lastSeen: new Date()
           }
           this.isConnected = true
-          console.log(`[USB NFC] ${this.name} 已连接:`, this.device.productName)
         } else {
           this.isConnected = false
-          console.log(`[USB NFC] ${this.name} 未找到任何USB设备`)
         }
       } else {
         this.isConnected = false
-        console.log(`[USB NFC] ${this.name} 浏览器不支持USB API`)
       }
     } catch (error) {
       this.isConnected = false
@@ -265,12 +248,10 @@ export class USBNFCReader implements NFCReader {
           
           if (existingDevice) {
             device = existingDevice
-            console.log(`[USB NFC] ${this.name} 使用现有设备: ${device.productName}`)
           } else {
             throw new Error('现有设备不可用')
           }
         } catch (error) {
-          console.log(`[USB NFC] ${this.name} 现有设备不可用，尝试选择新设备`)
           // 如果现有设备不可用，让用户选择设备
           device = await navigator.usb.requestDevice({
             filters: [] // 空过滤器，显示所有设备
@@ -278,7 +259,6 @@ export class USBNFCReader implements NFCReader {
         }
       } else {
         // 如果没有设备，让用户选择
-        console.log(`[USB NFC] ${this.name} 请求用户选择设备`)
         device = await navigator.usb.requestDevice({
           filters: [] // 空过滤器，显示所有设备
         })
@@ -290,27 +270,22 @@ export class USBNFCReader implements NFCReader {
       // 尝试声明接口，如果失败则跳过
       try {
         await device.claimInterface(0)
-        console.log(`[USB NFC] ${this.name} 成功声明接口 0`)
       } catch (interfaceError: any) {
         if (interfaceError.message.includes('protected class')) {
-          console.log(`[USB NFC] ${this.name} 接口 0 受保护，尝试其他接口`)
           
           // 尝试其他接口
           let interfaceClaimed = false
           for (let i = 1; i < device.configuration.interfaces.length; i++) {
             try {
               await device.claimInterface(i)
-              console.log(`[USB NFC] ${this.name} 成功声明接口 ${i}`)
               interfaceClaimed = true
               break
             } catch (err) {
-              console.log(`[USB NFC] ${this.name} 接口 ${i} 不可用:`, err)
               continue
             }
           }
           
           if (!interfaceClaimed) {
-            console.log(`[USB NFC] ${this.name} 所有接口都受保护，尝试HID模式`)
             // 对于HID设备，我们可能需要使用不同的方法
           }
         } else {
@@ -323,8 +298,6 @@ export class USBNFCReader implements NFCReader {
 
       // 监听USB数据传输
       this.startUSBDataListener()
-
-      console.log(`[USB NFC] ${this.name} 开始扫描设备: ${device.productName}`)
 
       // 更新设备信息
       this.device = {
@@ -369,7 +342,6 @@ export class USBNFCReader implements NFCReader {
                 const decoder = new TextDecoder()
                 const data = decoder.decode(result.data)
                 
-                console.log(`[USB NFC] ${this.name} 从端点 ${endpoint} 接收到数据:`, data)
                 
                 // 解析NFC/RFID数据
                 const cardData = this.parseCardData(data)
@@ -387,39 +359,14 @@ export class USBNFCReader implements NFCReader {
           
           // 如果没有接收到数据，记录状态
           if (!dataReceived && this.isScanning) {
-            console.log(`[USB NFC] ${this.name} 监听中... (尝试端点: ${endpoints.join(', ')})`)
             
             // 对于MIFARE/Proximity读卡器，提供特殊指导
             if (this.device?.productName?.toLowerCase().includes('mifare') || 
                 this.device?.productName?.toLowerCase().includes('proximity')) {
-              console.log(`[USB NFC] ${this.name} 检测到MIFARE/Proximity读卡器`)
-              console.log(`[USB NFC] ${this.name} 设备信息:`, {
-                productName: this.device.productName,
-                vendorId: this.device.vendorId,
-                productId: this.device.productId,
-                manufacturerName: this.device.manufacturerName
-              })
-              console.log(`[USB NFC] ${this.name} MIFARE读卡器使用说明:`)
-              console.log(`  1. 将MIFARE卡片贴近读卡器感应区`)
-              console.log(`  2. 卡片应距离读卡器2-5cm范围内`)
-              console.log(`  3. 保持卡片稳定，避免快速移动`)
-              console.log(`  4. 支持MIFARE Classic、Ultralight、NTAG等卡片`)
             }
             
             // 对于HID键盘设备，提供详细诊断信息
             else if (this.device?.productName?.includes('Keyboard')) {
-              console.log(`[USB NFC] ${this.name} 检测到键盘设备，这可能不是标准的RFID读卡器`)
-              console.log(`[USB NFC] ${this.name} 设备信息:`, {
-                productName: this.device.productName,
-                vendorId: this.device.vendorId,
-                productId: this.device.productId,
-                manufacturerName: this.device.manufacturerName
-              })
-              console.log(`[USB NFC] ${this.name} 建议：`)
-              console.log(`  1. 确认设备是否为13.56MHz RFID读卡器`)
-              console.log(`  2. 检查设备是否需要特定的驱动`)
-              console.log(`  3. 尝试使用设备厂商提供的专用软件`)
-              console.log(`  4. 考虑购买标准的ACR122U或PN532读卡器`)
             }
           }
         } catch (error) {
@@ -446,7 +393,6 @@ export class USBNFCReader implements NFCReader {
       // 清理数据
       const cleanData = data.replace(/\0/g, '').trim()
       
-      console.log(`[USB NFC] ${this.name} 原始数据:`, cleanData)
       
       // 检查是否是有效的MIFARE UID格式
       if (cleanData.length >= 8 && cleanData.length <= 16) {
@@ -454,7 +400,6 @@ export class USBNFCReader implements NFCReader {
         const uidMatch = cleanData.match(/^[0-9A-Fa-f]{8,16}$/)
         if (uidMatch) {
           const uid = uidMatch[0].toUpperCase()
-          console.log(`[USB NFC] ${this.name} 检测到MIFARE UID:`, uid)
           
           return JSON.stringify({
             uid: uid,
@@ -471,7 +416,6 @@ export class USBNFCReader implements NFCReader {
       const mifareClassicMatch = cleanData.match(/^([0-9A-Fa-f]{8})$/i)
       if (mifareClassicMatch) {
         const uid = mifareClassicMatch[1].toUpperCase()
-        console.log(`[USB NFC] ${this.name} 检测到MIFARE Classic UID:`, uid)
         
         return JSON.stringify({
           uid: uid,
@@ -487,7 +431,6 @@ export class USBNFCReader implements NFCReader {
       const mifareUltralightMatch = cleanData.match(/^([0-9A-Fa-f]{14})$/i)
       if (mifareUltralightMatch) {
         const uid = mifareUltralightMatch[1].toUpperCase()
-        console.log(`[USB NFC] ${this.name} 检测到MIFARE Ultralight UID:`, uid)
         
         return JSON.stringify({
           uid: uid,
@@ -503,7 +446,6 @@ export class USBNFCReader implements NFCReader {
       const hexMatch = cleanData.match(/[0-9A-Fa-f]{8,}/)
       if (hexMatch) {
         const uid = hexMatch[0].toUpperCase()
-        console.log(`[USB NFC] ${this.name} 检测到通用RFID UID:`, uid)
         
         return JSON.stringify({
           uid: uid,
@@ -518,7 +460,6 @@ export class USBNFCReader implements NFCReader {
       // 尝试解析ATR格式
       const atrMatch = cleanData.match(/^[0-9A-Fa-f\s]{20,}$/)
       if (atrMatch) {
-        console.log(`[USB NFC] ${this.name} 检测到ATR格式数据`)
         return JSON.stringify({
           uid: 'ATR格式数据',
           atr: cleanData,
@@ -527,7 +468,6 @@ export class USBNFCReader implements NFCReader {
         })
       }
 
-      console.log(`[USB NFC] ${this.name} 无法解析数据格式:`, cleanData)
       return null
     } catch (error) {
       console.error('NFC卡片数据解析失败:', error)
@@ -580,7 +520,6 @@ export class USBNFCReader implements NFCReader {
       }
     }
     this.isScanning = false
-    console.log(`[USB NFC] ${this.name} 停止扫描`)
   }
 }
 
@@ -619,26 +558,21 @@ export class SerialNFCReader implements NFCReader {
                 // 检查端口是否可用（通过尝试获取信息）
                 if (port.readable && port.writable) {
                   this.isConnected = true
-                  console.log(`[Serial NFC] ${this.name} 检测到可用串口设备`)
                   break
                 }
               } catch (error) {
-                console.log(`[Serial NFC] 端口检查失败:`, error)
               }
             }
           }
           
           if (!this.isConnected) {
-            console.log(`[Serial NFC] ${this.name} 支持串口通信，但无可用设备`)
           }
         } catch (error) {
           // 如果没有权限或设备，仍然标记为支持但未连接
           this.isConnected = false
-          console.log(`[Serial NFC] ${this.name} 支持串口通信，但无可用设备`)
         }
       } else {
         this.isConnected = false
-        console.log(`[Serial NFC] ${this.name} 浏览器不支持串口API`)
       }
     } catch (error) {
       this.isConnected = false
@@ -679,7 +613,6 @@ export class SerialNFCReader implements NFCReader {
         // 开始读取数据
         this.startSerialDataListener()
 
-        console.log(`[Serial NFC] ${this.name} 开始扫描`)
         return // 成功启动，退出重试循环
         
       } catch (error: any) {
@@ -691,7 +624,6 @@ export class SerialNFCReader implements NFCReader {
           try {
             await this.port.close()
           } catch (closeError) {
-            console.log('关闭端口时出错:', closeError)
           }
           this.port = null
         }
@@ -792,7 +724,6 @@ export class SerialNFCReader implements NFCReader {
     }
 
     this.isScanning = false
-    console.log(`[Serial NFC] ${this.name} 停止扫描`)
   }
 }
 
@@ -819,7 +750,6 @@ export class UnifiedNFCManager {
     const serialNFCReader = new SerialNFCReader('serial-nfc-1', 'Serial NFC Reader')
     this.readers.push(serialNFCReader)
 
-    console.log(`[Unified NFC] 初始化了 ${this.readers.length} 个读取器`)
   }
 
   // 设置回调函数
@@ -843,7 +773,6 @@ export class UnifiedNFCManager {
 
   // 手动触发卡片读取事件（用于测试）
   triggerCardRead(data: any, readerType: NFCReaderType = 'usb') {
-    console.log(`[Unified NFC] 手动触发卡片读取:`, data)
     this.onCardDetected(JSON.stringify(data), readerType)
   }
 
@@ -887,13 +816,10 @@ export class UnifiedNFCManager {
       throw new Error('没有可用的NFC读取器')
     }
 
-    console.log(`[Unified NFC] 开始扫描 ${availableReaders.length} 个读取器`)
-
     // 并行启动所有读取器，但允许部分失败
     const scanPromises = availableReaders.map(async (reader) => {
       try {
         await reader.startScan()
-        console.log(`[Unified NFC] ${reader.name} 扫描已启动`)
         return { reader, success: true }
       } catch (error) {
         console.error(`[Unified NFC] ${reader.name} 扫描启动失败:`, error)
@@ -916,19 +842,16 @@ export class UnifiedNFCManager {
 
   // 停止所有扫描
   stopScanning(): void {
-    console.log('[Unified NFC] 停止所有扫描')
     
     this.readers.forEach(reader => {
       if (reader.isScanning) {
         reader.stopScan()
-        console.log(`[Unified NFC] ${reader.name} 扫描已停止`)
       }
     })
   }
 
   // 重新检测设备
   async refreshDevices(): Promise<void> {
-    console.log('[Unified NFC] 重新检测设备')
     
     // 重新初始化读取器
     for (const reader of this.readers) {
@@ -946,19 +869,12 @@ export class UnifiedNFCManager {
   async requestUSBDeviceAccess(): Promise<void> {
     try {
       if ('usb' in navigator) {
-        console.log('[Unified NFC] 请求USB设备访问权限')
         
         // 请求用户选择USB设备
         const device: any = await navigator.usb.requestDevice({
           filters: [] // 空过滤器，显示所有设备
         })
         
-        console.log('[Unified NFC] 用户选择了设备:', {
-          productName: device.productName,
-          vendorId: device.vendorId,
-          productId: device.productId,
-          manufacturerName: device.manufacturerName
-        })
         
         // 重新检测设备
         await this.refreshDevices()

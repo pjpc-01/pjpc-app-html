@@ -23,16 +23,13 @@ export const useStudents = () => {
         standard: formatGrade(s.standard || s.grade, s.is_peralihan),
       }))
       setStudents(normalized)
-      console.log(`✅ useStudents: 成功获取 ${allStudents.length} 个学生数据`)
       
       if (allStudents.length > 0) {
-        console.log('🔍 useStudents: 前3个学生数据:', normalized.slice(0, 3))
         const centerCounts = normalized.reduce((acc: any, student: any) => {
           const center = student.center || 'WX 01'
           acc[center] = (acc[center] || 0) + 1
           return acc
         }, {} as Record<string, number>)
-        console.log('📊 useStudents: 中心分布:', centerCounts)
       } else {
         console.warn('⚠️ useStudents: 没有获取到学生数据')
       }
@@ -45,16 +42,13 @@ export const useStudents = () => {
   }, [])
 
   const refetch = useCallback(() => {
-    console.log('手动刷新学生数据')
     fetchStudents()
   }, [fetchStudents])
 
   // 添加学生
   const addStudent = useCallback(async (studentData: Partial<Student>) => {
     try {
-      console.log('useStudents: 添加学生', studentData)
       const newStudent = await addStudentToPb(studentData as any)
-      console.log('学生添加成功:', newStudent)
       await fetchStudents() // 刷新数据
       return newStudent
     } catch (err: any) {
@@ -66,9 +60,7 @@ export const useStudents = () => {
   // 更新学生
   const updateStudent = useCallback(async (studentId: string, studentData: Partial<Student>) => {
     try {
-      console.log('useStudents: 更新学生', studentId, studentData)
       const updatedStudent = await updateStudentInPb(studentId, studentData as any)
-      console.log('学生更新成功:', updatedStudent)
       await fetchStudents() // 刷新数据
       return updatedStudent
     } catch (err: any) {
@@ -80,9 +72,7 @@ export const useStudents = () => {
   // 删除学生
   const deleteStudent = useCallback(async (studentId: string) => {
     try {
-      console.log('useStudents: 删除学生', studentId)
       await deleteStudentFromPb(studentId)
-      console.log('学生删除成功')
       await fetchStudents() // 刷新数据
     } catch (err: any) {
       console.error('删除学生失败:', err)
@@ -92,7 +82,6 @@ export const useStudents = () => {
 
   // 初始数据获取
   useEffect(() => {
-    console.log('useStudents useEffect triggered')
     fetchStudents()
   }, [fetchStudents])
 

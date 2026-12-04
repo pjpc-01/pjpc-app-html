@@ -1,7 +1,6 @@
 // 开发环境日志工具
 export const devLog = (...args: any[]) => {
   if (process.env.NODE_ENV === 'development') {
-    console.log(...args)
   }
 }
 

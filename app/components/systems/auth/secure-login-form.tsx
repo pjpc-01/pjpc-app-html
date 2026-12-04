@@ -28,7 +28,6 @@ export default function SecureLoginForm() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(true)
   const [activeTab, setActiveTab] = useState("login")
-  console.log('[SecureLoginForm] RENDER, activeTab:', activeTab)
 
   // 登录表单状态
   const [loginData, setLoginData] = useState({
@@ -158,7 +157,6 @@ export default function SecureLoginForm() {
           return
         }
 
-        console.log("📱 [NFC 登入] 检测到 UID:", lookupIds)
         setNfcStatus({ ok: true, msg: `读取卡号: ${lookupIds[0]}，验证中...` })
 
         // Try each format until one works
