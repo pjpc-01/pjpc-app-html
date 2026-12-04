@@ -250,7 +250,7 @@ const applyFilters = (students: Student[], filters: FilterState) => {
 
 export default function StudentManagementPage() {
   const { t } = useLanguage()
-  const { students, loading, error, refetch, updateStudent, deleteStudent, addStudent } = useStudents()
+  const { students, loading, error, refetch, updateStudent, deleteStudent, addStudent } = useStudents({ includeInactive: true })
   
   const searchParams = useSearchParams()
   const urlCenterId = searchParams.get('center')

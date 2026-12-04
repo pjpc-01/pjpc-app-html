@@ -5,7 +5,14 @@ import { formatGrade } from '@/lib/utils'
 // 使用与 lib/pocketbase-students.ts 相同的 Student 接口
 export type Student = PocketBaseStudent
 
-export const useStudents = () => {
+// 默认只给「在读」学生（status=active）。
+// 2026-12-04 院长反馈：停学/离校的学生还在学费表里出现 —— 根因是这里把全库
+// 152 个学生（含 40 个 withdrawn、3 个 deleted）一股脑返回，各页面只过滤了 graduated。
+// 需要历史名单的页面（学生管理）传 { includeInactive: true }。
+const INACTIVE = new Set(['withdrawn', 'inactive', 'deleted', 'transferred', 'graduated'])
+
+export const useStudents = (options?: { includeInactive?: boolean }) => {
+  const includeInactive = options?.includeInactive === true
   const [students, setStudents] = useState<Student[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -16,15 +23,18 @@ export const useStudents = () => {
       setError(null)
       
       const allStudents = await getAllStudents()
+      const visible = includeInactive
+        ? allStudents
+        : allStudents.filter((s: any) => !INACTIVE.has(String(s.status || 'active').toLowerCase()))
       // Normalize grade at source
-      const normalized = allStudents.map((s: any) => ({
+      const normalized = visible.map((s: any) => ({
         ...s,
         grade: formatGrade(s.grade, s.is_peralihan),
         standard: formatGrade(s.standard || s.grade, s.is_peralihan),
       }))
       setStudents(normalized)
       
-      if (allStudents.length > 0) {
+      if (visible.length > 0) {
         const centerCounts = normalized.reduce((acc: any, student: any) => {
           const center = student.center || 'WX 01'
           acc[center] = (acc[center] || 0) + 1
@@ -39,7 +49,7 @@ export const useStudents = () => {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [includeInactive])
 
   const refetch = useCallback(() => {
     fetchStudents()

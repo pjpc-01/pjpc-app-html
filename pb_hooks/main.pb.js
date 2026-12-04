@@ -143,20 +143,103 @@ onRecordAfterDeleteSuccess((e) => {
 });
 
 // ============================================================================
-// 凭证编号自动生成 —— payments / expenses / refunds 创建时自动填 voucher_no
-//   格式：RCV-YYYYMM-001（收款）/ EXP-YYYYMM-001（支出）/ REF-YYYYMM-001（退款）
-//   发票 INV-、收据 RCP-、薪资 PS- 已有各自生成逻辑，此处不重复。
-//   已有的 invoiceNumber 等字段保持不动，voucher_no 只补缺失的单据类型。
+// 凭证编号：一张票一个号 —— 发票 / 收款 / 收据 共用同一串数字
+//   发票 INV-202612-093 → 收款 RCV-202612-093 → 收据 RCP-202612-093
+//   2026-12-04 院长：「发票号码和付款和收据能不能一样，全都不一样搞到这么乱」
+//   以前三条流水各排各的（INV 按月、RCV 按月、RCP 按整年），同一个家长同一笔钱
+//   手上三个不相关的号，没法对账。现在一律跟发票号走；一票多笔收款加 -2 / -3。
+//   支出 EXP- / 退款 REF- 仍按当月流水（它们不挂发票）。
 // ============================================================================
 onRecordCreateRequest((e) => {
   try {
+  function pad3(n) { let s = String(n); while (s.length < 3) { s = "0" + s; } return s; }
+
+  // 从发票号里取「YYYYMM-###」（INV-202612-093 → 202612-093）
+  function tailOfInvoice(inv) {
+    try {
+      const num = String(inv.get("invoiceNumber") || "");
+      const m = num.match(/^INV-(\d{6})-(\d+)$/);
+      if (m) return m[1] + "-" + m[2];
+    } catch (x) {}
+    return "";
+  }
+
+  function takenIn(col, field, value) {
+    try {
+      const f = field + ' = "' + value + '"';
+      const rows = $app.findRecordsByFilter(col, f, "", 1, 0);
+      return rows && rows.length > 0;
+    } catch (x) { return false; }
+  }
+
+  // 同一张票的第 n 张单据：093 → 093-2 → 093-3
+  function uniqueTail(col, field, base) {
+    let cand = base, i = 1;
+    while (takenIn(col, field, cand)) {
+      i = i + 1;
+      cand = base + "-" + i;
+      if (i > 50) break;
+    }
+    return cand;
+  }
     const rec = e.record;
     let cname = "";
     try { cname = rec && rec.collection ? rec.collection().name : ""; } catch (x0) {}
-    if (rec && cname) {
+
+    if (rec && (cname === "payments" || cname === "receipts")) {
+      // 1) 找出这张单据挂在哪张发票上
+      let invId = "";
+      if (cname === "payments") {
+        try { invId = String(rec.get("invoiceId") || ""); } catch (xa) {}
+      } else {
+        try {
+          const pid = String(rec.get("paymentId") || "");
+          if (pid) {
+            const pay = $app.findRecordById("payments", pid);
+            if (pay) invId = String(pay.get("invoiceId") || "");
+          }
+        } catch (xb) {}
+      }
+
+      // 2) 有发票 → 用发票的后半段；没有 → 走原来的当月流水
+      let inv = null;
+      if (invId) {
+        try { inv = $app.findRecordById("invoices", invId); } catch (xc) {}
+      }
+      const tail = inv ? tailOfInvoice(inv) : "";
+
+      if (cname === "payments") {
+        let cur = "";
+        try { cur = String(rec.get("voucher_no") || ""); } catch (xd) {}
+        if (tail !== "") {
+          // 有发票：一律用发票号（客户端算出来的当月流水号会被覆盖）
+          rec.set("voucher_no", uniqueTail("payments", "voucher_no", "RCV-" + tail));
+        } else if (cur === "") {
+          const d = new Date();
+          let mm = String(d.getMonth() + 1);
+          if (mm.length < 2) { mm = "0" + mm; }
+          const head = "RCV-" + String(d.getFullYear()) + mm + "-";
+          let n = 0;
+          try {
+            const list = $app.findRecordsByFilter("payments", "voucher_no ~ '" + head + "'", "-voucher_no", 1, 0);
+            if (list && list.length > 0) {
+              const last = String(list[0].get("voucher_no") || "");
+              const num = parseInt(last.substring(head.length), 10);
+              if (!isNaN(num)) { n = num; }
+            }
+          } catch (xe) {}
+          rec.set("voucher_no", head + pad3(n + 1));
+        }
+      } else {
+        // receipts：号跟发票走
+        if (tail !== "") {
+          rec.set("receiptNumber", uniqueTail("receipts", "receiptNumber", "RCP-" + tail));
+        }
+      }
+    } else if (rec && cname) {
+      // 支出 / 退款：沿用当月流水
       let prefix = "";
-      if (cname === "payments") { prefix = "RCV"; }
-      else if (cname === "expenses") { prefix = "EXP"; }
+      if (cname === "expenses") { prefix = "EXP"; }
       else if (cname === "refunds") { prefix = "REF"; }
       if (prefix !== "") {
         let cur = "";
@@ -171,15 +254,11 @@ onRecordCreateRequest((e) => {
             const list = $app.findRecordsByFilter(cname, "voucher_no ~ '" + head + "'", "-voucher_no", 1, 0);
             if (list && list.length > 0) {
               const last = String(list[0].get("voucher_no") || "");
-              const tail = last.substring(head.length);
-              const num = parseInt(tail, 10);
+              const num = parseInt(last.substring(head.length), 10);
               if (!isNaN(num)) { n = num; }
             }
           } catch (x2) {}
-          n = n + 1;
-          let seq = String(n);
-          while (seq.length < 3) { seq = "0" + seq; }
-          rec.set("voucher_no", head + seq);
+          rec.set("voucher_no", head + pad3(n + 1));
         }
       }
     }
