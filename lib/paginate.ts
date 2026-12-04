@@ -16,7 +16,7 @@ export interface PagedResponse<T> {
 }
 
 export interface PaginateOptions {
-  /** 每页多少条，默认 200（PB 允许 1–500） */
+  /** 每页多少条，默认 200；上限压到 500（实测本机 0.39.6 允许到 1000，但 500 在任何版本都安全） */
   pageSize?: number
   /** 兜底：最多拉多少页，防止死循环/失控，默认 100 页 = 2 万条 */
   maxPages?: number
