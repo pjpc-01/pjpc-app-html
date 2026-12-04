@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
+import { mapLimit } from '@/lib/concurrency'
 
 /**
  * 我的站内通知。
@@ -69,12 +70,12 @@ export async function PATCH(request: NextRequest) {
       const q = encodeURIComponent(`user="${uid}" && read=false`)
       const r = await pbFetchRaw(`/api/collections/notifications/records?perPage=200&filter=${q}`, { token: token })
       const d = r.ok ? await r.json() : { items: [] }
-      let n = 0
-      for (const x of d.items || []) {
+      // 以前逐条 PATCH，200 条就是 200 次串行往返（点「全部已读」要等十几秒）
+      const results = await mapLimit(d.items || [], 8, async (x: any) => {
         const p = await pbFetchRaw(`/api/collections/notifications/records/${x.id}`, { method: 'PATCH', token: token, body: { read: true, read_at: now } })
-        if (p.ok) n++
-      }
-      return NextResponse.json({ success: true, updated: n })
+        return p.ok
+      })
+      return NextResponse.json({ success: true, updated: results.filter(Boolean).length })
     }
 
     const id = String(body.id || '')

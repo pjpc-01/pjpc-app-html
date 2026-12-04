@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { round2 } from '@/lib/finance-calc'
 import { buildInvoiceLines, resolveInvoicePeriod } from '@/lib/invoice-build'
@@ -108,16 +108,17 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
     const studentMap = new Map<string, any>(students.map((s: any) => [s.id, s]))
 
     // 3. 获取所有未付清的旧 invoice（非本期，状态为 issued/partially_paid/overdue）
-    const prevInvoicesRes = await pbFetchRaw(`/api/collections/invoices/records?perPage=1000&filter=(period!="${pbEsc(period)}"%26%26(status="issued"||status="partially_paid"||status="overdue"))`, { token: token })
+    // 发票 663 行 —— 以前 perPage=1000 是碰运气，现在真分页
+    const prevInvoicesList = await pbListAll('invoices', `filter=(period!="${pbEsc(period)}"&&(status="issued"||status="partially_paid"||status="overdue"))`, { token: token })
     // ⚠️ 必须排除 period 为空、以及已删除的 invoice：
     // 若某处开单忘了写 period（曾发生：学费矩阵开单），会生成 period='' 的单；
     // 而这里的条件是 period != 当期 → '' 也算「上期」，于是它被当成欠款，金额被「减负为加」→ 账单翻倍。
-    const prevInvoices = (prevInvoicesRes.ok ? (await prevInvoicesRes.json()).items : [])
+    const prevInvoices = prevInvoicesList
       .filter((inv: any) => (inv.period || '') !== '' && inv.deleted !== true)
 
     // 4. 获取所有 payments
-    const paymentsRes = await pbFetchRaw(`/api/collections/payments/records?perPage=2000&filter=deleted%3Dfalse`, { token: token })
-    const payments = paymentsRes.ok ? (await paymentsRes.json()).items : []
+    // payments 377 行，但 perPage=2000 超过 PB 上限（500）会被悄悄压回 500 → 改真分页
+    const payments = await pbListAll('payments', 'filter=deleted=false', { token: token })
 
     // 按 invoiceId 汇总 payments
     const paymentSumByInvoice = new Map<string, number>()
@@ -168,8 +169,7 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
     }
 
     // 5. 检查本月已存在的 invoice（避免重复）
-    const existingInvoicesRes = await pbFetchRaw(`/api/collections/invoices/records?perPage=500&filter=(period="${pbEsc(period)}")`, { token: token })
-    const existingInvoices = existingInvoicesRes.ok ? (await existingInvoicesRes.json()).items : []
+    const existingInvoices = await pbListAll('invoices', `filter=(period="${pbEsc(period)}")`, { token: token })
     const existingStudentPeriods = new Set(
       existingInvoices
         .filter((inv: any) => inv.deleted !== true && !['deleted', 'cancelled', 'void'].includes(String(inv.status || '')))

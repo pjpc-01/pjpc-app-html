@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { localDateKey } from '@/lib/date-utils'
+import { mapLimit } from '@/lib/concurrency'
 
 /**
  * 点名（roll_call）—— 跟刷卡打卡（student_attendance）是两套东西。
@@ -66,9 +67,11 @@ export async function GET(request: NextRequest) {
     let filter = `date >= "${startDate} 00:00:00.000Z" && date < "${addDays(endDate, 1)} 00:00:00.000Z"`
     if (center) filter += ` && center="${center}"`
 
-    const res = await pbFetchRaw(`/api/collections/roll_call/records?perPage=5000&filter=${encodeURIComponent(filter)}`, { token: token }).then(r => r.json())
+    // ⚠️ 以前写 perPage=5000 —— PB 单页上限是 500，会被压回 500，点名记录一多就少返回。
+    // 点名表按「学生 × 天」增长，早晚要撞，这里真分页。
+    const records = await pbListAll('roll_call', `filter=${encodeURIComponent(filter)}`, { token: token })
 
-    return NextResponse.json({ success: true, records: res.items || [] })
+    return NextResponse.json({ success: true, records })
   } catch (error: any) {
     console.error('读取点名记录失败:', error)
     return NextResponse.json({ error: error.message }, { status: 500 })
@@ -110,11 +113,11 @@ export async function POST(request: NextRequest) {
       dt.setUTCDate(dt.getUTCDate() + n)
       return localDateKey(dt)
     }
-    const existingRes = await pbFetchRaw(`/api/collections/roll_call/records?perPage=500&filter=${encodeURIComponent(
+    const existingRows = await pbListAll('roll_call', `filter=${encodeURIComponent(
         `date >= "${date} 00:00:00.000Z" && date < "${addDays(date, 1)} 00:00:00.000Z"`,
-      )}`, { token: token }).then(r => r.json())
+      )}`, { token: token })
     const existing: Record<string, any> = {}
-    for (const r of existingRes.items || []) existing[r.student_id] = r
+    for (const r of existingRows) existing[r.student_id] = r
 
     let saved = 0
     const errors: string[] = []
@@ -141,12 +144,15 @@ export async function POST(request: NextRequest) {
 
     // 点名只记录「谁来了谁没来」，**不动积分**。
     // 积分只认打卡：没刷卡由 /api/attendance/absent 在晚上统一扣，跟点名是两套。
-    for (const id of present) {
-      try { await write(id, 'present') } catch (e: any) { errors.push(e.message) }
-    }
-    for (const id of absent) {
-      try { await write(id, 'absent') } catch (e: any) { errors.push(e.message) }
-    }
+    // 一个班 150 多人 —— 以前逐条等，一次点名要串行 150+ 次往返（能看到转圈）。
+    // 改 6 并发：写库还是按 PB 的容忍度慢慢来，但总耗时降到 1/6。
+    const queue = [
+      ...present.map((id: string) => [id, 'present'] as const),
+      ...absent.map((id: string) => [id, 'absent'] as const),
+    ]
+    await mapLimit(queue, 6, async ([id, status]) => {
+      try { await write(id, status) } catch (e: any) { errors.push(e.message) }
+    })
 
     return NextResponse.json({
       success: true,

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { toLocalMonthKey } from "@/lib/utils"
@@ -35,8 +35,8 @@ export async function GET(request: NextRequest) {
 
     const filter = `${idField}="${person_id}" && date >= "${startDate}" && date < "${nextMonthStart}"`
 
-    const url = `${PB_URL}/api/collections/${collection}/records?perPage=500&sort=date,created&filter=${encodeURIComponent(filter)}`
-    const res = await pbFetchRaw(url, { token: token }).then(r => r.json())
+    // 一个人一个月也可能超过 500 条（学生考勤 5998 行）→ 真分页
+    const res = { items: await pbListAll(collection, `sort=date,created&filter=${encodeURIComponent(filter)}`, { token }) }
 
     // Build calendar map: date → { check_ins: [...], check_outs: [...] }
     const calendar: Record<string, { check_ins: string[]; check_outs: string[] }> = {}

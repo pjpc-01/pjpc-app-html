@@ -19,6 +19,7 @@ import { classifySchoolLevel } from "@/lib/utils"
 import PointsNfcScanner from "@/components/attendance/PointsNfcScanner"
 import { gradeLabel } from "@/lib/grades"
 import { useLanguage } from "@/contexts/language-context"
+import { fetchAllPaged } from "@/lib/paged-client"
 
 // 年级显示统一走 @/lib/grades（原来这里自己写了一份 GRADE_DISPLAY，缺 y1–y6、且「预备班」措辞与别处不一致）
 const toGradeDisplay = (grade: string): string => gradeLabel(grade)
@@ -250,9 +251,7 @@ export default function PointsPage() {
                   <Button key={ctr.code} size="sm" variant="outline" className="h-7 text-xs bg-white"
                     onClick={async () => {
                       const filter = encodeURIComponent(`status='active' && center='${ctr.code}' && points_enabled!=false`)
-                      const res = await fetch(`/api/pocketbase-proxy/api/collections/students/records?perPage=500&filter=${filter}&fields=id,name,points`)
-                      const data = await res.json()
-                      setBatchStudents(data.items || [])
+                      setBatchStudents(await fetchAllPaged('students', `filter=${filter}&fields=id,name,points`))
                     }}>
                     <Building className="h-3 w-3 mr-1" />{ctr.label}
                   </Button>
