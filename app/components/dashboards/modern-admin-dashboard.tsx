@@ -1,6 +1,7 @@
 "use client"
 
 import { buildCenterMaps, inCenterScope, centerOfInvoiceId, centerOfExpense } from '@/lib/center-scope'
+import { fetchAllPaged } from '@/lib/paged-client'
 import { formatGrade } from "@/lib/utils"
 import React, { useState, useEffect, useMemo, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -253,34 +254,31 @@ export default function ModernAdminDashboard({ activeTab, setActiveTab }: Modern
     async function fetchAll() {
       setLoading(true)
       try {
-        const proxy = "/api/pocketbase-proxy/api/collections"
-        const urls = {
-          centers: `${proxy}/centers/records?perPage=20&sort=code`,
-          // ⚠️ 只有 payments / invoices 有 deleted 字段；students / teachers / expenses 没有，
-          //    对它们用 deleted!=true 会被 PB 判为非法字段直接 400（整包数据取不回来）。
-          // students 集合没有 created/updated 字段，sort=-created 会 400 → 按名字排
-          students: `${proxy}/students/records?perPage=500&sort=name&expand=centerId`,
-          teachers: `${proxy}/teachers/records?perPage=500&sort=-created&expand=centerId`,
-          payments: `${proxy}/payments/records?perPage=500&sort=-created&filter=${encodeURIComponent('deleted!=true')}`,
-          expenses: `${proxy}/expenses/records?perPage=500&sort=-date`,
-          invoices: `${proxy}/invoices/records?perPage=500&sort=-created&filter=${encodeURIComponent('deleted!=true')}`,
-          feeItems: `${proxy}/fee_items/records?perPage=500&sort=-created`,
-          refunds: `${proxy}/refunds/records?perPage=500&sort=-created`,
+        // 全部走真分页（fetchAllPaged）：以前 perPage=500，发票 663 行只算到前 500 张 —— 首页金额是错的。
+        // ⚠️ 只有 payments / invoices 有 deleted 字段；students / teachers / expenses 没有，
+        //    对它们用 deleted!=true 会被 PB 判为非法字段直接 400（整包数据取不回来）。
+        // students 集合没有 created/updated 字段，sort=-created 会 400 → 按名字排
+        const queries: Record<string, () => Promise<any[]>> = {
+          centers: () => fetchAllPaged('centers', 'sort=code'),
+          students: () => fetchAllPaged('students', 'sort=name&expand=centerId'),
+          teachers: () => fetchAllPaged('teachers', 'sort=-created&expand=centerId'),
+          payments: () => fetchAllPaged('payments', `sort=-created&filter=${encodeURIComponent('deleted!=true')}`),
+          expenses: () => fetchAllPaged('expenses', 'sort=-date'),
+          invoices: () => fetchAllPaged('invoices', `sort=-created&filter=${encodeURIComponent('deleted!=true')}`),
+          feeItems: () => fetchAllPaged('fee_items', 'sort=-created'),
+          refunds: () => fetchAllPaged('refunds', 'sort=-created'),
         }
 
-        const responses = await Promise.all(
-          Object.entries(urls).map(async ([key, url]) => {
+        const data: Record<string, any[]> = {}
+        await Promise.all(
+          Object.entries(queries).map(async ([key, run]) => {
             try {
-              const res = await fetch(url)
-              const data = await res.json()
-              return [key, data?.items || []]
+              data[key] = await run()
             } catch {
-              return [key, []]
+              data[key] = []
             }
           })
         )
-
-        const data = Object.fromEntries(responses)
 
         setCenters(
           (data.centers || []).map((c: any) => ({

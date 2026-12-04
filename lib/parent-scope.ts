@@ -1,4 +1,5 @@
 import { getAdminTokenOrNull } from '@/lib/pb-admin-token'
+import { pbListAll } from '@/lib/pb-fetch'
 
 /**
  * 家长账号 → 家长资料 → 孩子 → 发票 的唯一解析口。
@@ -106,11 +107,9 @@ export async function getParentScope(email: string): Promise<ParentScope> {
   }
 
   const invFilter = `(${childIds.map((id: string) => `studentId="${id}"`).join('||')}) && status!="cancelled" && deleted!=true`
-  const invoices = await pbGet(
-    `/api/collections/invoices/records?perPage=500&fields=id&filter=${encodeURIComponent(invFilter)}`,
-    token
-  )
-  const invoiceIds = (invoices?.items || []).map((i: { id?: string }) => String(i.id || '')).filter(Boolean)
+  // 发票 663 行，perPage=500 会让家长少看票 —— 真分页
+  const invoices = await pbListAll<{ id?: string }>('invoices', `fields=id&filter=${encodeURIComponent(invFilter)}`, { token })
+  const invoiceIds = invoices.map((i: { id?: string }) => String(i.id || '')).filter(Boolean)
 
   return {
     parentId: parent.id,

@@ -9,7 +9,7 @@ import { Edit, Eye, Trash2, MoreHorizontal } from "lucide-react"
 import { Student } from "@/hooks/useStudents"
 import { convertGradeToChinese } from "@/app/components/student/utils"
 import PermissionGate from "@/components/shared/PermissionGate"
-import type { UserRole } from "@/lib/permissions"
+import type { UserRole } from "@/lib/perm-keys"
 import { useLanguage } from "@/contexts/language-context"
 
 interface StudentListProps {

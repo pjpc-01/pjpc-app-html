@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
+import { pbFetchRaw, pbListAll, PB_URL } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { gradeCanon } from '@/lib/grades'
@@ -61,7 +61,8 @@ export async function GET(request: NextRequest) {
     // 2) 本年级课程 → 今日课表 + 本周课表
     const [courses, schedules, homework, submissions, points, notices, leaves, att] = await Promise.all([
       get(`courses/records?perPage=300&fields=id,title,subject,grade_level`),
-      get(`schedules/records?perPage=500&fields=id,course_id,course_title,day_of_week,start_time,end_time,teacher_name,room`),
+      // 课表 1127 行，以前 perPage=500 只拿到前 500 行 → 学生的课表是「半张」，2026-12-04 改真分页
+      { items: await pbListAll('schedules', 'fields=id,course_id,course_title,day_of_week,start_time,end_time,teacher_name,room') },
       get(`homework/records?perPage=100&sort=-dueDate&fields=id,title,subject,grade,dueDate,assignedDate,status,description,teacherId`),
       get(`homework_submissions/records?perPage=200&filter=${encodeURIComponent(`studentId="${pbEsc(sid)}"`)}&fields=id,homeworkId,status,score,submittedDate`),
       get(`point_logs/records?perPage=50&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}&fields=id,amount,reason,created,teacher`),
