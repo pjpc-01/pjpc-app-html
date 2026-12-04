@@ -69,6 +69,7 @@ export default function InvoiceManagement() {
     updateInvoice,
     deleteInvoice,
     updateInvoiceStatus,
+    markInvoiceSent,
     getFilteredInvoices,
     generateInvoiceFromStudentFees,
     generateInvoicesForAllStudents,
@@ -369,7 +370,7 @@ Prospek Cemerlang`,
           })
           const cloudJson = await cloudRes.json()
           if (cloudJson.success) {
-            updateInvoiceStatus(invoice.id, 'issued')
+            markInvoiceSent(invoice.id)
             setIsSendMessageDialogOpen(false)
             setMessageContent('')
             return
@@ -387,7 +388,7 @@ Prospek Cemerlang`,
             files: [pdfFile],
             title: `发票 ${invoice.invoiceNumber}`,
           })
-          updateInvoiceStatus(invoice.id, 'issued')
+          markInvoiceSent(invoice.id)
           setIsSendMessageDialogOpen(false)
           setMessageContent('')
           return
@@ -409,7 +410,7 @@ Prospek Cemerlang`,
       const encodedMessage = encodeURIComponent('📎 请贴上刚下载的发票PDF文件')
       window.open(`https://wa.me/${formattedPhone}?text=${encodedMessage}`, '_blank')
       
-      updateInvoiceStatus(invoice.id, 'issued')
+      markInvoiceSent(invoice.id)
       setIsSendMessageDialogOpen(false)
       setMessageContent('')
       
@@ -488,7 +489,7 @@ Prospek Cemerlang`,
         }
       }
       
-      updateInvoiceStatus(invoice.id, 'issued')
+      markInvoiceSent(invoice.id)
       setIsSendMessageDialogOpen(false)
       setMessageContent('')
       
