@@ -1,0 +1,146 @@
+/* ============================================================================
+   📜 纸墨（paper）—— 2026-12-04 样张用
+   目标：把「幽灵玻璃」换成纸感数据台。只覆盖变量 + 写死类名，组件不改。
+   色值/对比度见仓库根 UI-RESTYLE.md（改之前不要凭感觉调）
+   ============================================================================ */
+
+html[data-theme="paper"] {
+  --background: 40 10% 97%;
+  --foreground: 220 15% 12%;
+  --card: 40 8% 99.3%;
+  --card-foreground: 220 15% 12%;
+  --popover: 40 8% 99.3%;
+  --popover-foreground: 220 15% 12%;
+
+  /* 主按钮保持墨色：老板否过全局改色，按钮一律不动 */
+  --primary: 220 15% 14%;
+  --primary-foreground: 40 10% 98%;
+  --secondary: 40 8% 94%;
+  --secondary-foreground: 220 15% 14%;
+
+  --muted: 40 8% 95%;
+  --muted-foreground: 220 8% 42%;
+  --accent: 40 10% 93%;
+  --accent-foreground: 220 15% 16%;
+  --destructive: 0 62% 44%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 40 8% 80%;
+  --input: 40 8% 80%;
+  --ring: 220 8% 40%;
+
+  /* 图表：青蓝主、琥珀次、灰阶补 */
+  --chart-1: 175 55% 32%;
+  --chart-2: 30 85% 36%;
+  --chart-3: 220 12% 32%;
+  --chart-4: 155 45% 30%;
+  --chart-5: 0 62% 44%;
+
+  --radius: 0.5rem;
+
+  --sidebar-background: 40 10% 99%;
+  --sidebar-foreground: 220 12% 30%;
+  --sidebar-primary: 220 15% 14%;
+  --sidebar-accent: 40 10% 93%;
+  --sidebar-accent-foreground: 220 15% 14%;
+  --sidebar-border: 40 8% 86%;
+  --sidebar-ring: 220 8% 40%;
+}
+
+/* ── 去玻璃：正文不再算 backdrop-filter（手机/TV 盒子省 GPU） ──────────── */
+html[data-theme="paper"] .glass-body {
+  background: hsl(var(--background));
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme="paper"] .glass-sidebar {
+  background: hsl(var(--sidebar-background));
+  border-right: 1px solid hsl(var(--border));
+  box-shadow: none;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme="paper"] .glass,
+html[data-theme="paper"] .glass-stat,
+html[data-theme="paper"] .glass-btn,
+html[data-theme="paper"] .glass-strong {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border));
+  box-shadow: none;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme="paper"] .glass-input { border-color: hsl(var(--border)); background: hsl(0 0% 100%); }
+
+/* ── 写死类名压平（全站 1539 + 343 + 211 处，逐页改不现实） ────────────── */
+html[data-theme="paper"] .bg-white { background-color: hsl(var(--card)) !important; }
+html[data-theme="paper"] .bg-gray-50,
+html[data-theme="paper"] .bg-slate-50 { background-color: hsl(40 9% 96%) !important; }
+html[data-theme="paper"] .bg-gray-100,
+html[data-theme="paper"] .bg-slate-100 { background-color: hsl(40 8% 94%) !important; }
+html[data-theme="paper"] .bg-gray-200 { background-color: hsl(40 8% 91%) !important; }
+
+html[data-theme="paper"] .text-gray-400 { color: hsl(220 6% 54%) !important; }
+html[data-theme="paper"] .text-gray-500 { color: hsl(220 8% 44%) !important; }
+html[data-theme="paper"] .text-gray-600 { color: hsl(220 10% 36%) !important; }
+html[data-theme="paper"] .text-gray-700 { color: hsl(220 12% 28%) !important; }
+html[data-theme="paper"] .text-gray-800,
+html[data-theme="paper"] .text-gray-900 { color: hsl(var(--foreground)) !important; }
+
+html[data-theme="paper"] .border-gray-100,
+html[data-theme="paper"] .border-gray-200,
+html[data-theme="paper"] .border-slate-200 { border-color: hsl(var(--border)) !important; }
+
+/* 蓝色系就是「选中/链接」→ 换成青蓝信息层（不碰按钮墨色） */
+html[data-theme="paper"] .text-blue-500,
+html[data-theme="paper"] .text-blue-600,
+html[data-theme="paper"] .text-blue-700,
+html[data-theme="paper"] .text-indigo-600 { color: #0F766E !important; }
+html[data-theme="paper"] .bg-blue-500,
+html[data-theme="paper"] .bg-blue-600,
+html[data-theme="paper"] .bg-indigo-600 { background-color: #0F766E !important; }
+html[data-theme="paper"] .border-blue-200,
+html[data-theme="paper"] .border-blue-300 { border-color: #A7CFC8 !important; }
+html[data-theme="paper"] .bg-blue-50,
+html[data-theme="paper"] .bg-indigo-50 { background-color: #EAF4F1 !important; }
+
+/* ── 表格：发丝线分行 + 极淡斑马 + 数字等宽（不叠卡片阴影） ─────────────── */
+html[data-theme="paper"] table { border-collapse: collapse; }
+html[data-theme="paper"] thead th {
+  background: hsl(40 9% 96%) !important;
+  color: hsl(220 10% 32%) !important;
+  font-weight: 600;
+  border-bottom: 1px solid hsl(var(--border)) !important;
+}
+html[data-theme="paper"] tbody td { border-bottom: 1px solid hsl(40 8% 90%) !important; }
+html[data-theme="paper"] tbody tr:nth-child(even) { background: hsl(40 9% 98%) !important; }
+html[data-theme="paper"] tbody tr:hover { background: hsl(40 10% 96%) !important; }
+html[data-theme="paper"] th,
+html[data-theme="paper"] td,
+html[data-theme="paper"] .tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* 金额：琥珀色只在「钱」和提醒上，别当正文 */
+html[data-theme="paper"] .text-amber-600,
+html[data-theme="paper"] .text-amber-500 { color: #B45309 !important; }
+
+/* 圆角收一档：纸不卷边 */
+html[data-theme="paper"] .rounded-xl,
+html[data-theme="paper"] .rounded-2xl,
+html[data-theme="paper"] .rounded-3xl { border-radius: 0.5rem !important; }
+
+
+/* ── 样张专用微调（正式落地时这几条要改成代码层改动，见 UI-RESTYLE.md） ── */
+html[data-theme="paper"] thead th {
+  background: hsl(40 9% 94.5%) !important;
+  border-bottom: 1px solid hsl(40 8% 74%) !important;
+}
+html[data-theme="paper"] tbody tr:nth-child(even) { background: hsl(40 10% 96.3%) !important; }
+/* 统计卡压平成台账分栏：不留阴影、圆角收到 4px、只留发丝框 */
+html[data-theme="paper"] .glass-stat,
+html[data-theme="paper"] .glass {
+  border-radius: 0.25rem !important;
+  box-shadow: none !important;
+}
+/* 金额列右对齐（正式做时改组件，这里先用列号验证观感） */
+html[data-theme="paper"] thead th:nth-child(7),
+html[data-theme="paper"] tbody td:nth-child(7) { text-align: right !important; }

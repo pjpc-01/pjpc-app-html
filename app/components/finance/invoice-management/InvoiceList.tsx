@@ -201,8 +201,10 @@ export function InvoiceList({
   // ── Invoice status badge (Chinese labels per task spec) ──
   const getInvoiceStatusBadge = (status: string) => {
     const statusMap: Record<string, { variant: "default" | "secondary" | "destructive" | "outline"; text: string }> = {
+      // 语义：草稿=空框 / 已发出·已发送=浅灰(票开了但没人付) / 已缴费=墨黑(结清) / 逾期·已取消=红
+      // 以前 issued 和 paid 都是 default，两个徽章长得一模一样，看不出区别
       draft: { variant: "outline", text: "草稿" },
-      issued: { variant: "default", text: "已发出" },
+      issued: { variant: "secondary", text: "已发出" },
       sent: { variant: "secondary", text: "已发送" },
       pending: { variant: "secondary", text: "待处理" },
       overdue: { variant: "destructive", text: "逾期" },
@@ -393,7 +395,7 @@ export function InvoiceList({
                   <TableHead>{t('student.student_no')}</TableHead>
                   <TableHead>{t('student.student_name')}</TableHead>
                   <TableHead>{t('student.grade')}</TableHead>
-                  <TableHead>{t('finance.amount')}</TableHead>
+                  <TableHead className="text-right">{t('finance.amount')}</TableHead>
                   <TableHead>{t("缴费状态")}</TableHead>
                   <TableHead>{t("开票日期")}</TableHead>
                   <TableHead>{t("账期")}</TableHead>
@@ -430,10 +432,12 @@ export function InvoiceList({
                     <TableCell>{invoice.studentNumber || '-'}</TableCell>
                     <TableCell>{invoice.studentName}</TableCell>
                     <TableCell>{formatGrade((invoice as any).studentGrade)}</TableCell>
-                    <TableCell className="font-semibold text-green-600">
+                    {/* 金额右对齐 + 等宽数字：一列钱扫下来个位要对齐才比得出来 */}
+                    <TableCell className="text-right font-semibold text-green-600 tabular-nums whitespace-nowrap">
                       {formatCurrency(invoice.totalAmount)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {/* 这一列以前没有 nowrap，列一窄「未缴费」三个字就被挤成竖排 */}
                       {getPaymentStatusBadge(invoice.id)}
                     </TableCell>
                     <TableCell>{formatDate(invoice.issueDate)}</TableCell>

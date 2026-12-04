@@ -762,9 +762,9 @@ Prospek Cemerlang`,
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold">{t('finance.invoice_management')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="whitespace-nowrap text-3xl font-bold">{t('finance.invoice_management')}</h1>
           <p className="text-gray-600">{t("管理学校发票和付款状态")}</p>
         </div>
         

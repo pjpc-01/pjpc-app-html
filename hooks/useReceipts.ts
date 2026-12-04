@@ -173,12 +173,17 @@ export const useReceipts = () => {
     const total = receipts.length
     const issued = receipts.filter(r => r.status === 'issued').length
     const draft = receipts.filter(r => r.status === 'draft').length
-    const totalAmount = receipts.reduce((sum, r) => sum + Number(r.totalAmount || 0), 0)
-    
+    // 作废收据只留档，不能算进「收据总额」（2026-12-03 RCP-2026-379 补记的作废记录）
+    const cancelled = receipts.filter(r => r.status === 'cancelled').length
+    const totalAmount = receipts
+      .filter(r => r.status !== 'cancelled')
+      .reduce((sum, r) => sum + Number(r.totalAmount || 0), 0)
+
     return {
       total,
       issued,
       draft,
+      cancelled,
       totalAmount
     }
   }, [receipts])
