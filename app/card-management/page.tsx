@@ -21,6 +21,7 @@ import {
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import PageLayout from "@/components/layouts/PageLayout"
+import { fetchAllPaged } from '@/lib/paged-client'
 
 interface NfcCard {
   id: string
@@ -222,14 +223,14 @@ export default function CardManagementPage() {
     setSelectedCard(card)
     // Fetch ALL people (not just unlinked) for transfer
     try {
-      const [sRes, tRes] = await Promise.all([
-        fetch("/api/pocketbase-proxy/api/collections/students/records?perPage=500"),
-        fetch("/api/pocketbase-proxy/api/collections/teachers/records?perPage=500"),
+      // 真分页（卡转移时要看到全部人，不能少）
+      const [sList, tList] = await Promise.all([
+        fetchAllPaged('students', ''),
+        fetchAllPaged('teachers', ''),
       ])
-      const [sData, tData] = await Promise.all([sRes.json(), tRes.json()])
       setAllPeople({
-        students: (sData.items || []).map((s: any) => ({ id: s.id, name: s.student_name || s.name, cardNumber: s.cardNumber })),
-        teachers: (tData.items || []).map((t: any) => ({ id: t.id, name: t.name || t.teacher_name, cardNumber: t.cardNumber })),
+        students: sList.map((s: any) => ({ id: s.id, name: s.student_name || s.name, cardNumber: s.cardNumber })),
+        teachers: tList.map((t: any) => ({ id: t.id, name: t.name || t.teacher_name, cardNumber: t.cardNumber })),
       })
     } catch {}
     setTransferPersonType(card.type)

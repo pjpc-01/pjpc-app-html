@@ -15,6 +15,7 @@
  *   3. 抵扣行要进 items（负数行），票面 totalAmount 与明细合计必须相等，绝不用金额兜底。
  */
 import { getAdminToken } from './pb-admin-token'
+import { pbListAll } from './pb-fetch'
 import type {
   CreditUsageEntry,
   InvoiceLike,
@@ -240,12 +241,10 @@ export async function voidCreditsForSource(
  */
 export async function revertUsageForInvoice(invoiceId: string, token?: string): Promise<number> {
   const tk = token || (await getAdminToken())
-  const data = await pbJSON<PbList<StudentCreditRecord>>(
-    `/api/collections/student_credits/records?perPage=500&filter=${encodeURIComponent('deleted=false')}`,
-    tk,
-  )
+  // 真分页（以前 perPage=500：抵扣记录超过 500 笔，退额度就会漏）
+  const creditRows = await pbListAll<StudentCreditRecord>('student_credits', `filter=${encodeURIComponent('deleted=false')}`, { token: tk })
   let touched = 0
-  for (const c of data.items || []) {
+  for (const c of creditRows) {
     const log: CreditUsageEntry[] = Array.isArray(c.usageLog) ? c.usageLog : []
     const hit = log.filter((u) => u.invoiceId === invoiceId)
     if (!hit.length) continue
@@ -341,13 +340,10 @@ export async function sweepUnusedCredits(token?: string): Promise<{
 }> {
   const tk = token || (await getAdminToken())
   const filter = encodeURIComponent('status="unused" && deleted=false')
-  const data = await pbJSON<PbList<StudentCreditRecord>>(
-    `/api/collections/student_credits/records?perPage=500&filter=${filter}`,
-    tk,
-  )
+  const creditRows = await pbListAll<StudentCreditRecord>('student_credits', `filter=${filter}`, { token: tk })
 
   const byStudent = new Map<string, { name: string; minPeriod: string }>()
-  for (const c of data.items || []) {
+  for (const c of creditRows) {
     if (round2(c.remaining ?? c.amount ?? 0) <= 0.005) continue
     const prev = byStudent.get(c.studentId)
     const p = String(c.sourcePeriod || '')

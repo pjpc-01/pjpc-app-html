@@ -52,8 +52,7 @@ export async function GET(request: NextRequest) {
     const studentGrades: Record<string, string> = {}
     const studentCenters: Record<string, string> = {}
     try {
-      const studentsUrl = `${PB_URL}/api/collections/students/records?perPage=500&fields=id,grade,center`
-      const studentsRes = await pbFetchRaw(studentsUrl, { token: token }).then(r => r.json())
+      const studentsRes = { items: await pbListAll('students', 'fields=id,grade,center', { token }) }
       for (const s of (studentsRes.items || [])) {
         studentGrades[s.id] = s.grade || ''
         studentCenters[s.id] = s.center || ''
@@ -219,15 +218,14 @@ export async function GET(request: NextRequest) {
     try {
       let studentFilter = 'status="active"'
       if (center) studentFilter += ` && center="${encodeURIComponent(center)}"`
-      const studentsUrl = `${PB_URL}/api/collections/students/records?perPage=500&fields=id,name,center,grade&filter=${encodeURIComponent(studentFilter)}`
-      const studentsRes = await pbFetchRaw(studentsUrl, { token: token }).then(r => r.json())
+      const studentsRes = { items: await pbListAll('students', `fields=id,name,center,grade&filter=${encodeURIComponent(studentFilter)}`, { token }) }
 
       const checkedInIds = new Set(report.filter(r => r.person_type === 'student').map(r => r.person_id))
       // 已批准请假的学生当天不算缺勤（表不存在也不影响）
       const onLeave = new Set<string>()
       try {
         const lf = `status="approved" && start_date <= "${date} 23:59:59" && end_date >= "${date} 00:00:00"`
-        const lr = await pbFetchRaw(`/api/collections/student_leave_record/records?perPage=500&fields=student_id&filter=${encodeURIComponent(lf)}`, { token: token }).then(r => r.json())
+        const lr = { items: await pbListAll('student_leave_record', `fields=student_id&filter=${encodeURIComponent(lf)}`, { token }) }
         for (const r of (lr.items || [])) onLeave.add(r.student_id)
       } catch { /* ignore */ }
       absentStudents = (studentsRes.items || [])

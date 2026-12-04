@@ -1,4 +1,5 @@
 import { pbEsc } from '@/lib/pb-filter'
+import { pbListAll } from '@/lib/pb-fetch'
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 /** 成就计算单源 —— /api/achievements 和 /api/student/home 共用，避免两边算出不同结果。 */
@@ -36,8 +37,9 @@ export async function computeEarned(token: string, sid: string) {
   const firstRedeem = await pbGet(token, 'reward_redemptions/records?perPage=1&sort=created')
   if (firstRedeem.items?.[0]?.student === sid) earned.add('first_redeem')
 
-  const logs = await pbGet(token, 'contribution_logs/records?perPage=500&filter=' + encodeURIComponent(`kind="donate" && student="${pbEsc(sid)}"`))
-  const contributed = (logs.items || []).reduce((a: number, x: any) => a + Number(x.points || 0), 0)
+  // 真分页：一个学生捐上百次就会超 500（以前静默少算，成就就永远拿不到）
+  const logRows = await pbListAll<any>('contribution_logs', 'filter=' + encodeURIComponent(`kind="donate" && student="${pbEsc(sid)}"`), { token })
+  const contributed = logRows.reduce((a: number, x: any) => a + Number(x.points || 0), 0)
   if (contributed >= 100) earned.add('contributor_100')
   if (contributed >= 500) earned.add('contributor_500')
 
