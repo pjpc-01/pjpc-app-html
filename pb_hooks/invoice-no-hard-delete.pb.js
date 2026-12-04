@@ -25,7 +25,9 @@ onRecordDeleteRequest((e) => {
   } catch (xCol) {
     try { col = (e.collection && e.collection.name) || ""; } catch (xCol2) { col = ""; }
   }
-  if (col && col !== "invoices") { e.next(); return; }
+  // 2026-12-04：收据也纳进来 —— 12-03 23:11 收据 RCP-2026-379 被物理删除，
+  // 库里只剩 audit_logs 一个 record_id，内容救不回来。收据是给家长看的凭据，同样只准软删。
+  if (col && col !== "invoices" && col !== "receipts") { e.next(); return; }
 
   // 清理测试数据用的后门：要带内网令牌 + ?hard=1
   try {
@@ -39,7 +41,9 @@ onRecordDeleteRequest((e) => {
     }
     const wantHard = String(query["hard"] || "") === "1";
     const key = $os.getenv("PROXY_INTERNAL_KEY") || "";
-    const testRecord = String(e.record.getString("invoiceNumber") || "").indexOf("ZZ-TEST") === 0;
+    // 收据没有 invoiceNumber，用 receiptNumber 认测试数据
+    const testRecord = String(e.record.getString("invoiceNumber") || "").indexOf("ZZ-TEST") === 0
+      || String(e.record.getString("receiptNumber") || "").indexOf("ZZ-TEST") === 0;
     if ((wantHard && key && hdr === key) || testRecord) {
       e.next();
       return;
@@ -53,6 +57,8 @@ onRecordDeleteRequest((e) => {
     const app = e.app || $app;
     const rec = e.record;
     rec.set("deleted", true);
+    // 收据软删时同时标成作废，这样列表里还能看到「已作废」而不是凭空消失
+    if (col === "receipts") rec.set("status", "cancelled");
     app.save(rec);
     ok = true;
   } catch (x1) {
@@ -61,7 +67,7 @@ onRecordDeleteRequest((e) => {
 
   if (ok) {
     throw new BadRequestError(
-      "发票不允许硬删除：这张票已改成软删除（deleted=true），记录仍在库里，可在回收/历史里查。" +
+      (col === "receipts" ? "收据不允许硬删除：已改成软删除并标为「已作废」，记录仍在库里。" : "发票不允许硬删除：这张票已改成软删除（deleted=true），记录仍在库里，可在回收/历史里查。") +
       "若确需物理删除清理测试数据，请带 x-allow-hard-delete 令牌并加 ?hard=1。"
     );
   }

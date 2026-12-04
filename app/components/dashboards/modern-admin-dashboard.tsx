@@ -50,6 +50,7 @@ import {
   Cake,
 } from "lucide-react"
 import ChartCard from "@/components/dashboard/ChartCard"
+import CountUp from '@/components/motion/CountUp'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -222,7 +223,8 @@ function KpiTile({
         </span>
       </div>
       <p className="mt-2 whitespace-nowrap text-xl font-bold leading-none tracking-tight tabular-nums text-foreground sm:text-[26px]">
-        {value}
+        {/* 数字滚动：刷新数据时看得见「数变了」，而不是硬跳 */}
+        <CountUp value={value} duration={String(value).length > 9 ? 700 : 450} />
       </p>
       <p className="mt-1.5 text-xs text-muted-foreground">{sub}</p>
     </div>

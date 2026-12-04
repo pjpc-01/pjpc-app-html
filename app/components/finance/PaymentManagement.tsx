@@ -106,11 +106,14 @@ export default function PaymentManagement() {
     if (payMonth !== 'all') {
       live = live.filter((r: any) => String(r.receipt_date || r.created || '').slice(0, 7) === payMonth)
     }
+    // 作废留档的收据（status='cancelled'，如 12-03 补记的 RCP-2026-379）不能算进总额
+    const active = live.filter((r: any) => r.status !== 'cancelled')
     return {
       total: live.length,
-      issued: live.filter((r: any) => r.status === 'issued').length,
-      draft: live.filter((r: any) => r.status === 'draft').length,
-      totalAmount: live.reduce((sum: number, r: any) => sum + (Number(r.totalAmount) || 0), 0),
+      issued: active.filter((r: any) => r.status === 'issued').length,
+      draft: active.filter((r: any) => r.status === 'draft').length,
+      cancelled: live.length - active.length,
+      totalAmount: active.reduce((sum: number, r: any) => sum + (Number(r.totalAmount) || 0), 0),
     }
   }, [receipts, payMonth])
   const [isReceiptSettingsOpen, setIsReceiptSettingsOpen] = useState(false)

@@ -50,10 +50,26 @@ export async function POST(request: NextRequest) {
 
     const isDiscountLine = (it: any) => _isDiscountLine(it)
     const isPaid = (i: any) => String(i.status || '') === 'paid'
+    // 已经发出去的票（sent / sent_at 有值）不许重算 —— 库里的 finance-guard.pb.js
+    // 会直接 403 拦下来（11-27 那次重算把院长手工的 50% 折扣从 340 覆盖回 680）。
+    // 这里提前跳过，别让用户点一次「重算折扣」就撞一屏报错。
+    const isSent = (i: any) => Boolean(i.sent) || String(i.sent_at || '') !== ''
 
+    // 手工折扣行（院长自己加的，名字不是「学生折扣」）不许被覆盖 ——
+    // 11-27 11:27 那次重算就是把院长给 INV-202611-102 的 50% 手工折扣盖回原价。
+    const isAutoDiscountLine = (it: any) => isDiscountLine(it) && /^学生折扣/.test(String((it && it.name) || ''))
+
+    const skippedSent: string[] = []
+    const skippedManual: string[] = []
     const plan: any[] = []
     for (const inv of invoices) {
       if (isPaid(inv)) continue
+      if (isSent(inv)) { skippedSent.push(String(inv.invoiceNumber || inv.id)); continue }
+      const invItems: any[] = Array.isArray(inv.items) ? inv.items : []
+      if (invItems.some((it: any) => isDiscountLine(it) && !isAutoDiscountLine(it))) {
+        skippedManual.push(String(inv.invoiceNumber || inv.id))
+        continue
+      }
       const sid = inv.studentId
       if (!sid) continue
       if (studentIds.length > 0 && !studentIds.includes(sid)) continue
@@ -105,6 +121,10 @@ export async function POST(request: NextRequest) {
         success: true,
         dryRun: true,
         count: plan.length,
+        skippedSentCount: skippedSent.length,
+        skippedSent: skippedSent.slice(0, 20),
+        skippedManualCount: skippedManual.length,
+        skippedManual: skippedManual.slice(0, 20),
         delta: Math.round(plan.reduce((s, p) => s + (p.newTotal - p.oldTotal), 0) * 100) / 100,
         plan: plan.map(p => ({ invoiceNumber: p.invoiceNumber, studentName: p.studentName, period: p.period, oldTotal: p.oldTotal, newTotal: p.newTotal, oldDiscount: p.oldDiscount, newDiscount: p.newDiscount })),
       })
@@ -129,6 +149,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       updated,
+      skippedSentCount: skippedSent.length,
+      skippedSent: skippedSent.slice(0, 20),
+      skippedManualCount: skippedManual.length,
+      skippedManual: skippedManual.slice(0, 20),
       failed,
       count: plan.length,
       delta: Math.round(plan.reduce((s, p) => s + (p.newTotal - p.oldTotal), 0) * 100) / 100,

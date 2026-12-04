@@ -79,7 +79,8 @@ export default function KineticHeadings() {
     if (reduce) return
     if (!pathname || pathname === "/login") return
     // 幽灵玻璃（phantom）不要文字动效：老板要求这一套保持干净，不乱码不闪。
-    if (theme === "phantom") return
+    // 纸墨（paper）跟幽灵玻璃一样：日常界面保持干净，不乱码不闪。
+    if (theme === "phantom" || theme === "paper") return
 
     const pool = theme === "glitch" ? POOL_GLITCH : theme === "scramble" ? POOL_SCRAMBLE : POOL_LIGHT
 

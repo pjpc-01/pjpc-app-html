@@ -25,7 +25,7 @@
     --secondary: 0 0% 94%;
     --secondary-foreground: 0 0% 18%;
     --muted: 0 0% 94%;
-    --muted-foreground: 0 0% 52%;
+    --muted-foreground: 0 0% 42%;
     --accent: 0 0% 90%;
     --accent-foreground: 0 0% 25%;
     --destructive: 0 65% 50%;
@@ -40,7 +40,7 @@
     --chart-5: 0 14% 38%;
     --radius: 0.75rem;
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 0 0% 38%;
+    --sidebar-foreground: 0 0% 32%;
     --sidebar-primary: 0 0% 18%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 0 0% 94%;
@@ -760,4 +760,405 @@
   }
   [data-theme="glitch"] body::after,
   [data-theme="scramble"] body::after { display: none; }
+}
+
+
+/* ── 📜 纸墨台账 ───────────────────────────────────────────────────────── */
+/* ============================================================================
+   📜 纸墨台账（paper）—— 2026-12-04 落地
+   设计依据见仓库根 UI-RESTYLE.md（色值/对比度/动效档位都在那）
+   作用：暖灰纸底 + 墨色字 + 发丝线表格 + 金额等宽；关掉正文玻璃模糊
+   选它：设置 → 主题 → 纸墨台账（或 /account）
+   目标：把「幽灵玻璃」换成纸感数据台。只覆盖变量 + 写死类名，组件不改。
+   色值/对比度见仓库根 UI-RESTYLE.md（改之前不要凭感觉调）
+   ============================================================================ */
+
+[data-theme="paper"] {
+  --background: 40 10% 97%;
+  --foreground: 220 15% 12%;
+  --card: 40 8% 99.3%;
+  --card-foreground: 220 15% 12%;
+  --popover: 40 8% 99.3%;
+  --popover-foreground: 220 15% 12%;
+
+  /* 主按钮保持墨色：老板否过全局改色，按钮一律不动 */
+  --primary: 220 15% 14%;
+  --primary-foreground: 40 10% 98%;
+  --secondary: 40 8% 94%;
+  --secondary-foreground: 220 15% 14%;
+
+  --muted: 40 8% 95%;
+  --muted-foreground: 220 8% 42%;
+  --accent: 40 10% 93%;
+  --accent-foreground: 220 15% 16%;
+  --destructive: 0 62% 44%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 40 8% 80%;
+  --input: 40 8% 80%;
+  --ring: 220 8% 40%;
+
+  /* 图表：青蓝主、琥珀次、灰阶补 */
+  --chart-1: 175 55% 32%;
+  --chart-2: 30 85% 36%;
+  --chart-3: 220 12% 32%;
+  --chart-4: 155 45% 30%;
+  --chart-5: 0 62% 44%;
+
+  --radius: 0.5rem;
+
+  --sidebar-background: 40 10% 99%;
+  --sidebar-foreground: 220 12% 30%;
+  --sidebar-primary: 220 15% 14%;
+  --sidebar-accent: 40 10% 93%;
+  --sidebar-accent-foreground: 220 15% 14%;
+  --sidebar-border: 40 8% 86%;
+  --sidebar-ring: 220 8% 40%;
+}
+
+/* ── 去玻璃：正文不再算 backdrop-filter（手机/TV 盒子省 GPU） ──────────── */
+[data-theme="paper"] .glass-body {
+  background: hsl(var(--background));
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+[data-theme="paper"] .glass-sidebar {
+  background: hsl(var(--sidebar-background));
+  border-right: 1px solid hsl(var(--border));
+  box-shadow: none;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+[data-theme="paper"] .glass,
+[data-theme="paper"] .glass-stat,
+[data-theme="paper"] .glass-btn,
+[data-theme="paper"] .glass-strong {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border));
+  box-shadow: none;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+[data-theme="paper"] .glass-input { border-color: hsl(var(--border)); background: hsl(0 0% 100%); }
+
+/* ── 写死类名压平（全站 1539 + 343 + 211 处，逐页改不现实） ────────────── */
+[data-theme="paper"] .bg-white { background-color: hsl(var(--card)) !important; }
+[data-theme="paper"] .bg-gray-50,
+[data-theme="paper"] .bg-slate-50 { background-color: hsl(40 9% 96%) !important; }
+[data-theme="paper"] .bg-gray-100,
+[data-theme="paper"] .bg-slate-100 { background-color: hsl(40 8% 94%) !important; }
+[data-theme="paper"] .bg-gray-200 { background-color: hsl(40 8% 91%) !important; }
+
+[data-theme="paper"] .text-gray-400 { color: hsl(220 6% 54%) !important; }
+[data-theme="paper"] .text-gray-500 { color: hsl(220 8% 44%) !important; }
+[data-theme="paper"] .text-gray-600 { color: hsl(220 10% 36%) !important; }
+[data-theme="paper"] .text-gray-700 { color: hsl(220 12% 28%) !important; }
+[data-theme="paper"] .text-gray-800,
+[data-theme="paper"] .text-gray-900 { color: hsl(var(--foreground)) !important; }
+
+[data-theme="paper"] .border-gray-100,
+[data-theme="paper"] .border-gray-200,
+[data-theme="paper"] .border-slate-200 { border-color: hsl(var(--border)) !important; }
+
+/* 蓝色系就是「选中/链接」→ 换成青蓝信息层（不碰按钮墨色） */
+[data-theme="paper"] .text-blue-500,
+[data-theme="paper"] .text-blue-600,
+[data-theme="paper"] .text-blue-700,
+[data-theme="paper"] .text-indigo-600 { color: #0F766E !important; }
+[data-theme="paper"] .bg-blue-500,
+[data-theme="paper"] .bg-blue-600,
+[data-theme="paper"] .bg-indigo-600 { background-color: #0F766E !important; }
+[data-theme="paper"] .border-blue-200,
+[data-theme="paper"] .border-blue-300 { border-color: #A7CFC8 !important; }
+[data-theme="paper"] .bg-blue-50,
+[data-theme="paper"] .bg-indigo-50 { background-color: #EAF4F1 !important; }
+
+/* ── 表格：发丝线分行 + 极淡斑马 + 数字等宽（不叠卡片阴影） ─────────────── */
+[data-theme="paper"] table { border-collapse: collapse; }
+[data-theme="paper"] thead th {
+  background: hsl(40 9% 96%) !important;
+  color: hsl(220 10% 32%) !important;
+  font-weight: 600;
+  border-bottom: 1px solid hsl(var(--border)) !important;
+}
+[data-theme="paper"] tbody td { border-bottom: 1px solid hsl(40 8% 90%) !important; }
+[data-theme="paper"] tbody tr:nth-child(even) { background: hsl(40 9% 98%) !important; }
+[data-theme="paper"] tbody tr:hover { background: hsl(40 10% 96%) !important; }
+[data-theme="paper"] th,
+[data-theme="paper"] td,
+[data-theme="paper"] .tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* 金额：琥珀色只在「钱」和提醒上，别当正文 */
+[data-theme="paper"] .text-amber-600,
+[data-theme="paper"] .text-amber-500 { color: #B45309 !important; }
+
+/* 圆角收一档：纸不卷边 */
+[data-theme="paper"] .rounded-xl,
+[data-theme="paper"] .rounded-2xl,
+[data-theme="paper"] .rounded-3xl { border-radius: 0.5rem !important; }
+
+
+/* ── 样张专用微调（正式落地时这几条要改成代码层改动，见 UI-RESTYLE.md） ── */
+[data-theme="paper"] thead th {
+  background: hsl(40 9% 94.5%) !important;
+  border-bottom: 1px solid hsl(40 8% 74%) !important;
+}
+[data-theme="paper"] tbody tr:nth-child(even) { background: hsl(40 10% 96.3%) !important; }
+/* 统计卡压平成台账分栏：不留阴影、圆角收到 4px、只留发丝框 */
+[data-theme="paper"] .glass-stat,
+[data-theme="paper"] .glass {
+  border-radius: 0.25rem !important;
+  box-shadow: none !important;
+}
+/* 金额列右对齐属于组件改动（发票表第「金额」列），不放全局 —— 见 UI-RESTYLE.md 阶段 2 */
+
+
+/* ── 纸墨的动效（2026-12-04）：只动文字/数字/1px 微位移，绝不闪屏 ───────── */
+@keyframes paper-rise {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+
+[data-theme="paper"] .glass,
+[data-theme="paper"] .glass-stat,
+[data-theme="paper"] .glass-strong {
+  animation: paper-rise 220ms cubic-bezier(.2, 0, 0, 1) both;
+}
+/* 表格行进入：短一点、错开 18ms，15 行不会同时动 */
+[data-theme="paper"] table tbody tr { animation: paper-rise 200ms cubic-bezier(.2, 0, 0, 1) both; }
+[data-theme="paper"] table tbody tr:nth-child(1)  { animation-delay:   0ms; }
+[data-theme="paper"] table tbody tr:nth-child(2)  { animation-delay:  18ms; }
+[data-theme="paper"] table tbody tr:nth-child(3)  { animation-delay:  36ms; }
+[data-theme="paper"] table tbody tr:nth-child(4)  { animation-delay:  54ms; }
+[data-theme="paper"] table tbody tr:nth-child(5)  { animation-delay:  72ms; }
+[data-theme="paper"] table tbody tr:nth-child(6)  { animation-delay:  90ms; }
+[data-theme="paper"] table tbody tr:nth-child(7)  { animation-delay: 108ms; }
+[data-theme="paper"] table tbody tr:nth-child(8)  { animation-delay: 126ms; }
+[data-theme="paper"] table tbody tr:nth-child(9)  { animation-delay: 144ms; }
+[data-theme="paper"] table tbody tr:nth-child(10) { animation-delay: 162ms; }
+
+/* 悬停：抬起 1px + 边框收紧，150ms；不做阴影扩散、不做放大 */
+[data-theme="paper"] .glass,
+[data-theme="paper"] .glass-stat,
+[data-theme="paper"] .glass-btn {
+  transition: transform 150ms ease-out, border-color 150ms ease-out, background-color 150ms ease-out;
+}
+[data-theme="paper"] .glass:hover,
+[data-theme="paper"] .glass-stat:hover {
+  transform: translate3d(0, -1px, 0);
+  border-color: hsl(40 8% 72%);
+}
+[data-theme="paper"] table tbody tr { transition: background-color 150ms ease-out; }
+[data-theme="paper"] button,
+[data-theme="paper"] a,
+[data-theme="paper"] [role="tab"] {
+  transition: color 150ms ease-out, background-color 150ms ease-out,
+              border-color 150ms ease-out, transform 150ms ease-out;
+}
+[data-theme="paper"] button:active { transform: translateY(0.5px); }
+
+/* 焦点环：键盘走查要看得见（纸底上墨色 + 青蓝） */
+[data-theme="paper"] :focus-visible {
+  outline: 2px solid #0F766E;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="paper"] .glass,
+  [data-theme="paper"] .glass-stat,
+  [data-theme="paper"] .glass-strong,
+  [data-theme="paper"] table tbody tr { animation: none !important; }
+  [data-theme="paper"] .glass:hover,
+  [data-theme="paper"] .glass-stat:hover { transform: none; }
+  [data-theme="paper"] button:active { transform: none; }
+}
+
+
+/* ── 纸墨下的图表：网格和刻度压淡（收入/支出数据色不动，动的是底噪） ──── */
+[data-theme="paper"] .recharts-cartesian-grid line,
+[data-theme="paper"] .recharts-cartesian-grid-horizontal line,
+[data-theme="paper"] .recharts-cartesian-grid-vertical line {
+  stroke: hsl(40 8% 91%) !important;
+  stroke-dasharray: 0 !important;
+}
+[data-theme="paper"] .recharts-cartesian-axis-tick text,
+[data-theme="paper"] .recharts-text.recharts-cartesian-axis-tick-value {
+  fill: hsl(220 8% 44%) !important;
+  font-size: 11px;
+}
+[data-theme="paper"] .recharts-cartesian-axis-line,
+[data-theme="paper"] .recharts-cartesian-axis-tick-line { stroke: hsl(40 8% 84%) !important; }
+[data-theme="paper"] .recharts-legend-item-text { color: hsl(220 10% 34%) !important; }
+[data-theme="paper"] .recharts-tooltip-wrapper .recharts-default-tooltip {
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 8px 24px rgba(20, 22, 26, 0.10) !important;
+}
+
+
+/* ============================================================================
+   🪟 幽灵玻璃 · 真玻璃拟态（2026-12-04 老板反馈）
+   ---------------------------------------------------------------------------
+   问题：以前玻璃面板是半透明 + blur，但底色是一条几乎没色差的灰渐变
+   （#FAFAFA → #EEEEEE），背后没有东西可模糊 —— 观感跟纸墨一样「平」。
+   玻璃拟态的三件套：① 背后要有彩色／有明暗的东西可糊 ② 面板半透明 + 模糊
+   ③ 1px 高光边 + 柔和投影。这次把 ① 补上，②③ 加强。
+   只作用于默认主题（不设 data-theme），不影响 paper / glitch / scramble。
+   ============================================================================ */
+
+/* ① 彩色底：四个大色团 + 一层近白渐变（pastel，不抢字的对比度） */
+html:not([data-theme]) .glass-body {
+  background:
+    radial-gradient(46% 40% at 10% 4%,  rgba(255, 176, 87, 0.85) 0%, rgba(255, 176, 87, 0) 52%),
+    radial-gradient(44% 38% at 96% 8%,  rgba(96, 190, 250, 0.80) 0%, rgba(96, 190, 250, 0) 54%),
+    radial-gradient(50% 44% at 84% 96%, rgba(167, 139, 250, 0.75) 0%, rgba(167, 139, 250, 0) 52%),
+    radial-gradient(42% 36% at 18% 92%, rgba(110, 231, 183, 0.70) 0%, rgba(110, 231, 183, 0) 52%),
+    radial-gradient(30% 26% at 52% 46%, rgba(251, 146, 200, 0.35) 0%, rgba(251, 146, 200, 0) 60%),
+    linear-gradient(135deg, #F7F6F3 0%, #EFF4FB 52%, #F6F1FA 100%);
+  background-attachment: fixed;
+}
+
+/* ② 面板：模糊更重、饱和拉高，才看得出「霜化」 */
+html:not([data-theme]) .glass,
+html:not([data-theme]) .glass-stat,
+html:not([data-theme]) .glass-btn {
+  background: rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(26px) saturate(200%);
+  -webkit-backdrop-filter: blur(26px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 10px 40px rgba(31, 38, 135, 0.10),
+    0 1px 2px rgba(31, 38, 135, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+html:not([data-theme]) .glass:hover,
+html:not([data-theme]) .glass-stat:hover {
+  background: rgba(255, 255, 255, 0.68);
+  border-color: rgba(255, 255, 255, 0.90);
+  box-shadow:
+    0 14px 48px rgba(31, 38, 135, 0.14),
+    0 2px 6px rgba(31, 38, 135, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+html:not([data-theme]) .glass-strong {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+html:not([data-theme]) .glass-sidebar {
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(30px) saturate(190%);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  border-right: 1px solid rgba(255, 255, 255, 0.70);
+  box-shadow: 2px 0 30px rgba(31, 38, 135, 0.08);
+}
+
+/* ③ 玻璃里再套白卡会变成「实心补丁」—— 一起半透明，才像一整块玻璃 */
+html:not([data-theme]) .glass .bg-white,
+html:not([data-theme]) .glass-stat .bg-white,
+html:not([data-theme]) .glass-strong .bg-white {
+  background-color: rgba(255, 255, 255, 0.55) !important;
+}
+
+/* 表格：玻璃上的斑马纹淡一点，别把霜化感盖掉 */
+html:not([data-theme]) thead th {
+  background: rgba(255, 255, 255, 0.45) !important;
+}
+html:not([data-theme]) tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+html:not([data-theme]) tbody tr:hover {
+  background: rgba(255, 255, 255, 0.55) !important;
+}
+
+
+/* 主页面的卡片大多是写死的 bg-white / bg-card（不是 .glass）——
+   玻璃拟态要盖到它们身上，否则只有侧栏像玻璃，内容区还是一块块实心白。 */
+html:not([data-theme]) main .bg-white,
+html:not([data-theme]) main .bg-card,
+html:not([data-theme]) main [class*="rounded-2xl"][class*="bg-white"] {
+  background-color: rgba(255, 255, 255, 0.46) !important;
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  border-color: rgba(255, 255, 255, 0.82) !important;
+  box-shadow: 0 8px 32px rgba(31, 38, 135, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* （表格自身垫白见文件末尾「表格是读数据的地方」那段；这里不要写 transparent，会盖掉它） */
+
+/* 弹窗/抽屉：玻璃层要更实，否则字压在花底上读不清 */
+html:not([data-theme]) [role="dialog"] .bg-white,
+html:not([data-theme]) [role="dialog"] .bg-card {
+  background-color: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+
+
+/* 玻璃底下写死的浅灰会糊：默认主题把它们压深一档（不改 paper 的） */
+html:not([data-theme]) .text-gray-400 { color: hsl(0 0% 45%) !important; }
+html:not([data-theme]) .text-gray-500 { color: hsl(0 0% 38%) !important; }
+
+
+/* 表格是读数据的地方：给它自己垫一层更实的白，别让背后色团干扰金额和斑马纹 */
+html:not([data-theme]) main table {
+  background: rgba(255, 255, 255, 0.70);
+  border-radius: 10px;
+}
+html:not([data-theme]) main thead th {
+  background: rgba(255, 255, 255, 0.62) !important;
+}
+html:not([data-theme]) main tbody tr:nth-child(even) {
+  background: rgba(240, 244, 250, 0.62) !important;
+}
+html:not([data-theme]) main tbody tr:hover {
+  background: rgba(255, 255, 255, 0.78) !important;
+}
+
+
+/* ============================================================================
+   🚪 页面切换动效（2026-12-04）—— 每套主题一个手感
+   规矩：只动 transform / opacity；不闪白、不整屏扫光、侧栏不动
+   ============================================================================ */
+
+.route-enter { will-change: transform, opacity; }
+
+/* 🪟 幽灵玻璃：玻璃片抬起来落位（淡入 + 上移 + 极轻缩放） */
+@keyframes route-glass {
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.996); }
+  to   { opacity: 1; transform: none; }
+}
+.route-enter-phantom { animation: route-glass 220ms cubic-bezier(.2, 0, 0, 1) both; }
+
+/* 📜 纸墨：纸落桌（淡入 + 从左侧 8px 进来，收得更快） */
+@keyframes route-paper {
+  from { opacity: 0; transform: translate3d(-8px, 0, 0); }
+  to   { opacity: 1; transform: none; }
+}
+.route-enter-paper { animation: route-paper 190ms cubic-bezier(.2, 0, 0, 1) both; }
+
+/* ⚡ 故障霓虹：两帧硬切 + 极轻横向错位（steps，不做闪白） */
+@keyframes route-glitch {
+  0%   { opacity: 0; transform: translate3d(-3px, 0, 0); }
+  45%  { opacity: 1; transform: translate3d(2px, 0, 0); }
+  70%  { opacity: 1; transform: translate3d(-1px, 0, 0); }
+  100% { opacity: 1; transform: none; }
+}
+.route-enter-glitch { animation: route-glitch 260ms steps(1, end) both; }
+
+/* 💻 乱码终端：逐行落下（分了 4 段，像终端刷屏但没有闪烁） */
+@keyframes route-scramble {
+  0%   { opacity: 0; transform: translate3d(0, -4px, 0); }
+  25%  { opacity: 0.35; }
+  50%  { opacity: 0.6; transform: none; }
+  75%  { opacity: 0.85; }
+  100% { opacity: 1; transform: none; }
+}
+.route-enter-scramble { animation: route-scramble 240ms steps(4, end) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .route-enter { animation: none !important; }
 }

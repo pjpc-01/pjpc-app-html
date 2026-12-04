@@ -6,6 +6,7 @@ import AppShell from "./AppShell"
 import { usePathname, useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
+import ThemeRouteTransition from '@/components/motion/ThemeRouteTransition'
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -107,10 +108,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         ) : !sessionReady ? (
           <LoadingShell />
         ) : isParentPortal ? (
-          children
+          <ThemeRouteTransition>{children}</ThemeRouteTransition>
         ) : (
           <AppShellWrapper role={role} name={name}>
-            {children}
+            <ThemeRouteTransition>{children}</ThemeRouteTransition>
           </AppShellWrapper>
         )}
       </Suspense>
