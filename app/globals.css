@@ -473,66 +473,58 @@
 
 /* ── ⚡ 故障霓虹 ───────────────────────────────────────────────────────── */
 [data-theme="glitch"] {
-  /* 2026-12-04：改成暗底（老板：glitch 要暗底的）。
-     霓虹只在文字、边线、选中态上出现，背景压到近黑，别整屏发光。 */
-  --background: 200 38% 5%;
-  --foreground: 190 25% 92%;
-  --card: 200 32% 8%;
-  --card-foreground: 190 25% 92%;
-  --popover: 200 34% 9%;
-  --popover-foreground: 190 25% 92%;
-  --primary: 186 100% 52%;
-  --primary-foreground: 200 45% 6%;
-  --secondary: 320 95% 62%;
-  --secondary-foreground: 200 45% 6%;
-  --muted: 200 24% 13%;
-  --muted-foreground: 190 16% 72%;
-  --accent: 196 60% 16%;
-  --accent-foreground: 186 90% 78%;
-  --border: 195 28% 20%;
-  --input: 195 28% 20%;
-  --ring: 186 100% 55%;
-  --chart-1: 186 100% 55%;
-  --chart-2: 320 95% 64%;
-  --chart-3: 48 100% 58%;
-  --chart-4: 265 92% 70%;
-  --chart-5: 150 85% 52%;
-  --sidebar-background: 200 40% 6%;
-  --sidebar-foreground: 190 18% 76%;
-  --sidebar-primary: 186 100% 55%;
-  --sidebar-accent: 196 55% 14%;
-  --sidebar-accent-foreground: 186 90% 82%;
-  --sidebar-border: 195 26% 18%;
-  --sidebar-ring: 186 100% 55%;
+  --background: 195 30% 98%;
+  --foreground: 195 45% 8%;
+  --card: 0 0% 100%;
+  --card-foreground: 195 45% 8%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 195 45% 8%;
+  --primary: 186 100% 41%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 320 100% 59%;
+  --secondary-foreground: 0 0% 100%;
+  --muted: 195 25% 94%;
+  --muted-foreground: 195 18% 33%;
+  --accent: 186 80% 92%;
+  --accent-foreground: 195 45% 12%;
+  --border: 186 45% 84%;
+  --input: 186 45% 84%;
+  --ring: 186 100% 45%;
+  --chart-1: 186 100% 41%;
+  --chart-2: 320 100% 59%;
+  --chart-3: 48 100% 50%;
+  --chart-4: 265 90% 62%;
+  --chart-5: 150 90% 40%;
+  --sidebar-background: 195 32% 99%;
+  --sidebar-foreground: 195 30% 22%;
+  --sidebar-primary: 186 100% 41%;
+  --sidebar-accent: 186 80% 94%;
+  --sidebar-accent-foreground: 195 45% 10%;
+  --sidebar-border: 186 45% 86%;
+  --sidebar-ring: 186 100% 45%;
 }
 
 [data-theme="glitch"] .glass,
 [data-theme="glitch"] .glass-stat,
 [data-theme="glitch"] .glass-btn {
-  background: rgba(12, 20, 26, 0.72);
-  border-color: rgba(0, 194, 212, 0.30);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(0, 194, 212, 0.18) inset;
+  background: rgba(255, 255, 255, 0.62);
+  border-color: rgba(0, 194, 212, 0.38);
+  box-shadow: 0 8px 32px rgba(0, 194, 212, 0.14), 0 1px 3px rgba(255, 45, 149, 0.10);
 }
 [data-theme="glitch"] .glass:hover,
 [data-theme="glitch"] .glass-stat:hover {
-  background: rgba(16, 26, 34, 0.85);
-  border-color: rgba(255, 45, 149, 0.50);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(255, 45, 149, 0.18);
+  background: rgba(255, 255, 255, 0.80);
+  border-color: rgba(255, 45, 149, 0.45);
+  box-shadow: 0 12px 40px rgba(255, 45, 149, 0.16), 0 2px 6px rgba(0, 194, 212, 0.14);
 }
-[data-theme="glitch"] .glass-strong {
-  background: rgba(14, 22, 30, 0.90);
-  border-color: rgba(0, 194, 212, 0.36);
-}
+[data-theme="glitch"] .glass-strong { background: rgba(255,255,255,0.82); border-color: rgba(0,194,212,0.42); }
 [data-theme="glitch"] .glass-body {
-  background:
-    radial-gradient(60% 45% at 8% 0%,  rgba(0, 194, 212, 0.16) 0%, rgba(0, 194, 212, 0) 60%),
-    radial-gradient(55% 40% at 100% 8%, rgba(255, 45, 149, 0.12) 0%, rgba(255, 45, 149, 0) 62%),
-    linear-gradient(160deg, #070B10 0%, #0A1118 55%, #0B0E14 100%);
+  background: linear-gradient(135deg, #F6FAFC 0%, #EEF7FA 45%, #F7F4FA 100%);
 }
 [data-theme="glitch"] .glass-sidebar {
-  background: rgba(8, 13, 18, 0.88);
-  border-right: 1px solid rgba(0, 194, 212, 0.22);
-  box-shadow: 2px 0 28px rgba(0, 0, 0, 0.55);
+  background: rgba(255, 255, 255, 0.78);
+  border-right: 1px solid rgba(0, 194, 212, 0.35);
+  box-shadow: 2px 0 24px rgba(0, 194, 212, 0.12);
 }
 [data-theme="glitch"] .glass-input { border-color: rgba(0, 194, 212, 0.40); }
 [data-theme="glitch"] .glass-tab[data-state="active"],
@@ -1169,221 +1161,4 @@ html:not([data-theme]) main tbody tr:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .route-enter { animation: none !important; }
-}
-
-
-/* ══════════════════════════════════════════════════════════════════════════
-   ⚡ 故障霓虹 · 暗底改造的「写死类名」覆盖（2026-12-04）
-   页面里有大量 bg-white / bg-*-50 / text-*-800 / border-*-200，不压下去
-   就会在近黑底上出现一块块白斑。下面按色系把浅底换成暗底、深字换成亮字。
-   ══════════════════════════════════════════════════════════════════════════ */
-
-/* 白卡 / 卡片底 */
-[data-theme="glitch"] .bg-white,
-[data-theme="glitch"] .bg-card { background-color: hsl(200 32% 8%) !important; }
-[data-theme="glitch"] .bg-white\/60,
-[data-theme="glitch"] .bg-white\/70,
-[data-theme="glitch"] .bg-white\/80 { background-color: rgba(14, 22, 30, 0.65) !important; }
-[data-theme="glitch"] .bg-gray-200,
-[data-theme="glitch"] .bg-slate-200 { background-color: hsl(200 22% 18%) !important; }
-
-/* 主文字 */
-[data-theme="glitch"] .text-gray-900,
-[data-theme="glitch"] .text-gray-800,
-[data-theme="glitch"] .text-gray-700,
-[data-theme="glitch"] .text-slate-900,
-[data-theme="glitch"] .text-slate-800,
-[data-theme="glitch"] .text-black { color: hsl(190 25% 92%) !important; }
-[data-theme="glitch"] .text-gray-600,
-[data-theme="glitch"] .text-gray-500,
-[data-theme="glitch"] .text-slate-600,
-[data-theme="glitch"] .text-slate-500 { color: hsl(190 12% 72%) !important; }
-[data-theme="glitch"] .text-gray-400,
-[data-theme="glitch"] .text-slate-400 { color: hsl(190 10% 58%) !important; }
-[data-theme="glitch"] .text-gray-300 { color: hsl(190 8% 46%) !important; }
-
-/* 表格 */
-[data-theme="glitch"] thead th { background: rgba(255, 255, 255, 0.04) !important; color: hsl(190 16% 78%) !important; }
-[data-theme="glitch"] tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.025) !important; }
-[data-theme="glitch"] tbody tr:hover { background: rgba(0, 194, 212, 0.07) !important; }
-[data-theme="glitch"] table { border-color: hsl(195 26% 18%) !important; }
-[data-theme="glitch"] tbody td, [data-theme="glitch"] tbody th { border-color: hsl(195 24% 15%) !important; }
-
-/* 输入框 / 下拉 / 弹层 */
-[data-theme="glitch"] input,
-[data-theme="glitch"] textarea,
-[data-theme="glitch"] select {
-  background-color: hsl(200 30% 10%) !important;
-  color: hsl(190 25% 92%) !important;
-  border-color: hsl(195 28% 22%) !important;
-}
-[data-theme="glitch"] input::placeholder,
-[data-theme="glitch"] textarea::placeholder { color: hsl(190 10% 52%) !important; }
-[data-theme="glitch"] [role="menu"],
-[data-theme="glitch"] [role="dialog"],
-[data-theme="glitch"] [role="listbox"] {
-  background-color: hsl(200 34% 9%) !important;
-  color: hsl(190 25% 92%) !important;
-  border-color: hsl(195 28% 20%) !important;
-}
-[data-theme="glitch"] [role="option"]:hover { background-color: rgba(0, 194, 212, 0.12) !important; }
-
-/* 浅色系小标签：按色系换成暗底 + 亮字 */
-[data-theme="glitch"] .bg-gray-50, [data-theme="glitch"] .bg-gray-100 { background-color: hsl(200 20% 12%) !important; }
-[data-theme="glitch"] .bg-slate-50, [data-theme="glitch"] .bg-slate-100 { background-color: hsl(205 22% 12%) !important; }
-[data-theme="glitch"] .bg-zinc-50, [data-theme="glitch"] .bg-zinc-100 { background-color: hsl(210 18% 12%) !important; }
-[data-theme="glitch"] .bg-red-50, [data-theme="glitch"] .bg-red-100 { background-color: hsl(0 45% 14%) !important; }
-[data-theme="glitch"] .bg-orange-50, [data-theme="glitch"] .bg-orange-100 { background-color: hsl(24 55% 14%) !important; }
-[data-theme="glitch"] .bg-amber-50, [data-theme="glitch"] .bg-amber-100 { background-color: hsl(40 55% 13%) !important; }
-[data-theme="glitch"] .bg-yellow-50, [data-theme="glitch"] .bg-yellow-100 { background-color: hsl(48 55% 13%) !important; }
-[data-theme="glitch"] .bg-lime-50, [data-theme="glitch"] .bg-lime-100 { background-color: hsl(80 45% 12%) !important; }
-[data-theme="glitch"] .bg-green-50, [data-theme="glitch"] .bg-green-100 { background-color: hsl(150 40% 12%) !important; }
-[data-theme="glitch"] .bg-emerald-50, [data-theme="glitch"] .bg-emerald-100 { background-color: hsl(165 45% 12%) !important; }
-[data-theme="glitch"] .bg-teal-50, [data-theme="glitch"] .bg-teal-100 { background-color: hsl(175 45% 12%) !important; }
-[data-theme="glitch"] .bg-cyan-50, [data-theme="glitch"] .bg-cyan-100 { background-color: hsl(190 55% 13%) !important; }
-[data-theme="glitch"] .bg-sky-50, [data-theme="glitch"] .bg-sky-100 { background-color: hsl(200 55% 13%) !important; }
-[data-theme="glitch"] .bg-blue-50, [data-theme="glitch"] .bg-blue-100 { background-color: hsl(215 55% 14%) !important; }
-[data-theme="glitch"] .bg-indigo-50, [data-theme="glitch"] .bg-indigo-100 { background-color: hsl(245 45% 15%) !important; }
-[data-theme="glitch"] .bg-violet-50, [data-theme="glitch"] .bg-violet-100 { background-color: hsl(265 45% 15%) !important; }
-[data-theme="glitch"] .bg-purple-50, [data-theme="glitch"] .bg-purple-100 { background-color: hsl(275 45% 15%) !important; }
-[data-theme="glitch"] .bg-fuchsia-50, [data-theme="glitch"] .bg-fuchsia-100 { background-color: hsl(300 45% 15%) !important; }
-[data-theme="glitch"] .bg-pink-50, [data-theme="glitch"] .bg-pink-100 { background-color: hsl(330 45% 15%) !important; }
-[data-theme="glitch"] .bg-rose-50, [data-theme="glitch"] .bg-rose-100 { background-color: hsl(345 45% 15%) !important; }
-[data-theme="glitch"] .text-gray-600,[data-theme="glitch"] .text-gray-700,[data-theme="glitch"] .text-gray-800,[data-theme="glitch"] .text-gray-900 { color: hsl(200 14% 76%) !important; }
-[data-theme="glitch"] .text-slate-600,[data-theme="glitch"] .text-slate-700,[data-theme="glitch"] .text-slate-800,[data-theme="glitch"] .text-slate-900 { color: hsl(205 16% 78%) !important; }
-[data-theme="glitch"] .text-zinc-600,[data-theme="glitch"] .text-zinc-700,[data-theme="glitch"] .text-zinc-800,[data-theme="glitch"] .text-zinc-900 { color: hsl(210 14% 78%) !important; }
-[data-theme="glitch"] .text-red-600,[data-theme="glitch"] .text-red-700,[data-theme="glitch"] .text-red-800,[data-theme="glitch"] .text-red-900 { color: hsl(0 72% 78%) !important; }
-[data-theme="glitch"] .text-orange-600,[data-theme="glitch"] .text-orange-700,[data-theme="glitch"] .text-orange-800,[data-theme="glitch"] .text-orange-900 { color: hsl(24 88% 74%) !important; }
-[data-theme="glitch"] .text-amber-600,[data-theme="glitch"] .text-amber-700,[data-theme="glitch"] .text-amber-800,[data-theme="glitch"] .text-amber-900 { color: hsl(42 90% 74%) !important; }
-[data-theme="glitch"] .text-yellow-600,[data-theme="glitch"] .text-yellow-700,[data-theme="glitch"] .text-yellow-800,[data-theme="glitch"] .text-yellow-900 { color: hsl(50 92% 76%) !important; }
-[data-theme="glitch"] .text-lime-600,[data-theme="glitch"] .text-lime-700,[data-theme="glitch"] .text-lime-800,[data-theme="glitch"] .text-lime-900 { color: hsl(82 75% 74%) !important; }
-[data-theme="glitch"] .text-green-600,[data-theme="glitch"] .text-green-700,[data-theme="glitch"] .text-green-800,[data-theme="glitch"] .text-green-900 { color: hsl(150 58% 72%) !important; }
-[data-theme="glitch"] .text-emerald-600,[data-theme="glitch"] .text-emerald-700,[data-theme="glitch"] .text-emerald-800,[data-theme="glitch"] .text-emerald-900 { color: hsl(162 60% 72%) !important; }
-[data-theme="glitch"] .text-teal-600,[data-theme="glitch"] .text-teal-700,[data-theme="glitch"] .text-teal-800,[data-theme="glitch"] .text-teal-900 { color: hsl(172 60% 72%) !important; }
-[data-theme="glitch"] .text-cyan-600,[data-theme="glitch"] .text-cyan-700,[data-theme="glitch"] .text-cyan-800,[data-theme="glitch"] .text-cyan-900 { color: hsl(188 80% 74%) !important; }
-[data-theme="glitch"] .text-sky-600,[data-theme="glitch"] .text-sky-700,[data-theme="glitch"] .text-sky-800,[data-theme="glitch"] .text-sky-900 { color: hsl(200 85% 76%) !important; }
-[data-theme="glitch"] .text-blue-600,[data-theme="glitch"] .text-blue-700,[data-theme="glitch"] .text-blue-800,[data-theme="glitch"] .text-blue-900 { color: hsl(215 85% 78%) !important; }
-[data-theme="glitch"] .text-indigo-600,[data-theme="glitch"] .text-indigo-700,[data-theme="glitch"] .text-indigo-800,[data-theme="glitch"] .text-indigo-900 { color: hsl(245 80% 80%) !important; }
-[data-theme="glitch"] .text-violet-600,[data-theme="glitch"] .text-violet-700,[data-theme="glitch"] .text-violet-800,[data-theme="glitch"] .text-violet-900 { color: hsl(265 80% 80%) !important; }
-[data-theme="glitch"] .text-purple-600,[data-theme="glitch"] .text-purple-700,[data-theme="glitch"] .text-purple-800,[data-theme="glitch"] .text-purple-900 { color: hsl(275 78% 80%) !important; }
-[data-theme="glitch"] .text-fuchsia-600,[data-theme="glitch"] .text-fuchsia-700,[data-theme="glitch"] .text-fuchsia-800,[data-theme="glitch"] .text-fuchsia-900 { color: hsl(300 78% 80%) !important; }
-[data-theme="glitch"] .text-pink-600,[data-theme="glitch"] .text-pink-700,[data-theme="glitch"] .text-pink-800,[data-theme="glitch"] .text-pink-900 { color: hsl(330 78% 80%) !important; }
-[data-theme="glitch"] .text-rose-600,[data-theme="glitch"] .text-rose-700,[data-theme="glitch"] .text-rose-800,[data-theme="glitch"] .text-rose-900 { color: hsl(345 78% 80%) !important; }
-[data-theme="glitch"] .border-gray-100,[data-theme="glitch"] .border-gray-200,[data-theme="glitch"] .border-gray-300 { border-color: [data-theme="glitch"] .border-gray-100,[data-theme="glitch"] .border-gray-200,[data-theme="glitch"] .border-gray-300 !important; }
-[data-theme="glitch"] .border-slate-100,[data-theme="glitch"] .border-slate-200,[data-theme="glitch"] .border-slate-300 { border-color: [data-theme="glitch"] .border-slate-100,[data-theme="glitch"] .border-slate-200,[data-theme="glitch"] .border-slate-300 !important; }
-[data-theme="glitch"] .border-zinc-100,[data-theme="glitch"] .border-zinc-200,[data-theme="glitch"] .border-zinc-300 { border-color: [data-theme="glitch"] .border-zinc-100,[data-theme="glitch"] .border-zinc-200,[data-theme="glitch"] .border-zinc-300 !important; }
-[data-theme="glitch"] .border-red-100,[data-theme="glitch"] .border-red-200,[data-theme="glitch"] .border-red-300 { border-color: [data-theme="glitch"] .border-red-100,[data-theme="glitch"] .border-red-200,[data-theme="glitch"] .border-red-300 !important; }
-[data-theme="glitch"] .border-orange-100,[data-theme="glitch"] .border-orange-200,[data-theme="glitch"] .border-orange-300 { border-color: [data-theme="glitch"] .border-orange-100,[data-theme="glitch"] .border-orange-200,[data-theme="glitch"] .border-orange-300 !important; }
-[data-theme="glitch"] .border-amber-100,[data-theme="glitch"] .border-amber-200,[data-theme="glitch"] .border-amber-300 { border-color: [data-theme="glitch"] .border-amber-100,[data-theme="glitch"] .border-amber-200,[data-theme="glitch"] .border-amber-300 !important; }
-[data-theme="glitch"] .border-yellow-100,[data-theme="glitch"] .border-yellow-200,[data-theme="glitch"] .border-yellow-300 { border-color: [data-theme="glitch"] .border-yellow-100,[data-theme="glitch"] .border-yellow-200,[data-theme="glitch"] .border-yellow-300 !important; }
-[data-theme="glitch"] .border-lime-100,[data-theme="glitch"] .border-lime-200,[data-theme="glitch"] .border-lime-300 { border-color: [data-theme="glitch"] .border-lime-100,[data-theme="glitch"] .border-lime-200,[data-theme="glitch"] .border-lime-300 !important; }
-[data-theme="glitch"] .border-green-100,[data-theme="glitch"] .border-green-200,[data-theme="glitch"] .border-green-300 { border-color: [data-theme="glitch"] .border-green-100,[data-theme="glitch"] .border-green-200,[data-theme="glitch"] .border-green-300 !important; }
-[data-theme="glitch"] .border-emerald-100,[data-theme="glitch"] .border-emerald-200,[data-theme="glitch"] .border-emerald-300 { border-color: [data-theme="glitch"] .border-emerald-100,[data-theme="glitch"] .border-emerald-200,[data-theme="glitch"] .border-emerald-300 !important; }
-[data-theme="glitch"] .border-teal-100,[data-theme="glitch"] .border-teal-200,[data-theme="glitch"] .border-teal-300 { border-color: [data-theme="glitch"] .border-teal-100,[data-theme="glitch"] .border-teal-200,[data-theme="glitch"] .border-teal-300 !important; }
-[data-theme="glitch"] .border-cyan-100,[data-theme="glitch"] .border-cyan-200,[data-theme="glitch"] .border-cyan-300 { border-color: [data-theme="glitch"] .border-cyan-100,[data-theme="glitch"] .border-cyan-200,[data-theme="glitch"] .border-cyan-300 !important; }
-[data-theme="glitch"] .border-sky-100,[data-theme="glitch"] .border-sky-200,[data-theme="glitch"] .border-sky-300 { border-color: [data-theme="glitch"] .border-sky-100,[data-theme="glitch"] .border-sky-200,[data-theme="glitch"] .border-sky-300 !important; }
-[data-theme="glitch"] .border-blue-100,[data-theme="glitch"] .border-blue-200,[data-theme="glitch"] .border-blue-300 { border-color: [data-theme="glitch"] .border-blue-100,[data-theme="glitch"] .border-blue-200,[data-theme="glitch"] .border-blue-300 !important; }
-[data-theme="glitch"] .border-indigo-100,[data-theme="glitch"] .border-indigo-200,[data-theme="glitch"] .border-indigo-300 { border-color: [data-theme="glitch"] .border-indigo-100,[data-theme="glitch"] .border-indigo-200,[data-theme="glitch"] .border-indigo-300 !important; }
-[data-theme="glitch"] .border-violet-100,[data-theme="glitch"] .border-violet-200,[data-theme="glitch"] .border-violet-300 { border-color: [data-theme="glitch"] .border-violet-100,[data-theme="glitch"] .border-violet-200,[data-theme="glitch"] .border-violet-300 !important; }
-[data-theme="glitch"] .border-purple-100,[data-theme="glitch"] .border-purple-200,[data-theme="glitch"] .border-purple-300 { border-color: [data-theme="glitch"] .border-purple-100,[data-theme="glitch"] .border-purple-200,[data-theme="glitch"] .border-purple-300 !important; }
-[data-theme="glitch"] .border-fuchsia-100,[data-theme="glitch"] .border-fuchsia-200,[data-theme="glitch"] .border-fuchsia-300 { border-color: [data-theme="glitch"] .border-fuchsia-100,[data-theme="glitch"] .border-fuchsia-200,[data-theme="glitch"] .border-fuchsia-300 !important; }
-[data-theme="glitch"] .border-pink-100,[data-theme="glitch"] .border-pink-200,[data-theme="glitch"] .border-pink-300 { border-color: [data-theme="glitch"] .border-pink-100,[data-theme="glitch"] .border-pink-200,[data-theme="glitch"] .border-pink-300 !important; }
-[data-theme="glitch"] .border-rose-100,[data-theme="glitch"] .border-rose-200,[data-theme="glitch"] .border-rose-300 { border-color: [data-theme="glitch"] .border-rose-100,[data-theme="glitch"] .border-rose-200,[data-theme="glitch"] .border-rose-300 !important; }
-
-/* 霓虹条在暗底上别太扎眼，压一点点 */
-[data-theme="glitch"] body::before { opacity: 0.9; }
-
-/* 扫描线：暗底上要用亮线才看得见 */
-[data-theme="glitch"] body::after {
-  opacity: 0.028;
-  background-image: repeating-linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.55) 0px,
-    rgba(255, 255, 255, 0.55) 1px,
-    transparent 1px,
-    transparent 4px
-  );
-}
-
-
-/* 暗底主题的根字体色：body 本身没挂 text-* 类，必须显式给 */
-[data-theme="glitch"] body {
-  color: hsl(190 25% 92%);
-  background-color: hsl(200 38% 5%);
-}
-[data-theme="glitch"] a { color: hsl(186 95% 62%); }
-
-
-/* ── 暗底补漏（2026-12-04 第二轮）───────────────────────────────────────── */
-
-/* 1. 大块渐变卡（首页欢迎横幅 from-yellow-100 → 近白奶油色）在暗底上最刺眼 */
-[data-theme="glitch"] main [class*="bg-gradient-to-"][class*="rounded-2xl"],
-[data-theme="glitch"] main [class*="bg-gradient-to-"][class*="rounded-xl"] {
-  background-image: linear-gradient(135deg, hsl(200 34% 11%) 0%, hsl(198 30% 8%) 100%) !important;
-  border-color: hsl(195 28% 20%) !important;
-}
-
-/* 2. Tailwind 的半透明灰（bg-gray-100/50 这种带斜杠的，之前没盖到） */
-[data-theme="glitch"] [class*="bg-gray-50/"],
-[data-theme="glitch"] [class*="bg-gray-100/"],
-[data-theme="glitch"] [class*="bg-slate-50/"],
-[data-theme="glitch"] [class*="bg-slate-100/"],
-[data-theme="glitch"] [class*="bg-gray-200/"],
-[data-theme="glitch"] [class*="bg-white/"] {
-  background-color: rgba(255, 255, 255, 0.06) !important;
-}
-
-/* 3. 侧栏选中项用的是 bg-[#ccc]/40（任意值），在白底上才成立的灰 */
-[data-theme="glitch"] [class*="bg-[#ccc]"],
-[data-theme="glitch"] [class*="bg-[#CCCCCC]"] {
-  background-color: rgba(0, 194, 212, 0.16) !important;
-  color: hsl(186 90% 78%) !important;
-  box-shadow: inset 2px 0 0 hsl(186 100% 55%);
-}
-
-/* 4. 图表在暗底上：网格压暗、刻度提亮（默认刻度是深色，暗底看不见） */
-[data-theme="glitch"] .recharts-cartesian-grid line,
-[data-theme="glitch"] .recharts-cartesian-grid-horizontal line,
-[data-theme="glitch"] .recharts-cartesian-grid-vertical line {
-  stroke: rgba(255, 255, 255, 0.10) !important;
-}
-[data-theme="glitch"] .recharts-cartesian-axis-tick text,
-[data-theme="glitch"] .recharts-text.recharts-cartesian-axis-tick-value {
-  fill: hsl(190 14% 70%) !important;
-}
-[data-theme="glitch"] .recharts-cartesian-axis-line,
-[data-theme="glitch"] .recharts-cartesian-axis-tick-line { stroke: rgba(255, 255, 255, 0.16) !important; }
-[data-theme="glitch"] .recharts-legend-item-text { color: hsl(190 14% 76%) !important; }
-[data-theme="glitch"] .recharts-tooltip-wrapper .recharts-default-tooltip {
-  background-color: hsl(200 34% 10%) !important;
-  border: 1px solid rgba(0, 194, 212, 0.35) !important;
-  color: hsl(190 25% 92%) !important;
-}
-
-/* 5. 侧栏分组标签太暗（暗底上 3 个层级要拉开） */
-[data-theme="glitch"] .glass-sidebar { color: hsl(190 18% 78%); }
-[data-theme="glitch"] .glass-sidebar .text-gray-400,
-[data-theme="glitch"] .glass-sidebar .text-gray-500 { color: hsl(190 12% 66%) !important; }
-
-
-/* ── 暗底收尾（第三轮）：亮晕、小灰字、选中态 ─────────────────────────── */
-/* 欢迎横幅右侧那团黄/琥珀光晕在暗底上会变成一片亮斑 → 换成极淡的青色光 */
-[data-theme="glitch"] main [class*="bg-yellow-200"],
-[data-theme="glitch"] main [class*="bg-amber-200"],
-[data-theme="glitch"] main [class*="bg-yellow-100"],
-[data-theme="glitch"] main [class*="bg-amber-100"] {
-  background-color: rgba(0, 194, 212, 0.08) !important;
-}
-
-/* 小号说明字再提一档（暗底上灰字最容易糊） */
-[data-theme="glitch"] .text-muted-foreground,
-[data-theme="glitch"] .text-xs,
-[data-theme="glitch"] .text-\[11px\] { color: hsl(190 14% 74%); }
-
-/* 侧栏选中：青云底 + 亮青字 + 左侧 2px 光条 */
-[data-theme="glitch"] [class*="bg-[#ccc]"],
-[data-theme="glitch"] [class*="bg-[#CCCCCC]"] {
-  background-color: rgba(0, 194, 212, 0.22) !important;
-  color: hsl(186 100% 84%) !important;
-  font-weight: 600;
 }
