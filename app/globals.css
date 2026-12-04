@@ -911,3 +911,86 @@
   box-shadow: none !important;
 }
 /* 金额列右对齐属于组件改动（发票表第「金额」列），不放全局 —— 见 UI-RESTYLE.md 阶段 2 */
+
+
+/* ── 纸墨的动效（2026-12-04）：只动文字/数字/1px 微位移，绝不闪屏 ───────── */
+@keyframes paper-rise {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+
+[data-theme="paper"] .glass,
+[data-theme="paper"] .glass-stat,
+[data-theme="paper"] .glass-strong {
+  animation: paper-rise 220ms cubic-bezier(.2, 0, 0, 1) both;
+}
+/* 表格行进入：短一点、错开 18ms，15 行不会同时动 */
+[data-theme="paper"] table tbody tr { animation: paper-rise 200ms cubic-bezier(.2, 0, 0, 1) both; }
+[data-theme="paper"] table tbody tr:nth-child(1)  { animation-delay:   0ms; }
+[data-theme="paper"] table tbody tr:nth-child(2)  { animation-delay:  18ms; }
+[data-theme="paper"] table tbody tr:nth-child(3)  { animation-delay:  36ms; }
+[data-theme="paper"] table tbody tr:nth-child(4)  { animation-delay:  54ms; }
+[data-theme="paper"] table tbody tr:nth-child(5)  { animation-delay:  72ms; }
+[data-theme="paper"] table tbody tr:nth-child(6)  { animation-delay:  90ms; }
+[data-theme="paper"] table tbody tr:nth-child(7)  { animation-delay: 108ms; }
+[data-theme="paper"] table tbody tr:nth-child(8)  { animation-delay: 126ms; }
+[data-theme="paper"] table tbody tr:nth-child(9)  { animation-delay: 144ms; }
+[data-theme="paper"] table tbody tr:nth-child(10) { animation-delay: 162ms; }
+
+/* 悬停：抬起 1px + 边框收紧，150ms；不做阴影扩散、不做放大 */
+[data-theme="paper"] .glass,
+[data-theme="paper"] .glass-stat,
+[data-theme="paper"] .glass-btn {
+  transition: transform 150ms ease-out, border-color 150ms ease-out, background-color 150ms ease-out;
+}
+[data-theme="paper"] .glass:hover,
+[data-theme="paper"] .glass-stat:hover {
+  transform: translate3d(0, -1px, 0);
+  border-color: hsl(40 8% 72%);
+}
+[data-theme="paper"] table tbody tr { transition: background-color 150ms ease-out; }
+[data-theme="paper"] button,
+[data-theme="paper"] a,
+[data-theme="paper"] [role="tab"] {
+  transition: color 150ms ease-out, background-color 150ms ease-out,
+              border-color 150ms ease-out, transform 150ms ease-out;
+}
+[data-theme="paper"] button:active { transform: translateY(0.5px); }
+
+/* 焦点环：键盘走查要看得见（纸底上墨色 + 青蓝） */
+[data-theme="paper"] :focus-visible {
+  outline: 2px solid #0F766E;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="paper"] .glass,
+  [data-theme="paper"] .glass-stat,
+  [data-theme="paper"] .glass-strong,
+  [data-theme="paper"] table tbody tr { animation: none !important; }
+  [data-theme="paper"] .glass:hover,
+  [data-theme="paper"] .glass-stat:hover { transform: none; }
+  [data-theme="paper"] button:active { transform: none; }
+}
+
+
+/* ── 纸墨下的图表：网格和刻度压淡（收入/支出数据色不动，动的是底噪） ──── */
+[data-theme="paper"] .recharts-cartesian-grid line,
+[data-theme="paper"] .recharts-cartesian-grid-horizontal line,
+[data-theme="paper"] .recharts-cartesian-grid-vertical line {
+  stroke: hsl(40 8% 91%) !important;
+  stroke-dasharray: 0 !important;
+}
+[data-theme="paper"] .recharts-cartesian-axis-tick text,
+[data-theme="paper"] .recharts-text.recharts-cartesian-axis-tick-value {
+  fill: hsl(220 8% 44%) !important;
+  font-size: 11px;
+}
+[data-theme="paper"] .recharts-cartesian-axis-line,
+[data-theme="paper"] .recharts-cartesian-axis-tick-line { stroke: hsl(40 8% 84%) !important; }
+[data-theme="paper"] .recharts-legend-item-text { color: hsl(220 10% 34%) !important; }
+[data-theme="paper"] .recharts-tooltip-wrapper .recharts-default-tooltip {
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 8px 24px rgba(20, 22, 26, 0.10) !important;
+}
