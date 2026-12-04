@@ -1,7 +1,8 @@
 "use client"
 
 import React from "react"
-import { can, type Permission, type UserRole } from "@/lib/permissions"
+import type { Permission, UserRole } from "@/lib/perm-keys"
+import { useRolePerms } from "@/hooks/useRolePerms"
 import { useLanguage } from "@/contexts/language-context";
 
 interface PermissionGateProps {
@@ -20,7 +21,9 @@ export default function PermissionGate({
   showDisabled = false,
 }: PermissionGateProps) {
   const { t } = useLanguage();
-  const hasPermission = can(role, permission)
+  // 权限只从 role_permissions 表来（lib/permissions.ts 那张写死的矩阵已删）
+  const { canAction } = useRolePerms(role)
+  const hasPermission = canAction(permission)
 
   if (!hasPermission) {
     if (showDisabled) {

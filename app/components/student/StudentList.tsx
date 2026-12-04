@@ -10,8 +10,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Student } from "@/hooks/useStudents"
 import { convertGradeToChinese } from "./utils"
 import { studentAvatarUrl } from "@/lib/utils"
-import { can } from "@/lib/permissions"
-import type { UserRole } from "@/lib/permissions"
+import type { UserRole } from "@/lib/perm-keys"
+import { useRolePerms } from "@/hooks/useRolePerms"
 import { useLanguage } from "@/contexts/language-context"
 
 interface StudentListProps {
@@ -42,6 +42,7 @@ export default function StudentList({
   userRole = 'admin'
 }: StudentListProps) {
   const { t } = useLanguage()
+  const { canAction } = useRolePerms(userRole)
   const [sortBy, setSortBy] = useState<string>('name')
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
 
@@ -228,14 +229,14 @@ export default function StudentList({
                 <RowActions
                   actions={[
                     { label: t("查看"), icon: Eye, onClick: () => onViewStudent(student) },
-                    can(userRole, "students.edit") && { label: t("编辑"), icon: Edit, onClick: () => onEditStudent(student) },
+                    canAction("students.edit") && { label: t("编辑"), icon: Edit, onClick: () => onEditStudent(student) },
                     onViewReport && { label: t("学生报告"), icon: FileText, onClick: () => onViewReport(student) },
                     onToggleStatus && {
                       label: student.status === "active" ? t("停学") : t("复学"),
                       icon: student.status === "active" ? UserX : UserCheck,
                       onClick: () => onToggleStatus(student),
                     },
-                    can(userRole, "students.delete") && { label: t("删除"), icon: Trash2, onClick: () => onDeleteStudent(student.id), destructive: true },
+                    canAction("students.delete") && { label: t("删除"), icon: Trash2, onClick: () => onDeleteStudent(student.id), destructive: true },
                   ]}
                 />
               </TableCell>

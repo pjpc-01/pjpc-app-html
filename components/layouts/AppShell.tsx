@@ -48,6 +48,8 @@ import {
 } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
+import { useRolePerms } from "@/hooks/useRolePerms"
+import { CHILD_PERM as CHILD_PERM_MAP, PARENT_PERM } from "@/lib/perm-keys"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import GlobalSearch from "@/components/ui/global-search"
@@ -386,23 +388,11 @@ export default function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false)
   const [expandedMenus, setExpandedMenus] = useState<Set<string>>(new Set())
   const [centers, setCenters] = useState<{id:string;code:string;name:string}[]>([])
-  const [rolePerms, setRolePerms] = useState<Record<string, boolean>>({})
+  // 权限开关统一从 useRolePerms（= role_permissions 表）来，全站唯一入口
+  const { perms: rolePerms } = useRolePerms(userRole)
   const [navEditMode, setNavEditMode] = useState(false)
   const [navOrder, setNavOrder] = useState<string[]>([])
   const [dragOver, setDragOver] = useState<string | null>(null)
-
-  // Fetch permissions for current user role
-  useEffect(() => {
-    if (userRole) {
-      fetch(`/api/pocketbase-proxy/api/collections/role_permissions/records?filter=(role%3D'${userRole}')`)
-        .then(r => r.json())
-        .then(d => {
-          const perms = d?.items?.[0]?.permissions || {}
-          setRolePerms(perms)
-        })
-        .catch(() => {})
-    }
-  }, [userRole])
 
   // Fetch centers for sidebar filter（未登录页不拉，避免免登录页冒 401）
   useEffect(() => {
@@ -608,55 +598,8 @@ export default function AppShell({
   const config = ROLE_CONFIGS[userRole] ?? ROLE_CONFIGS._default
   const { logout, user, loading } = useAuth()
 
-  // Permission key mapping for nav items
-  const PARENT_PERM: Record<string, string> = {
-    "概览": "overview", "教务": "education", "财务": "finance", "系统": "system",
-    "我的工作台": "education.workspace", "学生签到": "system.attendance",
-    "每日日志": "education.logs", "我的学生": "education.students",
-    "教学评估": "education.teaching_report",
-  }
-  const CHILD_PERM: Record<string, string> = {
-    "/my": "my.home", "/my/timetable": "my.timetable", "/my/homework": "my.homework",
-    "/my/points": "my.points", "/my/codex": "my.codex", "/my/notices": "my.notices", "/my/leave": "my.leave",
-    "/my/reports": "my.reports", "/my/contribution": "my.contribution",
-    "/my/suggestions": "my.suggestions", "/suggestions": "system.suggestions",
-    "/my/achievements": "my.achievements",
-    "/": "overview.dashboard", "/dashboard/slideshow": "overview.slideshow",
-    "/education": "education.overview", "/student-management": "education.students",
-    "/student-reports": "education.reports", "/student-codex": "education.codex", "/parent-management": "education.parents",
-    "/homework": "education.homework", "/grades": "education.grades",
-    "/monthly-tests": "education.monthly_tests",
-    "/pickup": "education.pickup", "/daily-logs": "education.logs",
-    "/student-leave": "education.student_leave",   // 请假审批独立开关（原来跟学生管理共用，导致有学生列表就能批请假）
-    "/teacher-management": "education.teachers", "/teacher-attendance-reports": "education.teacher_attendance",
-    "/activities": "education.activities",
-    "/teacher-performance": "education.performance",
-    "/course-management": "education.courses",
-    "/finance/overview": "finance.overview", "/finance/fees": "finance.fees",
-    "/finance/student-fees": "finance.student_fees", "/finance/invoices": "finance.invoices",
-    "/finance/payments": "finance.payments",
-    "/finance/payroll": "finance.payroll", "/finance/expenses": "finance.expenses",
-    "/finance/bank": "finance.bank", "/finance/budget": "finance.budget",
-    "/finance/debts": "finance.debts",
-    "/finance/reports": "finance.reports", "/inventory": "finance.inventory",
-    "/finance/check": "finance.check",
-    "/attendance": "system.attendance", "/attendance/manual": "system.attendance",
-    "/card-management": "system.cards",
-    "/points": "system.points", "/points/rules": "system.points_rules",
-    "/points/leaderboard": "system.points_leaderboard",
-    "/user-management": "system.users", "/center-management": "system.centers",
-    "/settings": "system.settings",
-    "/teacher-workspace": "education.workspace",
-    "/teacher-workspace/students": "education.workspace", "/teacher-workspace/courses": "education.workspace",
-    "/teacher-workspace/attendance": "education.workspace", "/teacher-workspace/leave": "education.workspace",
-    "/teacher-workspace/claim": "education.workspace",
-    "/contribution-management": "education.contribution",
-    "/achievement-management": "system.achievements",
-    "/teacher-teaching-report": "education.teaching_report",
-    "/resource-library": "education.resources",
-    "/tv-board": "system.tv_board",
-    "/admin": "overview.admin_panel",
-  }
+  // 权限 key 映射来自 lib/perm-keys（原来写在这里，别处要用只能照抄）
+  const CHILD_PERM: Record<string, string> = CHILD_PERM_MAP
 
   // Filter nav items based on permissions (whitelist mode)
   const filterByPerms = (items: NavItem[]): NavItem[] => {
