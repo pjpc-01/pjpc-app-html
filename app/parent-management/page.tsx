@@ -37,6 +37,7 @@ import {
   KeyRound,
   Copy,
 } from "lucide-react"
+import { fetchAllPaged } from '@/lib/paged-client'
 
 export default function ParentManagementPage() {
   const { t } = useLanguage()
@@ -62,10 +63,10 @@ export default function ParentManagementPage() {
 
   const loadAccounts = async () => {
     try {
-      const res = await fetch("/api/pocketbase-proxy/api/collections/users/records?perPage=500&filter=" + encodeURIComponent('role="parent"'))
-      const data = await res.json().catch(() => null)
+      // 真分页（家长账号 170 个，会继续长）
+      const users = await fetchAllPaged<any>('users', 'filter=' + encodeURIComponent('role="parent"')).catch(() => [])
       const map: Record<string, { id: string; email: string }> = {}
-      for (const u of data?.items || []) map[String(u.email || "").toLowerCase()] = { id: u.id, email: u.email }
+      for (const u of users) map[String(u.email || "").toLowerCase()] = { id: u.id, email: u.email }
       setAccounts(map)
     } catch {
       setAccounts({})

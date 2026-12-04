@@ -1,4 +1,4 @@
-import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
+import { pbFetchRaw, PB_URL, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { NextRequest, NextResponse } from "next/server"
 import { voidCreditsForSource } from "@/lib/credits"
@@ -25,16 +25,9 @@ export async function GET(request: NextRequest) {
   if ('error' in gate) return gate.error
   try {
     const token = await getAdminToken()
-    const res = await fetch(pbUrl("refunds") + "?sort=-created&perPage=500", {
-      headers: getHeaders(token),
-    })
-    if (!res.ok) {
-      const errBody = await res.text()
-      console.error("PB GET refunds error:", res.status, errBody)
-      return NextResponse.json({ success: false, error: "Failed to fetch refunds" }, { status: 500 })
-    }
-    const data = await res.json()
-    return NextResponse.json({ success: true, data: data.items })
+    // 真分页（以前 perPage=500 是赌退款不会超 500 笔）
+    const items = await pbListAll('refunds', 'sort=-created', { token })
+    return NextResponse.json({ success: true, data: items })
   } catch (error: any) {
     console.error("GET /api/finance/refunds error:", error)
     return NextResponse.json({ success: false, error: error.message || "Internal server error" }, { status: 500 })

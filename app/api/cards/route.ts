@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
+import { PB_URL, pbFetchRaw, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
@@ -11,11 +11,14 @@ export async function GET(request: NextRequest) {
   try {
     const token = await getAdminToken()
 
-    const [cardsRes, studentsRes, teachersRes] = await Promise.all([
-      pbFetchRaw(`/api/collections/nfc_cards/records?perPage=500&sort=-created`, { token: token }).then(r => r.json()),
-      pbFetchRaw(`/api/collections/students/records?perPage=500&fields=id,name,cardNumber,center,status,student_name,grade`, { token: token }).then(r => r.json()),
-      pbFetchRaw(`/api/collections/teachers/records?perPage=200&fields=id,name,cardNumber`, { token: token }).then(r => r.json()),
+    // 真分页：卡 151 / 学生 152 / 教师 35，但这些都是会长的表，别再赌 500
+    const [cards, studentRows, teacherRows] = await Promise.all([
+      pbListAll('nfc_cards', 'sort=-created', { token }),
+      pbListAll('students', 'fields=id,name,cardNumber,center,status,student_name,grade', { token }),
+      pbListAll('teachers', 'fields=id,name,cardNumber', { token }),
     ])
+    const studentsRes = { items: studentRows }
+    const teachersRes = { items: teacherRows }
 
     const sMap: Record<string, { id: string; name: string; cardNumber?: string; center?: string; status?: string; grade?: string }> = {}
     for (const s of (studentsRes.items || [])) {
@@ -29,7 +32,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      cards: cardsRes.items || [],
+      cards: cards || [],
       students: sMap,
       teachers: tMap,
     })

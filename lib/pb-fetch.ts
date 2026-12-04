@@ -113,7 +113,8 @@ export async function pbList<T = any>(collection: string, query = '', opts: PbFe
 /**
  * 拉完一整张表（真分页，不靠 perPage=500 猜）。
  *
- * 以前写 `perPage=500` 的地方一旦过 500 条就静默少一半；这里逐页拿直到取完。
+ * 以前写 `perPage=500` 的地方一旦过 500 条就静默少一半（PB 还会把 perPage 静默压回上限，
+ * 本机 0.39.6 实测 1000 —— 用 scripts/check-pagination.mjs 量）；这里逐页拿直到取完。
  * `query` 里可以带 filter/sort/expand，但**别带 page/perPage**（这里管）。
  *
  *   const rows = await pbListAll('invoices', `filter=${enc('deleted != true')}&sort=-created`)

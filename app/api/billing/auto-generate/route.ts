@@ -80,31 +80,22 @@ async function runAutoGenerate(request: NextRequest, forceDryRun: boolean) {
     }
 
     // 1. 获取学生的费用分配
-    const studentFeesRes = await pbFetchRaw(`/api/collections/student_fees/records?perPage=500`, { token: token })
-    if (!studentFeesRes.ok) {
-      return NextResponse.json({ success: false, error: "Failed to fetch student fees" }, { status: 500 })
-    }
-    const studentFees = await studentFeesRes.json()
-    const activeAssignments = studentFees.items.filter((sf: any) =>
+    const studentFeesItems = await pbListAll('student_fees', '', { token })
+    const activeAssignments = studentFeesItems.filter((sf: any) =>
       sf.status === "active" || sf.status === "pending"
     )
 
     // 2.5 获取所有 fee_items（需要 type 字段区分 recurring vs one-time）
-    const allFeeItemsRes = await pbFetchRaw(`/api/collections/fee_items/records?perPage=500`, { token: token })
-    const allFeeItems = allFeeItemsRes.ok ? (await allFeeItemsRes.json()).items : []
+    const allFeeItems = await pbListAll('fee_items', '', { token }).catch(() => [] as any[])
     const feeItemMap = new Map<string, any>(allFeeItems.map((f: any) => [f.id, f]))
 
     // 3. 获取在读学生（排除离校/休学）
-    const studentsRes = await fetch(
-      // 只给仍在读的学生开票。以前这里只排除 inactive/left/suspended，
-  // 而库里实际用的是 withdrawn（退学/停学）和 deleted —— 于是退学学生
-  // 每月照样收到新票（2026-12 就有 7 张 RM2,280 是这么来的）。
-  `${PB_URL}/api/collections/students/records?perPage=500&filter=${encodeURIComponent(
-    '(status!="inactive" && status!="left" && status!="suspended" && status!="withdrawn" && status!="deleted" && status!="graduated")'
-  )}`,
-      { headers }
-    )
-    const students = studentsRes.ok ? (await studentsRes.json()).items : []
+    // 只给仍在读的学生开票。以前这里只排除 inactive/left/suspended，
+    // 而库里实际用的是 withdrawn（退学/停学）和 deleted —— 于是退学学生
+    // 每月照样收到新票（2026-12 就有 7 张 RM2,280 是这么来的）。
+    const students = await pbListAll('students', `filter=${encodeURIComponent(
+      '(status!="inactive" && status!="left" && status!="suspended" && status!="withdrawn" && status!="deleted" && status!="graduated")'
+    )}`, { token })
     const studentMap = new Map<string, any>(students.map((s: any) => [s.id, s]))
 
     // 3. 获取所有未付清的旧 invoice（非本期，状态为 issued/partially_paid/overdue）

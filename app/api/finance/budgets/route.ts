@@ -1,4 +1,4 @@
-import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
+import { pbFetchRaw, PB_URL, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { NextRequest, NextResponse } from "next/server"
 import { getAdminToken } from '@/lib/pb-admin-token'
@@ -53,11 +53,8 @@ async function computeSpent(
   year: number
 ): Promise<number> {
   const filter = buildExpenseFilter(category, month, year)
-  const url = `${pbUrl("expenses")}?perPage=500&filter=${encodeURIComponent(filter)}`
-  const res = await fetch(url, { headers })
-  if (!res.ok) return 0
-  const data = await res.json()
-  const items: any[] = data.items || []
+  // 真分页（以前 perPage=500，支出超 500 笔预算执行数就偏小）
+  const items = await pbListAll('expenses', `filter=${encodeURIComponent(filter)}`).catch(() => [] as any[])
   return items.reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0)
 }
 
@@ -93,7 +90,7 @@ export async function GET(request: NextRequest) {
       budgetFilters.push(`year=${Number(yearParam)}`)
     }
 
-    let url = `${pbUrl("budgets")}?perPage=500&sort=category`
+    let url = `${pbUrl("budgets")}?perPage=500&sort=category` // 下面自己分页把所有预算拿完
     if (budgetFilters.length > 0) {
       url += `&filter=${encodeURIComponent(budgetFilters.join(" && "))}`
     }

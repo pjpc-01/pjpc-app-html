@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { goBack } from "@/lib/back"
 import PageHelpButton from "@/components/help/PageHelpButton"
+import { fetchAllPaged } from '@/lib/paged-client'
 
 export default function UserManagementPage() {
   const { t } = useLanguage()
@@ -57,12 +58,13 @@ export default function UserManagementPage() {
 
   const fetchProfiles = async () => {
     try {
-      const [tRes, sRes] = await Promise.all([
-        fetch("/api/pocketbase-proxy/api/collections/teachers/records?perPage=500"),
-        fetch("/api/pocketbase-proxy/api/collections/students/records?perPage=500&filter=status='active'"),
+      // 真分页（账号绑定要看到每个人，不能少）
+      const [tList, sList] = await Promise.all([
+        fetchAllPaged<any>('teachers', ''),
+        fetchAllPaged<any>('students', "filter=status='active'"),
       ])
-      setTeachers(((await tRes.json()).items || []))
-      setStudents(((await sRes.json()).items || []))
+      setTeachers(tList)
+      setStudents(sList)
     } catch {}
   }
 

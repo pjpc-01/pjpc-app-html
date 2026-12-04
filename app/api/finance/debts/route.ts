@@ -1,4 +1,4 @@
-import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
+import { pbFetchRaw, PB_URL, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { NextRequest, NextResponse } from "next/server"
 import { getAdminToken } from "@/lib/pb-admin-token"
@@ -18,11 +18,11 @@ export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'office_admin'])
   if ('error' in gate) return gate.error
   try {
-    const [d, p] = await Promise.all([
+    const [d, payments] = await Promise.all([
       pb(`debts/records?perPage=200&sort=-created&filter=${enc("deleted != true")}`),
-      pb(`debt_payments/records?perPage=1000&sort=-date&filter=${enc("deleted != true")}`),
+      // 真分页（原来 perPage=1000，超过 PB 上限会被压回 500）
+      pbListAll('debt_payments', `sort=-date&filter=${enc("deleted != true")}`),
     ])
-    const payments: any[] = p.items || []
     const byDebt = new Map<string, { paid: number; count: number; last?: string }>()
     for (const pay of payments) {
       const key = pay.debtId || ""

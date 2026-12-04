@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
+import { pbFetchRaw, PB_URL, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 
@@ -21,9 +21,7 @@ export async function GET(request: NextRequest) {
     const records = centersData.items || []
     
     // Get student counts
-    const studentsRes = await pbFetchRaw(`/api/collections/students/records?perPage=500&fields=id,centerId,center,status`, { token: token })
-    const studentsData = await studentsRes.json()
-    const students = studentsData.items || []
+    const students = await pbListAll('students', 'fields=id,centerId,center,status', { token })
 
     const countMap: Record<string, number> = {}
     students.forEach((s: any) => {
