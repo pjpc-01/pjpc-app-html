@@ -34,32 +34,63 @@ export type PdfPageImages = Record<string, string[]>
  * @param maxPages 最多渲染几页（默认 8，防止大档案把页面拖死）
  * @param scale  渲染倍率（2 ≈ 清晰；调小=档案小）
  */
-export async function renderPdfPages(url: string, maxPages = 8, scale = 2): Promise<string[]> {
+export async function renderPdfPages(url: string, maxPages = 6, scale = 1.5, timeoutMs = 15000): Promise<string[]> {
   if (typeof window === "undefined") return []
-  const pdfjsLib = await loadPdfjs()
-  let doc: any = null
-  try {
-    doc = await pdfjsLib.getDocument({ url }).promise
-    const out: string[] = []
-    const n = Math.min(doc.numPages, maxPages)
-    for (let i = 1; i <= n; i++) {
-      const page = await doc.getPage(i)
-      const viewport = page.getViewport({ scale })
-      const canvas = document.createElement("canvas")
-      canvas.width = Math.floor(viewport.width)
-      canvas.height = Math.floor(viewport.height)
-      const ctx = canvas.getContext("2d")
-      if (!ctx) continue
-      ctx.fillStyle = "#ffffff"
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
-      await page.render({ canvasContext: ctx, viewport, canvas } as any).promise
-      out.push(canvas.toDataURL("image/jpeg", 0.85))
-      page.cleanup?.()
+
+  /**
+   * 整个转图过程都有硬性时限（2026-12-06 实测教训）：
+   * 报销单那种 6MB 扫描件，pdf.js 在这一步会既不出图也不报错，
+   * 页面就一直「PDF 转图中…」。超时后返回空数组，调用方退回链接，至少不卡界面。
+   */
+  const work = async (): Promise<string[]> => {
+    const pdfjsLib = await loadPdfjs()
+
+    // 自己 fetch 成 bytes 再交给 pdf.js：传 { url } 让 pdf.js 自己流式取档时，
+    // 大档会卡在 range/stream 上（没有 resolve 也没有 reject）。
+    const res = await fetch(url, { credentials: "same-origin" })
+    if (!res.ok) throw new Error(`PDF fetch ${res.status}`)
+    const bytes = new Uint8Array(await res.arrayBuffer())
+
+    let doc: any = null
+    try {
+      doc = await pdfjsLib.getDocument({ data: bytes }).promise
+      const out: string[] = []
+      const n = Math.min(doc.numPages, maxPages)
+      for (let i = 1; i <= n; i++) {
+        const page = await doc.getPage(i)
+        const viewport = page.getViewport({ scale })
+        const canvas = document.createElement("canvas")
+        canvas.width = Math.floor(viewport.width)
+        canvas.height = Math.floor(viewport.height)
+        const ctx = canvas.getContext("2d")
+        if (!ctx) continue
+        ctx.fillStyle = "#ffffff"
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+        await page.render({ canvasContext: ctx, viewport, canvas } as any).promise
+        out.push(canvas.toDataURL("image/jpeg", 0.8))
+        page.cleanup?.()
+        // 手动放掉画布像素，否则多页扫描件会把渲染进程吃爆（实测会把整个标签页弄死）
+        canvas.width = 0
+        canvas.height = 0
+      }
+      return out
+    } finally {
+      try { await doc?.destroy() } catch { /* noop */ }
     }
-    return out
-  } finally {
-    try { await doc?.destroy() } catch { /* noop */ }
   }
+
+  return await Promise.race([
+    work().catch((e) => {
+      console.warn("[pdf-raster] 转图失败:", e)
+      return [] as string[]
+    }),
+    new Promise<string[]>((resolve) =>
+      setTimeout(() => {
+        console.warn("[pdf-raster] 转图超时，退回链接:", url.split("/").pop())
+        resolve([])
+      }, timeoutMs)
+    ),
+  ])
 }
 
 /** 报告有多个 PDF 时，一次全部渲染好 */

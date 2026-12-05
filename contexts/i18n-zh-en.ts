@@ -3954,6 +3954,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "这张单涵盖哪段时间的支出。例：7-10/2026 = 7 月到 10 月": "Period this claim covers. e.g. 7-10/2026 = July to October",
   "收据照片 / PDF（最多 10 个，单个 ≤50MB）": "Receipt photos / PDF (max 10, 50MB each)",
   "上传中…": "Uploading…",
+  "PDF 转图中…": "Converting PDF…",
   "接送日期": "Pickup Date",
   "接送时间": "Pickup Time",
   "接送日历": "Pickup Calendar",
@@ -4111,4 +4112,5 @@ export const ZH_TO_EN: Record<string, string> = {
   "确认": "Confirm",
   "待确认": "Pending confirmation",
   "加载中": "Loading",
+  "新窗口打开": "Open in new tab",
 }
