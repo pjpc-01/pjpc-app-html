@@ -183,6 +183,29 @@ function EventsWidget({ events, onUpdate }: { events: any[]; onUpdate?: (events:
     )
   }
 
+  // 有海报的活动优先放大图（假期营那种时间表/宣传图，大屏才有意义）
+  const poster = sorted.find((e: any) => e.image)
+  if (poster) {
+    const posterUrl = `/api/pocketbase-proxy/api/files/activities/${poster.id}/${encodeURIComponent(poster.image)}`
+    const d1 = poster.date ? String(poster.date).slice(5).replace("-", "/") : ""
+    const d2 = poster.end_date && poster.end_date !== poster.date ? String(poster.end_date).slice(5).replace("-", "/") : ""
+    const when = d1 && d2 ? `${d1} – ${d2}` : d1
+    const timeText = poster.start_time && poster.end_time ? `${poster.start_time}–${poster.end_time}` : ""
+    return (
+      <div className="flex h-full w-full flex-col">
+        <div className="flex-1 min-h-0 flex items-center justify-center bg-white">
+          <img src={posterUrl} alt={poster.title} className="max-h-full max-w-full object-contain" />
+        </div>
+        <div className="flex items-center justify-between gap-3 px-3 py-2 border-t bg-white">
+          <p className="text-sm font-semibold text-gray-800 truncate">{poster.title}</p>
+          <p className="text-[12px] text-gray-500 whitespace-nowrap">
+            {when}{timeText ? ` · ${timeText}` : ""}
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div>
       {sorted.map((e: any) => {
@@ -439,7 +462,16 @@ function SlideshowOverlay({
       .then(d => {
         const items = (d?.items || [])
           .filter((a: any) => a.center === "all" || a.center === centerCode || !a.center)
-          .map((a: any) => ({ title: a.title, date: String(a.date).slice(0, 10), center: a.center || "all" }))
+          .map((a: any) => ({
+            id: a.id,
+            title: a.title,
+            date: String(a.date).slice(0, 10),
+            end_date: a.end_date ? String(a.end_date).slice(0, 10) : "",
+            start_time: a.start_time || a.time || "",
+            end_time: a.end_time || "",
+            center: a.center || "all",
+            image: Array.isArray(a.image) ? (a.image[0] || "") : (a.image || ""),
+          }))
         setEvents(items)
       })
       .catch(() => {})

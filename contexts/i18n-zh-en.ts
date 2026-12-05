@@ -4121,4 +4121,12 @@ export const ZH_TO_EN: Record<string, string> = {
   "停课": "Closure",
   "公假": "Public holiday",
   "学期假": "School holiday",
+  "这几天是公假或停课，不能排：": "These days are public holidays or closures and cannot be scheduled: ",
+  "结束时间要晚于开始时间": "End time must be later than start time",
+  "这个时段和「{title}」重叠了": "This time overlaps with \"{title}\"",
+  "活动已建好，但海报上传失败": "Activity saved, but the poster upload failed",
+  "当天活动": "Activities that day",
+  "结束日期（假期营才填）": "End date (holiday camp only)",
+  "留空＝只排这一天；填了＝从上面那天一直排到这天": "Leave blank for a single day; fill it in to run from the start date through this date",
+  "活动海报（可选，会放大屏）": "Poster image (optional, shown on the TV board)",
 }
