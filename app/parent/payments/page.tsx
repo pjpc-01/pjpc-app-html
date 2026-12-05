@@ -1,17 +1,18 @@
 "use client"
 
 import React, { useEffect, useMemo, useState } from "react"
-import { useParentPortal } from "@/hooks/useParentPortal"
-import { fetchAllPaged } from "@/lib/paged-client"
 import { ChevronLeft, Receipt } from "lucide-react"
-import { useLanguage } from "@/contexts/language-context";
+import { useParentChild } from "@/hooks/useParentChild"
+import { fetchAllPaged } from "@/lib/paged-client"
+import { useLanguage } from "@/contexts/language-context"
 
 /**
- * 家长缴费页（2026-12-05 简化）
+ * 家长缴费页（2026-12-05）
  *
- * 以前：卡片列表，一张票一堆按钮，家长看不出「我现在到底欠多少」。
- * 现在：上面一个数（本月待付）→ 下面按月一张一张 → 底部「对账单」按日期排成一本账，
- * 每行 日期 / 项目 / 金额 / 余额，跟家长手上那份 PDF 对得上。
+ * 多孩子：顶部一排「全部 / 孩子甲 / 孩子乙」。
+ *  · 选了某个孩子 → 只显示他的票与对账单
+ *  · 选了全部 → 待付是合计，票按孩子分段；对账单每行带孩子的短名
+ * 余额算法见 skill pjpc-parent-portal：每笔收款只抵到该票剩余，多付不重复减。
  */
 
 type Inv = {
@@ -30,23 +31,30 @@ type Pay = { id: string; invoiceId?: string; amount?: number; date?: string; vou
 const money = (n: number) =>
   n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-const STATUS: Record<string, string> = {
-  paid: "已付款",
-  partially_paid: "部分付款",
-  issued: "待付款",
-  overdue: "逾期",
+const shortName = (n?: string) => {
+  const raw = String(n || "").trim()
+  const han = raw.replace(/[^\u4e00-\u9fa5]/g, "")
+  if (han) return han.slice(-2)
+  return raw.split(/\s+/)[0]?.slice(0, 6) || ""
 }
 
 export default function ParentPaymentsPage() {
-  const { t } = useLanguage();
-  const { children, loading, error } = useParentPortal()
+  const { kids, kid, multi, loading, error } = useParentChild()
+  const { t } = useLanguage()
+  const [all, setAll] = useState(false)
   const [invoices, setInvoices] = useState<Inv[]>([])
   const [pays, setPays] = useState<Pay[]>([])
   const [busy, setBusy] = useState(true)
   const [statement, setStatement] = useState(false)
 
-  const ids = children.map((c) => c.id)
+  const ids = all && multi ? kids.map((k) => k.id) : kid ? [kid.id] : []
   const key = ids.join(",")
+
+  const nameOf = useMemo(() => {
+    const m: Record<string, string> = {}
+    for (const k of kids) m[k.id] = shortName(k.name)
+    return m
+  }, [kids])
 
   useEffect(() => {
     if (!ids.length) { setBusy(false); return }
@@ -91,10 +99,6 @@ export default function ParentPaymentsPage() {
     [invoices, paidBy]
   )
 
-  // 对账单：发票记借方、收款记贷方，按日期排，滚出余额。
-  // 关键：一张票的「多付」金额已经体现在下期票的「上期多收抵扣」那一行里了，
-  // 如果这里再按实收全额减一次，余额就会少算（Ivan 12 月会显示 814 而不是 882）。
-  // 所以每笔收款只抵到该票剩余为止，超出部分在标签里注明「已抵下期」，金额不再重复减。
   const ledger = useMemo(() => {
     type Row = { d: string; label: string; debit: number; credit: number }
     const rows: Row[] = []
@@ -104,7 +108,7 @@ export default function ParentPaymentsPage() {
     for (const i of invoices) {
       rows.push({
         d: String(i.issueDate || "").slice(0, 10),
-        label: `${i.period || ""} · ${i.invoiceNumber}`,
+        label: `${all ? nameOf[i.studentId] + " " : ""}${i.period || ""} · ${i.invoiceNumber}`,
         debit: Number(i.totalAmount || 0),
         credit: 0,
       })
@@ -120,11 +124,12 @@ export default function ParentPaymentsPage() {
       const applied = Math.min(amt, Math.max(0, cap))
       if (k && k in remaining) remaining[k] = Math.max(0, remaining[k] - applied)
       const extra = amt - applied
+      const who = all ? nameOf[invoices.find((i) => i.id === k)?.studentId || ""] : ""
       rows.push({
         d: String(p.date || "").slice(0, 10),
         label:
-          `家长付款${p.voucher_no ? " · " + p.voucher_no : ""}` +
-          (extra > 0.005 ? `（多付 ${money(extra)}，已抵下期）` : ""),
+          `${who ? who + " " : ""}${t("家长付款")}${p.voucher_no ? " · " + p.voucher_no : ""}` +
+          (extra > 0.005 ? `（${t("多付")} ${money(extra)}，${t("已抵下期")}）` : ""),
         debit: 0,
         credit: applied,
       })
@@ -133,19 +138,9 @@ export default function ParentPaymentsPage() {
     rows.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.credit > 0 ? 1 : -1))
     let bal = 0
     return rows.map((r) => { bal += r.debit - r.credit; return { ...r, bal } })
-  }, [invoices, pays])
+  }, [invoices, pays, all, nameOf, t])
 
-  if (loading || busy) {
-    return (
-      <div className="space-y-3 pt-6">
-        <div className="h-20 animate-pulse rounded-2xl bg-neutral-200/60" />
-        <div className="h-16 animate-pulse rounded-2xl bg-neutral-200/40" />
-        <div className="h-16 animate-pulse rounded-2xl bg-neutral-200/40" />
-      </div>
-    )
-  }
-
-  if (error) return <div className="pt-6 text-[14px] text-neutral-600">{error}</div>
+  const shown = invoices
 
   if (statement) {
     return (
@@ -154,13 +149,15 @@ export default function ParentPaymentsPage() {
           <ChevronLeft className="h-4 w-4" /> {t("返回")}
         </button>
         <div className="text-[17px] font-semibold text-neutral-900">{t("对账单")}</div>
-        <div className="mt-1 text-[12px] text-neutral-500">{children.map((c) => c.name).join("、")}</div>
+        <div className="mt-1 text-[12px] text-neutral-500">
+          {all && multi ? kids.map((k) => shortName(k.name)).join("、") : kid?.name || ""}
+        </div>
 
         <div className="mt-4 flex border-b border-neutral-200 pb-2 text-[11px] text-neutral-400">
-          <span className="w-[74px] shrink-0">{t("日期")}</span>
+          <span className="w-[62px] shrink-0">{t("日期")}</span>
           <span className="flex-1">{t("项目")}</span>
-          <span className="w-[70px] text-right">{t("金额")}</span>
-          <span className="w-[70px] text-right">{t("余额")}</span>
+          <span className="w-[68px] text-right">{t("金额")}</span>
+          <span className="w-[68px] text-right">{t("余额")}</span>
         </div>
 
         {ledger.length === 0 ? (
@@ -168,12 +165,12 @@ export default function ParentPaymentsPage() {
         ) : (
           ledger.map((r, idx) => (
             <div key={idx} className={"flex py-3 text-[12.5px] " + (r.credit > 0 ? "bg-neutral-50/60" : "")}>
-              <span className="w-[74px] shrink-0 text-neutral-400">{r.d ? r.d.slice(5).replace("-", "/") : "—"}</span>
+              <span className="w-[62px] shrink-0 text-neutral-400">{r.d ? r.d.slice(5).replace("-", "/") : "—"}</span>
               <span className="flex-1 pr-2 leading-snug text-neutral-900">{r.label}</span>
-              <span className={"w-[70px] text-right tabular-nums " + (r.credit > 0 ? "text-emerald-700" : "text-neutral-900")}>
+              <span className={"w-[68px] text-right tabular-nums " + (r.credit > 0 ? "text-emerald-700" : "text-neutral-900")}>
                 {r.credit > 0 ? `−${money(r.credit)}` : money(r.debit)}
               </span>
-              <span className="w-[70px] text-right tabular-nums text-neutral-500">{money(r.bal)}</span>
+              <span className="w-[68px] text-right tabular-nums text-neutral-500">{money(r.bal)}</span>
             </div>
           ))
         )}
@@ -185,32 +182,67 @@ export default function ParentPaymentsPage() {
     <div className="pt-3">
       <div className="text-[17px] font-semibold text-neutral-900">{t("缴费")}</div>
 
+      {multi && (
+        <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5">
+          <button
+            type="button"
+            onClick={() => setAll(true)}
+            className={
+              "shrink-0 rounded-full px-3 py-1.5 text-[12.5px] " +
+              (all ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")
+            }
+          >
+            {t("全部")}
+          </button>
+          {kids.map((k) => (
+            <button
+              key={k.id}
+              type="button"
+              onClick={() => setAll(false)}
+              className={
+                "shrink-0 rounded-full px-3 py-1.5 text-[12.5px] " +
+                (!all && kid?.id === k.id ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")
+              }
+            >
+              {shortName(k.name)}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
         <div className="text-[12px] text-neutral-500">{t("还没付")}</div>
         <div className="mt-1 text-[28px] font-bold tracking-tight text-neutral-900">RM {money(dueTotal)}</div>
       </div>
 
-      <div className="mt-4 divide-y divide-neutral-100">
-        {invoices.length === 0 ? (
-          <div className="py-10 text-center text-[13px] text-neutral-400">{t("还没有账单")}</div>
-        ) : (
-          invoices.map((i) => {
+      {loading || busy ? (
+        <div className="mt-4 space-y-3">
+          {[1, 2, 3].map((i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-neutral-200/50" />)}
+        </div>
+      ) : error ? (
+        <div className="pt-6 text-[13px] text-neutral-500">{error}</div>
+      ) : shown.length === 0 ? (
+        <div className="py-12 text-center text-[13px] text-neutral-400">{t("还没有账单")}</div>
+      ) : (
+        <div className="mt-2 divide-y divide-neutral-100">
+          {shown.map((i) => {
             const paid = paidBy[i.id] || 0
             const due = Math.max(0, Number(i.totalAmount || 0) - paid)
-            const st = STATUS[i.status || ""] || i.status || ""
+            const st =
+              i.status === "paid" ? t("已付款") : i.status === "partially_paid" ? t("部分付款") : t("待付款")
             return (
               <div key={i.id} className="py-3.5">
                 <div className="flex items-baseline justify-between">
-                  <div className="text-[13.5px] font-medium text-neutral-900">{i.period || "—"}</div>
+                  <div className="text-[13.5px] font-medium text-neutral-900">
+                    {all && multi ? `${nameOf[i.studentId]} · ` : ""}{i.period || "—"}
+                  </div>
                   <div className={"text-[12px] " + (i.status === "paid" ? "text-emerald-700" : "text-amber-700")}>{st}</div>
                 </div>
                 <div className="mt-1 flex items-baseline justify-between">
                   <div className="text-[11.5px] text-neutral-500">
                     {i.invoiceNumber} · {t("到期")} {String(i.dueDate || "").slice(5).replace("-", "/") || "—"}
                   </div>
-                  <div className="text-[13px] tabular-nums text-neutral-900">
-                    RM {money(Number(i.totalAmount || 0))}
-                  </div>
+                  <div className="text-[13px] tabular-nums text-neutral-900">RM {money(Number(i.totalAmount || 0))}</div>
                 </div>
                 {paid > 0 && due > 0 && (
                   <div className="mt-0.5 text-right text-[11.5px] text-neutral-500">
@@ -219,9 +251,9 @@ export default function ParentPaymentsPage() {
                 )}
               </div>
             )
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
 
       <button
         type="button"

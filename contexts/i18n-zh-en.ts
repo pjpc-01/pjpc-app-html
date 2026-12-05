@@ -3998,4 +3998,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "例如：发烧看医生": "e.g. fever, seeing a doctor",
   "提交中...": "Submitting...",
   "提交请假": "Submit leave request",
+  "家长付款": "Parent payment",
+  "多付": "Overpaid",
+  "已抵下期": "credited to next month",
 }
