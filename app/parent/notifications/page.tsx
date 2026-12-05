@@ -1,55 +1,119 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import React, { useCallback, useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { ChevronLeft } from "lucide-react"
 import { useParentPortal } from "@/hooks/useParentPortal"
 import { useLanguage } from "@/contexts/language-context"
 
 /**
- * 家长端通知（2026-12-05 改成一列消息，照 BEI BEI 那个样式）
+ * 家长端「消息」（2026-12-06 改成合并收件箱）
  *
- * 以前：一张张卡片 + 大标题 + 说明文字，手机上又要滑很久。
- * 现在：一行一条 —— 左边日期，右边标题 + 两行摘要；点开看全文，返回回到列表。
+ * 以前这个页面只读 /api/announcements —— 也就是只看得到中心公告。
+ * 系统里其实一直在写 notifications（月测成绩、请假审批、缴费核对都有），
+ * 但家长端从来没有地方看，等于白发。
+ *
+ * 现在：公告 + 我的通知合成一条时间线。个人通知带未读标记，点开即已读，
+ * 底栏「消息」上有未读数角标。有 link 的直接跳对应页面。
  */
 
-type Ann = {
+type Item = {
+  key: string
   id: string
-  title?: string
-  content?: string
-  description?: string
-  date?: string
-  created?: string
-  priority?: string
-  centerName?: string
+  source: "notice" | "personal"
+  title: string
+  body: string
+  date: string
+  read: boolean
+  link: string
+  high: boolean
 }
 
-export default function ParentNotificationsPage() {
+export default function ParentMessagesPage() {
   const { loading } = useParentPortal()
   const { t } = useLanguage()
-  const [rows, setRows] = useState<Ann[]>([])
+  const router = useRouter()
+  const [rows, setRows] = useState<Item[]>([])
+  const [unread, setUnread] = useState(0)
   const [busy, setBusy] = useState(true)
-  const [open, setOpen] = useState<Ann | null>(null)
+  const [open, setOpen] = useState<Item | null>(null)
 
-  useEffect(() => {
-    let alive = true
-    ;(async () => {
-      try {
-        const res = await fetch(`/api/announcements?perPage=30&sort=-created`)
-        const data = await res.json()
-        const payload = data?.data || data
-        const list: Ann[] =
-          (payload && (payload.items || payload.data || payload.records)) || (Array.isArray(payload) ? payload : [])
-        if (alive) setRows(list)
-      } catch {
-        if (alive) setRows([])
-      } finally {
-        if (alive) setBusy(false)
-      }
-    })()
-    return () => { alive = false }
+  const load = useCallback(async () => {
+    setBusy(true)
+    try {
+      const [nRes, aRes] = await Promise.all([
+        fetch("/api/notifications?limit=50", { cache: "no-store" }).catch(() => null),
+        fetch("/api/announcements?perPage=30&sort=-created", { cache: "no-store" }).catch(() => null),
+      ])
+      const nData = nRes ? await nRes.json().catch(() => null) : null
+      const aData = aRes ? await aRes.json().catch(() => null) : null
+
+      const personal: Item[] = ((nData?.items || []) as any[]).map((x) => ({
+        key: "n-" + x.id,
+        id: x.id,
+        source: "personal" as const,
+        title: x.title || "",
+        body: x.body || "",
+        date: String(x.created || "").slice(0, 10),
+        read: !!x.read,
+        link: x.link || "",
+        high: false,
+      }))
+
+      const payload: any = aData?.data || aData
+      const list: any[] = (payload && (payload.items || payload.data || payload.records)) || (Array.isArray(payload) ? payload : [])
+      const notices: Item[] = list.map((a) => ({
+        key: "a-" + a.id,
+        id: a.id,
+        source: "notice" as const,
+        title: a.title || "",
+        body: a.content || a.description || "",
+        date: String(a.date || a.created || "").slice(0, 10),
+        read: true,
+        link: "",
+        high: a.priority === "high",
+      }))
+
+      setRows([...personal, ...notices].sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : 0)))
+      setUnread(Number(nData?.unread || 0))
+    } catch {
+      setRows([])
+    } finally {
+      setBusy(false)
+    }
   }, [])
 
-  const dt = (a: Ann) => String(a.date || a.created || "").slice(0, 10)
+  useEffect(() => { load() }, [load])
+
+  const openItem = async (it: Item) => {
+    setOpen(it)
+    if (it.source === "personal" && !it.read) {
+      try {
+        await fetch("/api/notifications", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: it.id }),
+        })
+        setRows((rs) => rs.map((r) => (r.key === it.key ? { ...r, read: true } : r)))
+        setUnread((u) => Math.max(0, u - 1))
+        window.dispatchEvent(new Event("pjpc:notif-read"))
+      } catch { /* 标已读失败不影响看内容 */ }
+    }
+  }
+
+  const readAll = async () => {
+    try {
+      await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      })
+      setRows((rs) => rs.map((r) => ({ ...r, read: true })))
+      setUnread(0)
+    } catch { /* 忽略 */ }
+  }
+
+  const md = (d: string) => (d ? d.slice(5).replace("-", "/") : "—")
 
   if (open) {
     return (
@@ -58,50 +122,60 @@ export default function ParentNotificationsPage() {
           <ChevronLeft className="h-4 w-4" /> {t("返回")}
         </button>
         <div className="text-[17px] font-semibold leading-snug text-neutral-900">{open.title || t("公告")}</div>
-        <div className="mt-1 text-[12px] text-neutral-400">
-          {dt(open).slice(5).replace("-", "/")}
-          {open.centerName ? ` · ${open.centerName}` : ""}
-        </div>
-        <div className="mt-4 whitespace-pre-wrap text-[14px] leading-relaxed text-neutral-800">
-          {open.content || open.description || ""}
-        </div>
+        <div className="mt-1 text-[12px] text-neutral-400">{md(open.date)}</div>
+        <div className="mt-4 whitespace-pre-wrap text-[14px] leading-relaxed text-neutral-800">{open.body}</div>
+        {open.link ? (
+          <button
+            type="button"
+            onClick={() => router.push(open.link)}
+            className="mt-6 w-full rounded-xl bg-neutral-900 py-3 text-[14px] font-medium text-white"
+          >
+            {t("去看看")}
+          </button>
+        ) : null}
       </div>
     )
   }
 
   return (
     <div className="pt-3">
-      <div className="text-[17px] font-semibold text-neutral-900">{t("通知")}</div>
+      <div className="flex items-center justify-between">
+        <div className="text-[17px] font-semibold text-neutral-900">{t("消息")}</div>
+        {unread > 0 && (
+          <button type="button" onClick={readAll} className="text-[12px] text-neutral-400">
+            {t("全部已读")}
+          </button>
+        )}
+      </div>
 
       {loading || busy ? (
         <div className="mt-4 space-y-3">
           {[1, 2, 3, 4].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-neutral-200/50" />)}
         </div>
       ) : rows.length === 0 ? (
-        <div className="py-12 text-center text-[13px] text-neutral-400">{t("暂无通知消息")}</div>
+        <div className="py-12 text-center text-[13px] text-neutral-400">{t("还没有消息")}</div>
       ) : (
         <div className="mt-2 divide-y divide-neutral-100">
           {rows.map((a) => (
             <button
-              key={a.id}
+              key={a.key}
               type="button"
-              onClick={() => setOpen(a)}
+              onClick={() => openItem(a)}
               className="flex w-full gap-3 py-3 text-left active:bg-neutral-50"
             >
-              <div className="w-11 shrink-0 pt-0.5 text-[12.5px] tabular-nums text-neutral-400">
-                {dt(a) ? dt(a).slice(5).replace("-", "/") : "—"}
-              </div>
+              <div className="w-11 shrink-0 pt-0.5 text-[12.5px] tabular-nums text-neutral-400">{md(a.date)}</div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="truncate text-[14px] font-medium text-neutral-900">{a.title || t("公告")}</span>
-                  {a.priority === "high" && (
-                    <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-[10.5px] text-rose-600">
-                      {t("重要")}
-                    </span>
+                  {!a.read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />}
+                  <span className={"truncate text-[14px] " + (a.read ? "text-neutral-800" : "font-semibold text-neutral-900")}>
+                    {a.title || t("公告")}
+                  </span>
+                  {a.high && (
+                    <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-[10.5px] text-rose-600">{t("重要")}</span>
                   )}
                 </div>
                 <div className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-neutral-500">
-                  {(a.content || a.description || "").slice(0, 80)}
+                  {(a.body || "").slice(0, 80)}
                 </div>
               </div>
             </button>

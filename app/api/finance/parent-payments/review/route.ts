@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { pbFetchRaw } from '@/lib/pb-fetch'
+import { notify, userIdOfEmail } from '@/lib/notify'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -20,6 +21,21 @@ export const maxDuration = 60
  * 金额默认按家长填的；财务可以把金额改成实收（例如少转了 20）。
  * 账单默认按家长选的；财务也可以改到另一张票（家长常把月份写错）。
  */
+
+/** 给这条提交的家长发一条站内消息（找不到账号就跳过，绝不影响审核） */
+async function notifyParent(token: string, sub: any, title: string, body: string, actor: string) {
+  const uid = await userIdOfEmail(token, String(sub?.parent_email || ''))
+  if (!uid) return
+  await notify(token, {
+    userId: uid,
+    studentId: sub?.student_id || '',
+    title,
+    body,
+    kind: 'payment',
+    link: '/parent/payments',
+    actor,
+  })
+}
 
 export async function POST(request: NextRequest) {
   const gate = await requireRoles(request, ['admin', 'boss', 'office_admin'])
@@ -61,6 +77,8 @@ export async function POST(request: NextRequest) {
       body: { status: 'rejected', review_note: note, reviewed_by: reviewer, reviewed_at: nowIso },
     })
     if (!res.ok) return NextResponse.json({ success: false, error: '驳回失败' }, { status: 400 })
+    // 驳回必须通知家长：不然他只会看到「待核对」卡着，也不知道哪里错了
+    await notifyParent(token, sub, '缴费凭证被驳回', `${sub.invoice_no || '账单'}${note ? '：' + note : ''}`, reviewer).catch(() => {})
     return NextResponse.json({ success: true, status: 'rejected' })
   }
 
@@ -134,6 +152,14 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
+
+  await notifyParent(
+    token,
+    sub,
+    '缴费已核对通过',
+    `${invoice?.invoiceNumber || sub.invoice_no || '账单'} 收到 RM ${amount.toFixed(2)}${receiptNo ? '，收据 ' + receiptNo : ''}`,
+    reviewer
+  ).catch(() => {})
 
   return NextResponse.json({
     success: true,

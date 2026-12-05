@@ -12,7 +12,9 @@ import { pushToUser } from '@/lib/push'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
-export type NotifyKind = 'contribution' | 'redemption' | 'suggestion' | 'achievement' | 'system'
+export type NotifyKind =
+  | 'contribution' | 'redemption' | 'suggestion' | 'achievement' | 'system'
+  | 'leave' | 'payment' | 'invoice' | 'grade' | 'attendance'
 
 export interface NotifyOptions {
   /** 收件人登录账号 id（users.id） */
@@ -32,6 +34,19 @@ export interface NotifyOptions {
 /** 学生 id → 登录账号 id（没绑定账号就返回空） */
 export async function userIdOfStudent(token: string, studentId: string): Promise<string> {
   const q = encodeURIComponent(`student_id="${studentId}"`)
+  const r = await fetch(`${PB_URL}/api/collections/users/records?perPage=1&filter=${q}`, {
+    headers: { Authorization: token },
+  })
+  if (!r.ok) return ''
+  const d = await r.json().catch(() => ({ items: [] }))
+  return d.items?.[0]?.id || ''
+}
+
+/** 家长邮箱 → 登录账号 id。家长账号的 users.email 就是 email 字段，不是 student_id 绑定那条路 */
+export async function userIdOfEmail(token: string, email: string): Promise<string> {
+  const e = String(email || '').trim()
+  if (!e) return ''
+  const q = encodeURIComponent(`email="${e.replace(/"/g, '')}"`)
   const r = await fetch(`${PB_URL}/api/collections/users/records?perPage=1&filter=${q}`, {
     headers: { Authorization: token },
   })

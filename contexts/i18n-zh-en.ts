@@ -4088,4 +4088,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "上一年": "Previous year",
   "下一年": "Next year",
   "这一年还没有记录": "No records for this year",
+  "去看看": "Take a look",
+  "消息": "Messages",
+  "还没有消息": "No messages yet",
 }
