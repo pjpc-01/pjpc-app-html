@@ -757,6 +757,24 @@ function DashboardContent() {
       .catch(() => {})
   }, [])
 
+  // 活动真数据：编辑预览以前只读 settings.events（空的），永远显示「暂无活动」
+  const [liveActivities, setLiveActivities] = useState<any[]>([])
+  useEffect(() => {
+    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+    fetch(`/api/pocketbase-proxy/api/collections/activities/records?filter=${encodeURIComponent(`date >= "${today}"`)}&sort=date&perPage=20`)
+      .then(r => r.json())
+      .then(d => {
+        setLiveActivities((d?.items || []).map((a: any) => ({
+          id: a.id,
+          title: a.title,
+          date: String(a.date || '').slice(0, 10),
+          end_date: a.end_date ? String(a.end_date).slice(0, 10) : '',
+          image: Array.isArray(a.image) ? (a.image[0] || '') : (a.image || ''),
+        })))
+      })
+      .catch(() => {})
+  }, [selectedCenter])
+
   // Fetch students
   const fetchStudents = useCallback(async () => {
     setLoading(true)
@@ -876,7 +894,7 @@ function DashboardContent() {
         return <BirthdayWidget students={centerStudents} />
       case "events":
         return <EventsWidget
-          events={eventsByWidget[w.id] || w.settings.events || []}
+          events={liveActivities.length > 0 ? liveActivities : (eventsByWidget[w.id] || w.settings.events || [])}
           onUpdate={editMode ? (events) => { setEventsByWidget(prev => ({ ...prev, [w.id]: events })); saveWidgets(widgets, { ...eventsByWidget, [w.id]: events }, announcementsByWidget) } : undefined}
         />
       case "announcement":
