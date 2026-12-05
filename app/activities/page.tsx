@@ -66,6 +66,8 @@ export default function ActivitiesPage() {
   const today = todayStr()
   const [activities, setActivities] = useState<Activity[]>([])
   const [leaves, setLeaves] = useState<TeacherLeave[]>([])
+  // 本月的公假 / 学期假 / 停课：活动不能排在公假和停课那天（2026-12-07 加）
+  const [holidays, setHolidays] = useState<{ date: string; name: string; type: string }[]>([])
   const [error, setError] = useState("")
   const [centerFilter, setCenterFilter] = useState("all")
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -136,7 +138,35 @@ export default function ActivitiesPage() {
     }
   }, [year, month])
 
-  useEffect(() => { loadActivities(); loadLeaves() }, [loadActivities, loadLeaves])
+  const loadHolidays = useCallback(async () => {
+    const monthStart = fmtDate(year, month, 1)
+    const monthEnd = fmtDate(year, month, new Date(year, month, 0).getDate())
+    // PB 日期字段不能用「= 某天」查，一律范围比较
+    const filter = `date >= "${monthStart} 00:00:00.000Z" && date < "${monthEnd} 23:59:59.999Z"`
+    try {
+      const res = await fetch(`/api/pocketbase-proxy/api/collections/public_holidays/records?filter=${encodeURIComponent(filter)}&sort=date&perPage=200`)
+      const data = await res.json()
+      setHolidays((data?.items || []).map((h: any) => ({
+        date: String(h.date).slice(0, 10),
+        name: h.name_zh || h.name || "",
+        type: h.type || "public",
+      })))
+    } catch {
+      setHolidays([])
+    }
+  }, [year, month])
+
+  useEffect(() => { loadActivities(); loadLeaves(); loadHolidays() }, [loadActivities, loadLeaves, loadHolidays])
+
+  // 日期 -> 假期（同一天可能两条，公假优先显示）
+  const holidayMap = useMemo(() => {
+    const m: Record<string, { name: string; type: string }> = {}
+    for (const h of holidays) {
+      const prev = m[h.date]
+      if (!prev || (prev.type === 'school' && h.type !== 'school')) m[h.date] = { name: h.name, type: h.type }
+    }
+    return m
+  }, [holidays])
 
   const grid = useMemo(() => {
     const firstDay = new Date(year, month - 1, 1)
@@ -196,6 +226,11 @@ export default function ActivitiesPage() {
 
   const addActivity = async () => {
     if (!form.title.trim() || !selectedDate) return
+    const hol = holidayMap[selectedDate]
+    if (hol && hol.type !== "school") {
+      setError(t("这一天是{kind}（{name}），不能排活动").replace("{kind}", hol.type === "closure" ? t("中心停课") : t("公共假期")).replace("{name}", hol.name))
+      return
+    }
     if (form.time && takenSet.has(form.time)) { setError(t("该时段已被占用，请选其他时段")); return }
     try {
       const res = await fetch(PROXY, {
@@ -316,15 +351,22 @@ export default function ActivitiesPage() {
                   const isToday = dateStr === today
                   const isSelected = dateStr === selectedDate
                   const dayActs = activityMap[dateStr] || []
+                  const hol = holidayMap[dateStr]
+                  const holStop = hol && hol.type !== "school"   // 公假 / 停课：不能排活动
                   return (
                     <button
                       key={dateStr}
                       onClick={() => setSelectedDate(isSelected ? null : dateStr)}
-                      className={`bg-white text-left p-1 sm:p-1.5 min-h-[60px] sm:min-h-[80px] transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary ${isSelected ? "ring-2 ring-inset ring-primary bg-primary/5" : ""}`}
+                      className={`text-left p-1 sm:p-1.5 min-h-[60px] sm:min-h-[80px] transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary ${holStop ? "bg-rose-50/70" : "bg-white"} ${isSelected ? "ring-2 ring-inset ring-primary bg-primary/5" : ""}`}
                     >
-                      <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-medium ${isToday ? "bg-primary text-primary-foreground" : "text-gray-700"}`}>
+                      <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-medium ${isToday ? "bg-primary text-primary-foreground" : holStop ? "text-rose-600" : "text-gray-700"}`}>
                         {day}
                       </span>
+                      {hol && (
+                        <div className={`mt-0.5 truncate text-[9px] leading-tight ${holStop ? "text-rose-600 font-medium" : "text-amber-600"}`} title={hol.name}>
+                          {holStop ? (hol.type === "closure" ? t("停课") : t("公假")) : t("学期假")} · {hol.name}
+                        </div>
+                      )}
                       <div className="mt-0.5 space-y-0.5">
                         {dayActs.slice(0, 3).map(a => (
                           <div key={a.id} className="flex items-center gap-1" title={`${a.time ? slotLabel(a.time) + " " : ""}${a.title}`}>

@@ -15,6 +15,7 @@ import {
   isToday,
   parseISO,
 } from "date-fns"
+import Link from "next/link"
 import { useLanguage } from "@/contexts/language-context"
 import { gradeLabel } from "@/lib/grades"
 import { zhCN } from "date-fns/locale"
@@ -123,7 +124,6 @@ export default function CalendarScheduleView({
   const [courses, setCourses] = useState<Course[]>([])
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [form, setForm] = useState({ courseId: '', teacherId: '', start: '', end: '' })
-  const [holidayForm, setHolidayForm] = useState({ date: '', name_zh: '', region: 'selangor' })
 
   useEffect(() => {
     fetchSchedules()
@@ -316,41 +316,6 @@ export default function CalendarScheduleView({
     setForm((f) => ({ ...f, courseId, teacherId: course?.teacher_id || f.teacherId }))
   }
 
-  // 新增公假
-  const handleAddHoliday = async () => {
-    if (!holidayForm.date || !holidayForm.name_zh) {
-      window.alert(t("请填写日期和名称"))
-      return
-    }
-    setSaving(true)
-    try {
-      const res = await fetch('/api/pocketbase-proxy/api/collections/public_holidays/records', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: holidayForm.date, name: holidayForm.name_zh, name_zh: holidayForm.name_zh, region: holidayForm.region }),
-      })
-      const d = await res.json().catch(() => ({}))
-      if (!d?.id) {
-        window.alert(d?.message || '添加失败')
-        return
-      }
-      setHolidayForm({ date: '', name_zh: '', region: 'selangor' })
-      await fetchHolidaysAndLeaves()
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleDeleteHoliday = async (id: string) => {
-    if (!window.confirm(t("删除这条公假？"))) return
-    try {
-      await fetch(`/api/pocketbase-proxy/api/collections/public_holidays/records/${id}`, { method: 'DELETE' })
-      await fetchHolidaysAndLeaves()
-    } catch (err) {
-      console.error('删除公假失败', err)
-    }
-  }
-
   // Generate calendar grid
   const calendarDays = useMemo(() => {
     const monthStart = startOfMonth(currentMonth)
@@ -466,7 +431,7 @@ export default function CalendarScheduleView({
             <div className="flex items-center gap-2">
               {!readOnly && (
                 <Button variant="outline" size="sm" onClick={() => setHolidayOpen(true)} className="gap-1">
-                  <CalendarX2 className="h-3.5 w-3.5" />{t("公假管理")}
+                  <CalendarX2 className="h-3.5 w-3.5" />{t("本月公假")}
                 </Button>
               )}
               <Button variant="outline" size="sm" onClick={() => {
@@ -734,10 +699,10 @@ export default function CalendarScheduleView({
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <CalendarX2 className="h-4 w-4" /> {t("公假管理")}
+              <CalendarX2 className="h-4 w-4" /> {t("本月公假")}
             </DialogTitle>
             <DialogDescription>
-              {format(currentMonth, "yyyy 年 M 月", { locale: zhCN })} {t("的公假（公假当天自动不排课）")}
+              {format(currentMonth, "yyyy 年 M 月", { locale: zhCN })} {t("的公假（公假当天自动不排课）。增删请到「假期与停课」页，这里只读。")}
             </DialogDescription>
           </DialogHeader>
 
@@ -754,40 +719,15 @@ export default function CalendarScheduleView({
                       <span className="ml-2">{h.name_zh || h.name}</span>
                       {h.region && <Badge variant="outline" className="ml-2 text-[10px]">{h.region === 'federal' ? '联邦' : '雪州'}</Badge>}
                     </div>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-red-600"
-                      onClick={() => handleDeleteHoliday(h.id)} title={t("删除")}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
                   </div>
                 ))
               )}
             </div>
 
-            {/* 新增公假 */}
-            <div className="grid grid-cols-12 gap-2 items-end border-t pt-3">
-              <div className="col-span-4">
-                <Label className="text-xs">{t("日期")}</Label>
-                <Input type="date" value={holidayForm.date} onChange={(e) => setHolidayForm((f) => ({ ...f, date: e.target.value }))} className="mt-1" />
-              </div>
-              <div className="col-span-5">
-                <Label className="text-xs">{t("名称")}</Label>
-                <Input value={holidayForm.name_zh} placeholder={t("如：学校假期 / 雪州苏丹诞辰")}
-                  onChange={(e) => setHolidayForm((f) => ({ ...f, name_zh: e.target.value }))} className="mt-1" />
-              </div>
-              <div className="col-span-3">
-                <Label className="text-xs">{t("类别")}</Label>
-                <Select value={holidayForm.region} onValueChange={(v) => setHolidayForm((f) => ({ ...f, region: v }))}>
-                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="federal">{t("联邦")}</SelectItem>
-                    <SelectItem value="selangor">{t("雪州")}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="col-span-12 flex justify-end">
-                <Button size="sm" onClick={handleAddHoliday} disabled={saving || !holidayForm.date || !holidayForm.name_zh} className="gap-1">
-                  <Plus className="h-3.5 w-3.5" />{t("添加公假")}
-                </Button>
+            <div className="border-t pt-3 text-xs text-muted-foreground">
+              {t("假期只有一个入口：教务 → 学生 → 假期与停课。这里只看不改，免得两边各改一份。")}
+              <div className="mt-2">
+                <Link href="/holidays" className="text-primary underline font-medium">{t("去「假期与停课」管理")}</Link>
               </div>
             </div>
           </div>
