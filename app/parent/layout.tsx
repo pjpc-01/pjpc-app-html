@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
-import { Home, CreditCard, User, X, LogOut, FileText, CalendarDays, Bell, ClipboardList, ChevronRight } from "lucide-react"
+import { Home, CreditCard, User, X, LogOut, FileText, CalendarDays, Bell, ClipboardList, ChevronRight, Settings, HelpCircle } from "lucide-react"
 import { useParentChild } from "@/hooks/useParentChild"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context";
@@ -29,6 +29,11 @@ const DRAWER_LINKS = [
   { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
   { href: "/parent/leave", label: "请假", icon: ClipboardList },
   { href: "/parent/notifications", label: "通知", icon: Bell },
+]
+
+const DRAWER_FOOTER = [
+  { href: "/parent/settings", label: "设置", icon: Settings },
+  { href: "/parent/help", label: "帮助", icon: HelpCircle },
 ]
 
 function initials(name: string) {
@@ -128,6 +133,26 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
 
             <div className="mt-2 border-t border-neutral-100">
               {DRAWER_LINKS.map((l) => {
+                const Icon = l.icon
+                return (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    onClick={() => setOpen(false)}
+                    className="flex items-center justify-between px-5 py-3.5 text-[14px] text-neutral-800 active:bg-neutral-50"
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon className="h-4 w-4 text-neutral-400" />
+                      {l.label}
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-neutral-300" />
+                  </Link>
+                )
+              })}
+            </div>
+
+            <div className="mt-2 border-t border-neutral-100">
+              {DRAWER_FOOTER.map((l) => {
                 const Icon = l.icon
                 return (
                   <Link
