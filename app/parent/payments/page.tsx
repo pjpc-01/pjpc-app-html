@@ -1,7 +1,8 @@
 "use client"
 
 import React, { useEffect, useMemo, useState } from "react"
-import { ChevronLeft, Receipt, Search, X } from "lucide-react"
+import { ChevronLeft, Download, Loader2, Receipt, Search, X } from "lucide-react"
+import { toast } from "sonner"
 import { useParentChild } from "@/hooks/useParentChild"
 import { fetchAllPaged } from "@/lib/paged-client"
 import { useLanguage } from "@/contexts/language-context"
@@ -64,6 +65,7 @@ export default function ParentPaymentsPage() {
   const [q, setQ] = useState("")
   const [statusFilter, setStatusFilter] = useState<"all" | "unpaid" | "paid">("all")
   const [profile, setProfile] = useState<{ class_name?: string; student_id?: string } | null>(null)
+  const [pdfBusy, setPdfBusy] = useState(false)
 
   const ids = all && multi ? kids.map((k) => k.id) : kid ? [kid.id] : []
   const key = ids.join(",")
@@ -345,6 +347,35 @@ export default function ParentPaymentsPage() {
             </div>
           ))
         )}
+
+        <button
+          type="button"
+          disabled={pdfBusy}
+          onClick={async () => {
+            setPdfBusy(true)
+            try {
+              const res = await fetch(`/api/parent/statement/pdf?ids=${encodeURIComponent(ids.join(","))}`)
+              if (!res.ok) throw new Error("fail")
+              const blob = await res.blob()
+              const url = URL.createObjectURL(blob)
+              const a = document.createElement("a")
+              a.href = url
+              a.download = `PJPC-Statement-${new Date().toISOString().slice(0, 10)}.pdf`
+              document.body.appendChild(a)
+              a.click()
+              a.remove()
+              URL.revokeObjectURL(url)
+            } catch {
+              toast.error(t("下载失败"))
+            } finally {
+              setPdfBusy(false)
+            }
+          }}
+          className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl border border-neutral-900 py-3 text-[13.5px] font-medium text-neutral-900 active:bg-neutral-50 disabled:opacity-50"
+        >
+          {pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+          {t("下载 PDF")}
+        </button>
       </div>
     )
   }

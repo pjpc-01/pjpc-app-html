@@ -4035,4 +4035,11 @@ export const ZH_TO_EN: Record<string, string> = {
   "中心收款并登记后，缴费页会显示已付款和收据号。": "Once the centre records it, Payments shows the paid status and receipt number.",
   "资料填错了怎么办？": "What if the student details are wrong?",
   "学生资料在家长端是只读的，请直接联络中心修改。": "Student info is read-only here; contact the centre to update it.",
+  "下载失败": "Download failed",
+  "周": "Week",
+  "公共假期": "Public holiday",
+  "学校假期": "School holiday",
+  "这个月没有假期或活动": "No holidays or events this month",
+  "上周": "Previous week",
+  "下周": "Next week",
 }
