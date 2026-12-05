@@ -17,6 +17,8 @@ import {
 } from "date-fns"
 import Link from "next/link"
 import { useLanguage } from "@/contexts/language-context"
+import MonthGrid from "@/components/calendar/MonthGrid"
+import { monthCellsExtended } from "@/lib/calendar-grid"
 import { gradeLabel } from "@/lib/grades"
 import { zhCN } from "date-fns/locale"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -316,21 +318,11 @@ export default function CalendarScheduleView({
     setForm((f) => ({ ...f, courseId, teacherId: course?.teacher_id || f.teacherId }))
   }
 
-  // Generate calendar grid
-  const calendarDays = useMemo(() => {
-    const monthStart = startOfMonth(currentMonth)
-    const monthEnd = endOfMonth(currentMonth)
-    const calStart = startOfWeek(monthStart, { weekStartsOn: 1 })
-    const calEnd = endOfWeek(monthEnd, { weekStartsOn: 1 })
-
-    const days: Date[] = []
-    let day = calStart
-    while (day <= calEnd) {
-      days.push(day)
-      day = addDays(day, 1)
-    }
-    return days
-  }, [currentMonth])
+  // 月历格子：统一走 lib/calendar-grid（周一开头，含邻月灰格）
+  const cells = useMemo(
+    () => monthCellsExtended(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1),
+    [currentMonth]
+  )
 
   // Group events by date
   const eventsByDate = useMemo(() => {
@@ -408,7 +400,6 @@ export default function CalendarScheduleView({
   const selectedHoliday = selectedDate ? holidayByDate.get(selectedDateKey) : undefined
   const selectedLeaves = selectedDate ? leavesByDate.get(selectedDateKey) || [] : []
 
-  const weekDays = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 
   return (
     <div className="flex flex-col lg:flex-row items-start gap-4">
@@ -445,58 +436,33 @@ export default function CalendarScheduleView({
           </div>
         </CardHeader>
         <CardContent>
-          {/* Day headers */}
-          <div className="grid grid-cols-7 gap-px bg-gray-200 rounded-lg overflow-hidden mb-px">
-            {weekDays.map((dayName) => (
-              <div key={dayName} className="bg-gray-50 p-2 text-center text-xs font-medium text-gray-500">
-                {dayName}
-              </div>
-            ))}
-          </div>
-
-          {/* Calendar grid */}
-          <div className="grid grid-cols-7 gap-px bg-gray-200 rounded-lg overflow-hidden">
-            {calendarDays.map((day, idx) => {
-              const dateKey = format(day, "yyyy-MM-dd")
+          {/* 网格：统一走 components/calendar/MonthGrid（含邻月灰格） */}
+          <MonthGrid
+            cells={cells}
+            today={format(new Date(), "yyyy-MM-dd")}
+            selected={selectedDate ? format(selectedDate, "yyyy-MM-dd") : null}
+            onPick={(key) => setSelectedDate(new Date(key + "T00:00:00"))}
+            weekStartsOn={1}
+            cellClassName="min-h-[80px] bg-white"
+            dayClassName={(key) => {
+              const hol = holidayByDate.get(key)
+              const outside = key.slice(0, 7) !== format(currentMonth, "yyyy-MM")
+              if (hol) return outside ? "bg-rose-50/50" : "bg-rose-50"
+              return outside ? "bg-gray-50" : ""
+            }}
+            dayNumberClassName={(key) => (key.slice(0, 7) !== format(currentMonth, "yyyy-MM") ? "text-gray-400" : "")}
+            renderDay={(dateKey) => {
               const dayEvents = eventsByDate.get(dateKey) || []
               const holiday = holidayByDate.get(dateKey)
               const dayLeaves = leavesByDate.get(dateKey) || []
-              const isCurrentMonth = isSameMonth(day, currentMonth)
-              const isSelected = selectedDate && isSameDay(day, selectedDate)
-
               return (
-                <button
-                  key={idx}
-                  onClick={() => setSelectedDate(day)}
-                  className={`min-h-[80px] p-1 text-left align-top transition-colors ${
-                    holiday
-                      ? (isCurrentMonth ? "bg-rose-50" : "bg-rose-50/50")
-                      : (isCurrentMonth ? "bg-white" : "bg-gray-50")
-                  } ${
-                    isSelected
-                      ? "ring-2 ring-indigo-500 z-10"
-                      : ""
-                  } hover:bg-blue-50 cursor-pointer`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className={`text-xs font-medium p-0.5 ${
-                      isToday(day) ? "bg-indigo-600 text-white rounded-full w-6 h-6 flex items-center justify-center" : ""
-                    } ${!isCurrentMonth ? "text-gray-400" : ""}`}>
-                      {format(day, "d")}
-                    </div>
-                  </div>
-
-                  {/* 公假 / 学校假期 */}
+                <>
                   {holiday && (
-                    <div className={`mt-0.5 text-[10px] leading-tight px-1 py-0.5 rounded text-white font-medium truncate ${
-                      holiday.type === 'school' ? 'bg-amber-500' : 'bg-rose-500'
-                    }`}
+                    <div className={`mt-0.5 text-[10px] leading-tight px-1 py-0.5 rounded text-white font-medium truncate ${holiday.type === 'school' ? 'bg-amber-500' : 'bg-rose-500'}`}
                       title={`${holiday.type === 'school' ? '学校假期' : '公共假期'}：${holiday.name_zh || holiday.name}`}>
-                      {holiday.type === 'school' ? '🏫' : '🎌'} {holiday.name_zh || holiday.name}
+                      {holiday.name_zh || holiday.name}
                     </div>
                   )}
-
-                  {/* 已批请假：谁休 */}
                   {dayLeaves.slice(0, 2).map((l) => (
                     <div key={l.id} className="text-[10px] leading-tight px-1 py-0.5 rounded mt-0.5 border bg-purple-100 text-purple-800 border-purple-200 truncate"
                       title={`${leaveTeacherName(l)} 请假(${LEAVE_TYPE_ZH[l.leave_type] || l.leave_type})`}>
@@ -504,31 +470,22 @@ export default function CalendarScheduleView({
                     </div>
                   ))}
                   {dayLeaves.length > 2 && (
-                    <div className="text-[10px] text-purple-700 font-medium px-1">
-                      +{dayLeaves.length - 2} {t("人请假")}
-                    </div>
+                    <div className="text-[10px] text-purple-700 font-medium px-1">+{dayLeaves.length - 2} {t("人请假")}</div>
                   )}
-
                   {dayEvents.slice(0, 3).map((evt) => (
-                    <div
-                      key={evt.id}
-                      className={`text-[10px] leading-tight px-1 py-0.5 rounded truncate mt-0.5 border ${
-                        statusColors[evt.status] || "bg-gray-50"
-                      }`}
-                      title={`${displayEventName(evt)} ${evt.start_time}-${evt.end_time}${evt.course_name ? ' · ' + evt.course_name : ''}`}
-                    >
+                    <div key={evt.id}
+                      className={`text-[10px] leading-tight px-1 py-0.5 rounded truncate mt-0.5 border ${statusColors[evt.status] || "bg-gray-50"}`}
+                      title={`${displayEventName(evt)} ${evt.start_time}-${evt.end_time}${evt.course_name ? ' · ' + evt.course_name : ''}`}>
                       {evt.start_time} {displayEventName(evt)}
                     </div>
                   ))}
                   {dayEvents.length > 3 && (
-                    <div className="text-[10px] text-indigo-600 font-medium px-1">
-                      +{dayEvents.length - 3} {t("更多")}
-                    </div>
+                    <div className="text-[10px] text-indigo-600 font-medium px-1">+{dayEvents.length - 3} {t("更多")}</div>
                   )}
-                </button>
+                </>
               )
-            })}
-          </div>
+            }}
+          />
 
           {/* Legend */}
           <div className="flex flex-wrap items-center gap-3 mt-3 text-xs text-muted-foreground">

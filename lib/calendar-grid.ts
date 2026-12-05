@@ -60,3 +60,20 @@ export function weekdayOf(key: string): number {
   const dow = new Date(key + "T00:00:00Z").getUTCDay()
   return dow === 0 ? 7 : dow
 }
+
+/** 带前后补齐的整月格子（含上下月的日期，供「月历要显示邻月灰格」的页面用） */
+export function monthCellsExtended(year: number, month: number, weekStartsOn: 0 | 1 = 1): string[] {
+  const first = new Date(Date.UTC(year, month - 1, 1))
+  const dow = first.getUTCDay()
+  const offset = weekStartsOn === 1 ? (dow + 6) % 7 : dow
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const total = Math.ceil((offset + daysInMonth) / 7) * 7
+  const start = new Date(Date.UTC(year, month - 1, 1 - offset))
+  const out: string[] = []
+  for (let i = 0; i < total; i++) {
+    const d = new Date(start)
+    d.setUTCDate(start.getUTCDate() + i)
+    out.push(d.toISOString().slice(0, 10))
+  }
+  return out
+}
