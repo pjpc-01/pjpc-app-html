@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Trash2, Printer, Eye, Pen, CheckCircle2, XCircle, Loader2 } from "lucide-react"
+import { Plus, Trash2, Printer, Eye, Pen, CheckCircle2, XCircle, Loader2, FileText } from "lucide-react"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useClaimForms, type ClaimForm, type ClaimItem, CLAIM_STATUS_LABEL, type ClaimStatus } from "@/hooks/useClaimForms"
 import { generateClaimFormHTML } from "@/lib/claim-form-pdf"
@@ -55,7 +55,18 @@ export default function ClaimFormPage() {
   const [comment, setComment] = useState("")
 
   const { profile: company } = useCompanyProfile()
-  useEffect(() => { if (view) setPrintHtml(generateClaimFormHTML(view, company)) }, [view, company])
+  /**
+   * 收据里的 PDF 不走客户端转图（2026-12-06 实测：6MB 扫描件用 pdf.js 转图，
+   * 在这台机器上既不 resolve 也不报错，界面就一直「转图中」）。
+   * 改成直接用浏览器自带的 PDF 阅读器：点缩略图弹窗里 iframe 打开，看得到、能翻页、能下载。
+   * 打印页里 PDF 仍然只给链接（HTML 打印没法嵌 PDF）。
+   */
+  const [pdfOpen, setPdfOpen] = useState<{ name: string; url: string } | null>(null)
+  useEffect(() => {
+    if (!view) { setPrintHtml(""); setPdfOpen(null); return }
+    setPrintHtml(generateClaimFormHTML(view, company, {}))
+    setPdfOpen(null)
+  }, [view, company])
 
   const tot = (form.items || []).reduce((s, it) => s + (Number(it.amount) || 0), 0)
 
@@ -313,14 +324,39 @@ export default function ClaimFormPage() {
                 {((view as any).receipts as string[]).map((fn: string) => {
                   const url = `/api/pocketbase-proxy/api/files/claim_forms/${view.id}/${encodeURIComponent(fn)}`
                   const isPdf = fn.toLowerCase().endsWith(".pdf")
-                  return isPdf ? (
-                    <a key={fn} href={url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline break-all">{fn}</a>
-                  ) : (
+                  if (isPdf) {
+                    // 点缩略图直接在弹窗里用浏览器自带阅读器打开（不转图，大档也不会卡）
+                    return (
+                      <button key={fn} type="button" onClick={() => setPdfOpen({ name: fn, url })} title={fn} className="block text-left">
+                        <div className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded border bg-red-50 text-red-500">
+                          <FileText className="h-6 w-6" />
+                          <span className="text-[10px] font-medium">PDF</span>
+                        </div>
+                        <div className="mt-1 w-24 truncate text-[10px] text-blue-600 underline">{fn}</div>
+                      </button>
+                    )
+                  }
+                  return (
                     <a key={fn} href={url} target="_blank" rel="noreferrer" title={fn}>
                       <img src={url} alt={fn} className="h-24 w-24 rounded border object-cover" />
                     </a>
                   )
                 })}
+              </div>
+            </div>
+          )}
+
+          {pdfOpen && (
+            <div className="fixed inset-0 z-[60] flex flex-col bg-black/60 p-3">
+              <div className="mx-auto flex h-full w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white">
+                <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
+                  <span className="truncate text-xs text-gray-600" title={pdfOpen.name}>{pdfOpen.name}</span>
+                  <div className="flex items-center gap-2">
+                    <a href={pdfOpen.url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline">{t("新窗口打开")}</a>
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setPdfOpen(null)}>{t("关闭")}</Button>
+                  </div>
+                </div>
+                <iframe src={pdfOpen.url} className="min-h-0 flex-1 w-full" title={pdfOpen.name} />
               </div>
             </div>
           )}
