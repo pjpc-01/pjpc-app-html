@@ -134,6 +134,25 @@
 
 ---
 
+**F-24 新建收款后发票状态不变**（2026-12-06 实测）—— 已修 · `d9309823`
+
+现象：任何入口（前端、脚本、助理、新的家长凭证审核）通过 API 建一笔 payments，发票状态停在 `issued`，
+要等下一次有人 PATCH 这条付款才补成 `paid`/`partially_paid`。
+
+根因：`payment-invoice-sync.pb.js` 的 `onRecordAfterCreateSuccess` 从来没跑过 —— PB 0.39.6 的
+Success 钩子是链式的，前面某个 hook 不 `e.next()` 整条链就停，而该文件排在最后。加了 console.log 验证：
+只打出 `audit_logs`，一次 `payments` 都没有。
+
+修法：把状态重算搬进 `main.pb.js` 的 `AfterCreateSuccess`（最先注册、跑得最稳），并且
+**把刚建这笔的金额自己加进去**（同一事务里 `findRecordsByFilter` 查不到它，必须自己算，且跳过同 id 行）。
+实测：建 1 元收款 → 发票立即变 `paid`（882 面额已被 882+1 覆盖的场景按规则成立）。
+
+连带修：`app/parent/payments/page.tsx` 与 `/api/parent/statement/pdf` 的付款 OR 链缺括号
+（`a||b && deleted!=true` 被解析成 `a || (b && ...)`），会把软删除的付款算进已付，
+家长端出现「949 面额还欠 0」的假象。
+
+---
+
 ## 附：清单管理规则
 
 1. 一份文件、连续编号、只增不删。
