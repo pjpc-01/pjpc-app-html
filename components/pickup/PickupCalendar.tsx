@@ -9,6 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { formatGrade, isLatePickup } from "@/lib/utils"
 import { fetchSecureData } from "@/lib/secure-api-client"
 import { useLanguage } from "@/contexts/language-context"
+import MonthGrid from "@/components/calendar/MonthGrid"
+import { monthCells, todayKey } from "@/lib/calendar-grid"
 import { CalendarDays, Truck, Clock, Users } from "lucide-react"
 
 /**
@@ -85,18 +87,8 @@ export default function PickupCalendar() {
   }, [filtered])
 
   const [y, mo] = month.split("-").map(Number)
-  const first = new Date(y, mo - 1, 1)
-  const daysInMonth = new Date(y, mo, 0).getDate()
-  const offset = (first.getDay() + 6) % 7 // 周一起始
-
-  const cells: (number | null)[] = [
-    ...Array.from({ length: offset }, () => null),
-    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-  ]
-  while (cells.length % 7 !== 0) cells.push(null)
-
-  const pad = (n: number) => String(n).padStart(2, "0")
-  const dateKey = (day: number) => `${month}-${pad(day)}`
+  // 月历格子：统一走 lib/calendar-grid（周一开头）
+  const cells = useMemo(() => monthCells(y, mo, 1), [y, mo])
 
   const dayRows = picked ? (byDay[picked] || []) : []
   const lateCount = filtered.filter(r => isLatePickup(r.pickup_time)).length
@@ -138,50 +130,43 @@ export default function PickupCalendar() {
           <>
             {/* 月历 */}
             <div className="rounded-lg border overflow-hidden">
-              <div className="grid grid-cols-7 bg-gray-50 text-center text-xs text-muted-foreground">
-                {WD.map(w => <div key={w} className="py-1.5">{t(w)}</div>)}
-              </div>
-              <div className="grid grid-cols-7">
-                {cells.map((day, i) => {
-                  if (day === null) return <div key={`e${i}`} className="h-16 border-t border-r bg-gray-50/40" />
-                  const key = dateKey(day)
+              <MonthGrid
+                cells={cells}
+                today={todayKey()}
+                selected={picked}
+                onPick={(key) => setPicked(picked === key ? "" : key)}
+                weekStartsOn={1}
+                cellClassName="min-h-20 bg-white"
+                renderDay={(key) => {
                   const n = (byDay[key] || []).length
-                  const active = picked === key
                   const late = (byDay[key] || []).some(r => isLatePickup(r.pickup_time))
                   const lateNames = (byDay[key] || [])
                     .filter(r => isLatePickup(r.pickup_time))
                     .map(r => r.expand?.studentId?.name || t("未知"))
+                  if (n === 0 && lateNames.length === 0) return null
                   return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setPicked(active ? "" : key)}
-                      className={`min-h-20 border-t border-r p-1.5 text-left align-top transition ${active ? "bg-indigo-50 ring-1 ring-inset ring-indigo-400" : "hover:bg-gray-50"} ${n === 0 ? "text-muted-foreground" : ""}`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-medium">{day}</span>
-                        {n > 0 && (
+                    <>
+                      {n > 0 && (
+                        <div className="flex justify-end">
                           <span className={`rounded px-1 text-[10px] font-semibold ${late ? "bg-amber-100 text-amber-700" : "bg-indigo-100 text-indigo-700"}`}>
                             {n}
                           </span>
-                        )}
-                      </div>
+                        </div>
+                      )}
                       {lateNames.length > 0 && (
                         <div className="mt-0.5 space-y-0.5">
                           {lateNames.slice(0, 3).map((nm, k) => (
-                            <div key={k} className="truncate text-[10px] font-semibold leading-tight text-red-600" title={nm}>
-                              {nm}
-                            </div>
+                            <div key={k} className="truncate text-[10px] font-semibold leading-tight text-red-600" title={nm}>{nm}</div>
                           ))}
                           {lateNames.length > 3 && (
                             <div className="text-[10px] leading-tight text-red-500">+{lateNames.length - 3}</div>
                           )}
                         </div>
                       )}
-                    </button>
+                    </>
                   )
-                })}
-              </div>
+                }}
+              />
             </div>
 
             {/* 某天明细 */}

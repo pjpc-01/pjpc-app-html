@@ -1,5 +1,7 @@
 "use client"
 import { localDateKey } from '@/lib/date-utils'
+import MonthGrid from "@/components/calendar/MonthGrid"
+import { monthCells } from "@/lib/calendar-grid"
 
 import { useEffect, useState, useMemo, useCallback } from "react"
 import Link from "next/link"
@@ -81,22 +83,8 @@ function MonthCalendar({
     setSelectedDate(null)
   }
 
-  // Build calendar grid
-  const grid = useMemo(() => {
-    const firstDay = new Date(year, month - 1, 1)
-    const lastDay = new Date(year, month, 0)
-    const startDow = firstDay.getDay() // 0=Sun
-    const totalDays = lastDay.getDate()
-
-    const cells: (number | null)[] = []
-    for (let i = 0; i < startDow; i++) cells.push(null) // leading blanks
-    for (let d = 1; d <= totalDays; d++) cells.push(d)
-
-    // pad to full weeks
-    while (cells.length % 7 !== 0) cells.push(null)
-
-    return cells
-  }, [year, month])
+  // 月历格子：统一走 lib/calendar-grid（周一开头，UTC 计算不串位）
+  const cells = useMemo(() => monthCells(year, month, 1), [year, month])
 
   // Index schedules by date
   const scheduleMap = useMemo(() => {
@@ -157,87 +145,40 @@ function MonthCalendar({
           <div className="flex flex-col lg:flex-row">
             {/* ── Calendar Grid ── */}
             <div className="flex-1 p-2 sm:p-3">
-              {/* Weekday headers */}
-              <div className="grid grid-cols-7 mb-1">
-                {WEEKDAYS_SHORT.map((d, i) => (
-                  <div
-                    key={i}
-                    className="text-center text-xs font-medium text-gray-500 py-1"
-                  >
-                    {d}
-                  </div>
-                ))}
-              </div>
-              {/* Day cells */}
-              <div className="grid grid-cols-7 gap-px bg-gray-100 rounded-lg overflow-hidden">
-                {grid.map((day, idx) => {
-                  if (day === null) {
-                    return <div key={`empty-${idx}`} className="bg-white min-h-[60px] sm:min-h-[80px]" />
-                  }
-                  const dateStr = fmtDate(year, month, day)
-                  const isToday = dateStr === today
-                  const isSelected = dateStr === selectedDate
+              <MonthGrid
+                cells={cells}
+                today={today}
+                selected={selectedDate}
+                onPick={(key) => setSelectedDate(key === selectedDate ? null : key)}
+                cellClassName="min-h-[60px] sm:min-h-[80px] bg-white"
+                renderDay={(dateStr) => {
                   const dayEvents = scheduleMap[dateStr] || []
                   const uniqueClasses = [...new Set(dayEvents.map(s => s.class_name || s.teacher_name || "课"))]
-
+                  const acts = activityMap[dateStr] || []
                   return (
-                    <button
-                      key={dateStr}
-                      onClick={() => setSelectedDate(isSelected ? null : dateStr)}
-                      className={`bg-white text-left p-1 sm:p-1.5 min-h-[60px] sm:min-h-[80px] transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary ${
-                        isSelected ? "ring-2 ring-inset ring-primary bg-primary/5" : ""
-                      }`}
-                    >
-                      <span
-                        className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-medium ${
-                          isToday
-                            ? "bg-primary text-primary-foreground"
-                            : "text-gray-700"
-                        }`}
-                      >
-                        {day}
-                      </span>
-                      {/* Event indicators */}
-                      <div className="mt-0.5 space-y-0.5">
-                        {uniqueClasses.slice(0, 3).map((name, i) => (
-                          <div
-                            key={i}
-                            className="flex items-center gap-1"
-                            title={name}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                                EVENT_COLORS[dayEvents[i]?.status || "scheduled"] || EVENT_COLORS.scheduled
-                              }`}
-                            />
-                            <span className="text-[10px] text-gray-600 truncate leading-tight">
-                              {name.length > 8 ? name.slice(0, 8) + "…" : name}
-                            </span>
-                          </div>
-                        ))}
-                        {(activityMap[dateStr] || []).slice(0, 3).map((act) => (
-                          <div key={`act-${act.id}`} className="flex items-center gap-1" title={act.title}>
-                            <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${act.center === 'all' ? 'bg-amber-400' : 'bg-violet-400'}`} />
-                            <span className="text-[10px] text-gray-600 truncate leading-tight">
-                              {(act.title || "活动").length > 8 ? (act.title || "活动").slice(0, 8) + "…" : (act.title || "活动")}
-                            </span>
-                          </div>
-                        ))}
-                        {(activityMap[dateStr] || []).length > 3 && (
-                          <span className="text-[10px] text-gray-400">
-                            +{(activityMap[dateStr] || []).length - 3} {t("活动")}
+                    <div className="mt-0.5 space-y-0.5">
+                      {uniqueClasses.slice(0, 3).map((name, i) => (
+                        <div key={i} className="flex items-center gap-1" title={name}>
+                          <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${EVENT_COLORS[dayEvents[i]?.status || "scheduled"] || EVENT_COLORS.scheduled}`} />
+                          <span className="text-[10px] text-gray-600 truncate leading-tight">
+                            {name.length > 8 ? name.slice(0, 8) + "…" : name}
                           </span>
-                        )}
-                        {uniqueClasses.length > 3 && (
-                          <span className="text-[10px] text-gray-400">
-                            +{uniqueClasses.length - 3} {t("更多")}
+                        </div>
+                      ))}
+                      {acts.slice(0, 3).map((act) => (
+                        <div key={`act-${act.id}`} className="flex items-center gap-1" title={act.title}>
+                          <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${act.center === 'all' ? 'bg-amber-400' : 'bg-violet-400'}`} />
+                          <span className="text-[10px] text-gray-600 truncate leading-tight">
+                            {(act.title || "活动").length > 8 ? (act.title || "活动").slice(0, 8) + "…" : (act.title || "活动")}
                           </span>
-                        )}
-                      </div>
-                    </button>
+                        </div>
+                      ))}
+                      {acts.length > 3 && <span className="text-[10px] text-gray-400">+{acts.length - 3} {t("活动")}</span>}
+                      {uniqueClasses.length > 3 && <span className="text-[10px] text-gray-400">+{uniqueClasses.length - 3} {t("更多")}</span>}
+                    </div>
                   )
-                })}
-              </div>
+                }}
+              />
             </div>
 
             {/* ── Side Panel: Selected Day Details ── */}

@@ -10,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Calendar, ChevronLeft, ChevronRight, Plus, Trash2, X, Users, Check } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
+import MonthGrid from "@/components/calendar/MonthGrid"
+import { monthCells } from "@/lib/calendar-grid"
 import PageHelpButton from "@/components/help/PageHelpButton"
 
 const PROXY = "/api/pocketbase-proxy/api/collections/activities/records"
@@ -168,17 +170,8 @@ export default function ActivitiesPage() {
     return m
   }, [holidays])
 
-  const grid = useMemo(() => {
-    const firstDay = new Date(year, month - 1, 1)
-    const lastDay = new Date(year, month, 0)
-    const startDow = firstDay.getDay()
-    const totalDays = lastDay.getDate()
-    const cells: (number | null)[] = []
-    for (let i = 0; i < startDow; i++) cells.push(null)
-    for (let d = 1; d <= totalDays; d++) cells.push(d)
-    while (cells.length % 7 !== 0) cells.push(null)
-    return cells
-  }, [year, month])
+  // 月历格子：统一走 lib/calendar-grid（周一开头）
+  const cells = useMemo(() => monthCells(year, month, 1), [year, month])
 
   const visibleActivities = centerFilter === "all"
     ? activities
@@ -339,55 +332,50 @@ export default function ActivitiesPage() {
         <CardContent className="p-0">
           <div className="flex flex-col lg:flex-row">
             <div className="flex-1 p-2 sm:p-3">
-              <div className="grid grid-cols-7 mb-1">
-                {WEEKDAYS_SHORT.map((d, i) => (
-                  <div key={i} className="text-center text-xs font-medium text-gray-500 py-1">{d}</div>
-                ))}
-              </div>
-              <div className="grid grid-cols-7 gap-px bg-gray-100 rounded-lg overflow-hidden">
-                {grid.map((day, idx) => {
-                  if (day === null) return <div key={`empty-${idx}`} className="bg-white min-h-[60px] sm:min-h-[80px]" />
-                  const dateStr = fmtDate(year, month, day)
-                  const isToday = dateStr === today
-                  const isSelected = dateStr === selectedDate
+              <MonthGrid
+                cells={cells}
+                today={today}
+                selected={selectedDate}
+                onPick={(key) => setSelectedDate(key === selectedDate ? null : key)}
+                cellClassName="min-h-[60px] sm:min-h-[80px] bg-white"
+                dayClassName={(key) => {
+                  const h = holidayMap[key]
+                  return h && h.type !== "school" ? "bg-rose-50/70" : ""
+                }}
+                dayNumberClassName={(key) => {
+                  const h = holidayMap[key]
+                  return h && h.type !== "school" ? "text-rose-600" : ""
+                }}
+                renderDay={(dateStr) => {
                   const dayActs = activityMap[dateStr] || []
                   const hol = holidayMap[dateStr]
-                  const holStop = hol && hol.type !== "school"   // 公假 / 停课：不能排活动
+                  const holStop = !!hol && hol.type !== "school"
                   return (
-                    <button
-                      key={dateStr}
-                      onClick={() => setSelectedDate(isSelected ? null : dateStr)}
-                      className={`text-left p-1 sm:p-1.5 min-h-[60px] sm:min-h-[80px] transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary ${holStop ? "bg-rose-50/70" : "bg-white"} ${isSelected ? "ring-2 ring-inset ring-primary bg-primary/5" : ""}`}
-                    >
-                      <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-medium ${isToday ? "bg-primary text-primary-foreground" : holStop ? "text-rose-600" : "text-gray-700"}`}>
-                        {day}
-                      </span>
+                    <div className="mt-0.5 space-y-0.5">
                       {hol && (
-                        <div className={`mt-0.5 truncate text-[9px] leading-tight ${holStop ? "text-rose-600 font-medium" : "text-amber-600"}`} title={hol.name}>
+                        <div className={`truncate text-[9px] leading-tight ${holStop ? "text-rose-600 font-medium" : "text-amber-600"}`} title={hol.name}>
                           {holStop ? (hol.type === "closure" ? t("停课") : t("公假")) : t("学期假")} · {hol.name}
                         </div>
                       )}
-                      <div className="mt-0.5 space-y-0.5">
-                        {dayActs.slice(0, 3).map(a => (
-                          <div key={a.id} className="flex items-center gap-1" title={`${a.time ? slotLabel(a.time) + " " : ""}${a.title}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${a.center === 'all' ? 'bg-amber-400' : 'bg-violet-400'}`} />
-                            <span className="text-[10px] text-gray-600 truncate leading-tight">
-                              {a.time && <span className="text-primary font-semibold">{slotShort(a.time)} </span>}
-                              {(a.title || t("活动")).length > 8 ? (a.title || t("活动")).slice(0, 8) + "…" : (a.title || t("活动"))}
-                            </span>
-                          </div>
-                        ))}
-                        {dayActs.length > 3 && <span className="text-[10px] text-gray-400">+{dayActs.length - 3} {t("活动")}</span>}
-                        {(leaveMap[dateStr]?.length || 0) > 0 && (
-                          <span className="inline-block text-[9px] px-1 rounded bg-indigo-100 text-indigo-600 font-medium leading-4">
-                            {t("师假")} {leaveMap[dateStr].length}
+                      {dayActs.slice(0, 3).map(a => (
+                        <div key={a.id} className="flex items-center gap-1" title={`${a.time ? slotLabel(a.time) + " " : ""}${a.title}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${a.center === 'all' ? 'bg-amber-400' : 'bg-violet-400'}`} />
+                          <span className="text-[10px] text-gray-600 truncate leading-tight">
+                            {a.time && <span className="text-primary font-semibold">{slotShort(a.time)} </span>}
+                            {(a.title || t("活动")).length > 8 ? (a.title || t("活动")).slice(0, 8) + "…" : (a.title || t("活动"))}
                           </span>
-                        )}
-                      </div>
-                    </button>
+                        </div>
+                      ))}
+                      {dayActs.length > 3 && <span className="text-[10px] text-gray-400">+{dayActs.length - 3} {t("活动")}</span>}
+                      {(leaveMap[dateStr]?.length || 0) > 0 && (
+                        <span className="inline-block text-[9px] px-1 rounded bg-indigo-100 text-indigo-600 font-medium leading-4">
+                          {t("师假")} {leaveMap[dateStr].length}
+                        </span>
+                      )}
+                    </div>
                   )
-                })}
-              </div>
+                }}
+              />
             </div>
 
             {selectedDate && (
