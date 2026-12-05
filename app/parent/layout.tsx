@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { Home, CreditCard, User, X, LogOut, FileText, CalendarDays, Bell, ClipboardList, ChevronRight, Settings, HelpCircle } from "lucide-react"
+import { Home, CreditCard, User, X, LogOut, FileText, CalendarDays, CalendarCheck, Bell, ClipboardList, ChevronRight, Settings, HelpCircle } from "lucide-react"
 import { useParentChild } from "@/hooks/useParentChild"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context";
@@ -28,6 +28,7 @@ const DRAWER_LINKS = [
   { href: "/parent/attendance", label: "出勤", icon: CalendarDays },
   { href: "/parent/grades", label: "成绩", icon: ClipboardList },
   { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
+  { href: "/parent/activities", label: "活动报名", icon: CalendarCheck },
   { href: "/parent/leave", label: "请假", icon: ClipboardList },
 ]
 

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Calendar, ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react"
+import { Calendar, ChevronLeft, ChevronRight, Plus, Trash2, X, Users, Check } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import PageHelpButton from "@/components/help/PageHelpButton"
 
@@ -70,6 +70,13 @@ export default function ActivitiesPage() {
   const [centerFilter, setCenterFilter] = useState("all")
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState({ title: "", center: "all", category: "活动", description: "", time: "" })
+
+  // 活动报名名单（2026-12-06）：一个活动一个弹窗，pending → confirmed（＝回执）
+  const [regOpen, setRegOpen] = useState(false)
+  const [regAct, setRegAct] = useState<Activity | null>(null)
+  const [regRows, setRegRows] = useState<{ id: string; studentName: string; parentName: string; status: string; note: string; created: string }[]>([])
+  const [regBusy, setRegBusy] = useState(false)
+  const [regSaving, setRegSaving] = useState("")
 
   const prevMonth = () => {
     if (month === 1) { setYear(y => y - 1); setMonth(12) }
@@ -218,6 +225,45 @@ export default function ActivitiesPage() {
     }
   }
 
+  // 打开某个活动的报名名单
+  const openRegs = async (a: Activity) => {
+    setRegAct(a)
+    setRegOpen(true)
+    setRegBusy(true)
+    setRegRows([])
+    try {
+      const res = await fetch(`/api/activities/registrations?activityId=${encodeURIComponent(a.id)}`, { cache: "no-store" })
+      const d = await res.json()
+      setRegRows(Array.isArray(d?.rows) ? d.rows : [])
+    } catch {
+      setRegRows([])
+    } finally {
+      setRegBusy(false)
+    }
+  }
+
+  // 确认＝出回执（会给家长发通知）；取消＝中心代取消，不发通知
+  const setRegStatus = async (id: string, status: "confirmed" | "cancelled") => {
+    setRegSaving(id)
+    try {
+      const res = await fetch("/api/activities/registrations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }),
+      })
+      const d = await res.json()
+      if (d?.success) {
+        setRegRows(prev => prev.map(r => (r.id === id ? { ...r, status } : r)))
+      } else {
+        setError(String(d?.error || t("改不了这条报名")))
+      }
+    } catch {
+      setError(t("改不了这条报名"))
+    } finally {
+      setRegSaving("")
+    }
+  }
+
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between gap-4">
@@ -353,9 +399,18 @@ export default function ActivitiesPage() {
                               {a.description && <span className="text-[10px] text-gray-400 w-full">{a.description}</span>}
                             </div>
                           </div>
-                          <button onClick={() => deleteActivity(a.id)} className="text-gray-300 hover:text-red-400 flex-shrink-0">
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            <button
+                              onClick={() => openRegs(a)}
+                              className="inline-flex items-center gap-0.5 rounded-md border border-gray-200 px-1.5 py-0.5 text-[10px] text-gray-600 hover:border-primary hover:text-primary"
+                            >
+                              <Users className="h-3 w-3" />
+                              {t("报名名单")}
+                            </button>
+                            <button onClick={() => deleteActivity(a.id)} className="text-gray-300 hover:text-red-400">
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -446,6 +501,62 @@ export default function ActivitiesPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>{t("取消")}</Button>
             <Button onClick={addActivity}><Plus className="h-3 w-3 mr-1" />{t("添加")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 活动报名名单：家长在家长端报名，这里确认（＝出回执）或代取消 */}
+      <Dialog open={regOpen} onOpenChange={setRegOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              {t("报名名单")}
+              {regAct && <span className="text-sm font-normal text-gray-500">· {regAct.title}</span>}
+            </DialogTitle>
+          </DialogHeader>
+
+          {regBusy ? (
+            <div className="py-8 text-center text-xs text-gray-400">{t("加载中")}</div>
+          ) : regRows.length === 0 ? (
+            <div className="py-8 text-center text-xs text-gray-400">{t("还没有家长报名")}</div>
+          ) : (
+            <div className="max-h-[420px] space-y-1.5 overflow-y-auto py-1">
+              {regRows.map((r) => (
+                <div key={r.id} className="flex items-center justify-between gap-2 rounded-md border bg-white px-2.5 py-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium">{r.studentName || t("学生")}</div>
+                    <div className="truncate text-[11px] text-gray-400">
+                      {r.parentName || t("家长")}
+                      {r.note ? " · " + r.note : ""}
+                    </div>
+                  </div>
+                  <div className="flex flex-shrink-0 items-center gap-1.5">
+                    <span
+                      className={`text-[10px] font-medium ${
+                        r.status === "confirmed" ? "text-emerald-600" : r.status === "cancelled" ? "text-gray-400" : "text-amber-600"
+                      }`}
+                    >
+                      {r.status === "confirmed" ? t("已确认") : r.status === "cancelled" ? t("已取消") : t("待确认")}
+                    </span>
+                    {r.status === "pending" && (
+                      <>
+                        <Button size="sm" className="h-6 gap-1 px-2 text-[11px]" disabled={regSaving === r.id} onClick={() => setRegStatus(r.id, "confirmed")}>
+                          <Check className="h-3 w-3" />{t("确认")}
+                        </Button>
+                        <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" disabled={regSaving === r.id} onClick={() => setRegStatus(r.id, "cancelled")}>
+                          {t("取消")}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRegOpen(false)}>{t("关闭")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

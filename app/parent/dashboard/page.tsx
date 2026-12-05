@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import React from "react"
-import { CreditCard, CalendarDays, ClipboardList, FileText, Bell, Hand, CalendarClock } from "lucide-react"
+import { CreditCard, CalendarDays, ClipboardList, FileText, Bell, Hand, CalendarClock, CalendarCheck } from "lucide-react"
 import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
@@ -20,6 +20,7 @@ const TILES = [
   { href: "/parent/grades", label: "成绩", icon: ClipboardList },
   { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
   { href: "/parent/calendar", label: "日历", icon: CalendarClock },
+  { href: "/parent/activities", label: "活动报名", icon: CalendarCheck },
   { href: "/parent/notifications", label: "通知", icon: Bell },
   { href: "/parent/leave", label: "请假", icon: Hand },
 ]

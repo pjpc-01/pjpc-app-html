@@ -46,8 +46,13 @@
       `/api/daily-logs/photo` 收 multipart，`replace=1` 覆盖。实测传 2 张 → 老师端卡片 2 张缩略图 → 家长端也显示。测试日志已删。
       顺带修：`/api/daily-logs` GET 以前只开给 admin/teacher/office_admin，家长 token 一律 403 且被静默成空列表 —— 家长端「每日日志」永远是空的。现在 parent 放行，按 getParentScope 只给自己孩子。
 - [ ] **作品集 Portfolios**（系统无对应集合）— 要新功能
-- [ ] **报名 Registrations**（无对应集合）— 要新功能
-- [ ] **回执 Responses**（无对应集合）— 要新功能
+- [x] **报名 / 回执（同一件事：活动报名）** — 2026-12-06 已做。老板定：这两项都是「活动报名」，不分两个模块。
+      新集合 `activity_registrations`（activity_id / student_id / student_name / parent_email / parent_name / status / note / reviewed_by / reviewed_at，规则全 null 只准服务端碰）。
+      状态：`pending`（家长刚报）→ `confirmed`（中心确认＝出回执）／`cancelled`（任一方取消，只改状态不删记录）。
+      - 家长端 `/parent/activities`（首页方块 + 「我的」抽屉都有入口）：只列今天以后的活动，一个活动 + 当前孩子 = 一条报名；
+        报了显示「待确认」可自己取消，中心确认后显示「已确认（回执已出）」，要取消得找中心。
+      - 后台在「教务 → 活动管理」(/activities)：点某天的活动 → 「报名名单」→ 逐条 确认 / 取消；确认后自动给家长发站内消息（kind=`activity`，链接 `/parent/activities`）。
+      实测：建 12/20 活动 → 演示家长报名 → 重报返回 duplicated 不重复建 → 报别人的孩子 403 → 后台名单 pending 1 → 确认 → 家长端变「已确认（回执已出）」+ 收到「活动报名已确认」通知；测完全部删除。
 - [x] **消息 Messages 底栏项** — 2026-12-06 已做，不用新建集合（`notifications` 一直在写，只是家长端没地方看）。
       底栏改 4 项：首页 / 缴费 / 消息（带未读数角标，60 秒刷一次）/ 我的；抽屉里去掉重复的「通知」。
       页面合成一条时间线：个人通知（成绩、请假、缴费）+ 中心公告，未读带红点，点开自动标已读，有 link 就有「去看看」。
