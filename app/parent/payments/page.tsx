@@ -66,6 +66,15 @@ export default function ParentPaymentsPage() {
   const [statusFilter, setStatusFilter] = useState<"all" | "unpaid" | "paid">("all")
   const [profile, setProfile] = useState<{ class_name?: string; student_id?: string } | null>(null)
   const [pdfBusy, setPdfBusy] = useState(false)
+  const [subs, setSubs] = useState<any[]>([])
+  const [claim, setClaim] = useState<Inv | null>(null)
+  const [cAmount, setCAmount] = useState("")
+  const [cDate, setCDate] = useState(() => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10))
+  const [cMethod, setCMethod] = useState("Bank Transfer")
+  const [cRef, setCRef] = useState("")
+  const [cNote, setCNote] = useState("")
+  const [cFile, setCFile] = useState<File | null>(null)
+  const [cBusy, setCBusy] = useState(false)
 
   const ids = all && multi ? kids.map((k) => k.id) : kid ? [kid.id] : []
   const key = ids.join(",")
@@ -92,7 +101,9 @@ export default function ParentPaymentsPage() {
         setInvoices(list)
 
         if (list.length) {
-          const f = list.map((i) => `invoiceId='${i.id}'`).join("||")
+          // ⚠️ 必须把 OR 链括号包起来再 &&：写成 a||b&&c 时 PB 会当成 a || (b && c)，
+          //    a 那一张票的软删除付款会漏进来 → 家长看到「还欠 0」（2026-12-06 实测）。
+          const f = "(" + list.map((i) => `invoiceId='${i.id}'`).join("||") + ")"
           const rows = await fetchAllPaged<Pay>("payments", `filter=${encodeURIComponent(f + "&&deleted!=true")}`).catch(() => [])
           if (alive) setPays(rows)
         } else if (alive) setPays([])
@@ -103,6 +114,24 @@ export default function ParentPaymentsPage() {
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+
+  const loadSubs = React.useCallback(async () => {
+    try {
+      const r = await fetch("/api/parent/payment-submit")
+      const d = await r.json()
+      if (r.ok && d?.success) setSubs(Array.isArray(d.rows) ? d.rows : [])
+    } catch { /* 拿不到就不显示待审标记 */ }
+  }, [])
+
+  useEffect(() => { loadSubs() }, [loadSubs, key])
+
+  const pendingByInvoice = useMemo(() => {
+    const m: Record<string, any> = {}
+    for (const s of subs) {
+      if (s.status === "pending" && s.invoiceId) m[s.invoiceId] = s
+    }
+    return m
+  }, [subs])
 
   // 详情要显示学号/班级：家长 token 读不到 students，走服务端代取
   useEffect(() => {
@@ -191,6 +220,137 @@ export default function ParentPaymentsPage() {
     return rows.map((r) => { bal += r.debit - r.credit; return { ...r, bal } })
   }, [invoices, pays, all, nameOf, t])
 
+  /* ---------------- 上传转账凭证 ---------------- */
+  if (claim) {
+    const total = Number(claim.totalAmount || 0)
+    const paid = paidBy[claim.id] || 0
+    const due = Math.max(0, total - paid)
+
+    const submit = async () => {
+      if (!cFile) { toast.error(t("请上传转账截图")); return }
+      if (!(Number(cAmount) > 0)) { toast.error(t("金额要大于 0")); return }
+      setCBusy(true)
+      try {
+        const fd = new FormData()
+        fd.set("invoiceId", claim.id)
+        fd.set("amount", String(Number(cAmount)))
+        fd.set("paidDate", cDate)
+        fd.set("method", cMethod)
+        fd.set("reference", cRef)
+        fd.set("note", cNote)
+        fd.set("proof", cFile)
+        const res = await fetch("/api/parent/payment-submit", { method: "POST", body: fd })
+        const d = await res.json().catch(() => null)
+        if (!res.ok || !d?.success) throw new Error(d?.error || t("提交失败"))
+        toast.success(t("已提交，等中心核对"))
+        await loadSubs()
+        setClaim(null); setCFile(null); setCRef(""); setCNote("")
+      } catch (e: any) {
+        toast.error(String(e?.message || e))
+      } finally {
+        setCBusy(false)
+      }
+    }
+
+    return (
+      <div className="pt-3">
+        <button
+          type="button"
+          onClick={() => setClaim(null)}
+          className="mb-3 flex items-center gap-1 text-[13px] text-neutral-500"
+        >
+          <ChevronLeft className="h-4 w-4" /> {t("返回")}
+        </button>
+
+        <div className="text-[17px] font-semibold text-neutral-900">{t("上传转账凭证")}</div>
+        <div className="mt-1 text-[12px] text-neutral-500">
+          {claim.period || ""} · {claim.invoiceNumber} · {t("还欠")} RM {money(due)}
+        </div>
+
+        <div className="mt-4 space-y-3">
+          <div>
+            <div className="text-[12px] text-neutral-400">{t("转了多少钱")}</div>
+            <input
+              value={cAmount}
+              onChange={(e) => setCAmount(e.target.value)}
+              inputMode="decimal"
+              className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-[14px] outline-none focus:border-neutral-900"
+            />
+          </div>
+
+          <div>
+            <div className="text-[12px] text-neutral-400">{t("转账日期")}</div>
+            <input
+              type="date"
+              value={cDate}
+              onChange={(e) => setCDate(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-[14px] outline-none focus:border-neutral-900"
+            />
+          </div>
+
+          <div>
+            <div className="text-[12px] text-neutral-400">{t("付款方式")}</div>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {["Bank Transfer", "Touch n Go", "DuitNow QR", "Cash", "Other"].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setCMethod(m)}
+                  className={
+                    "rounded-full px-3 py-1.5 text-[12px] " +
+                    (cMethod === m ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")
+                  }
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[12px] text-neutral-400">{t("参考号 / 备注")}</div>
+            <input
+              value={cRef}
+              onChange={(e) => setCRef(e.target.value)}
+              placeholder={t("银行参考号，可不填")}
+              className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-[14px] outline-none focus:border-neutral-900"
+            />
+            <input
+              value={cNote}
+              onChange={(e) => setCNote(e.target.value)}
+              placeholder={t("想跟中心说的话，可不填")}
+              className="mt-2 w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-[14px] outline-none focus:border-neutral-900"
+            />
+          </div>
+
+          <div>
+            <div className="text-[12px] text-neutral-400">{t("转账截图")}</div>
+            <label className="mt-1 flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-neutral-300 px-3 py-3 text-[13px] text-neutral-500">
+              <span className="truncate">{cFile ? cFile.name : t("点这里选截图或拍照")}</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => setCFile(e.target.files?.[0] || null)}
+              />
+            </label>
+          </div>
+
+          <button
+            type="button"
+            disabled={cBusy}
+            onClick={submit}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-neutral-900 py-3 text-[14px] font-medium text-white disabled:opacity-50"
+          >
+            {cBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {t("提交给中心核对")}
+          </button>
+          <div className="text-center text-[11px] text-neutral-400">{t("中心核对后才会算已付，账单会变已付款。")}</div>
+        </div>
+      </div>
+    )
+  }
+
   /* ---------------- 账单详情 ---------------- */
   if (detail) {
     const total = Number(detail.totalAmount || 0)
@@ -273,6 +433,29 @@ export default function ParentPaymentsPage() {
               <span className="text-neutral-600">{t("Balance (Due)")}</span>
               <span className={"font-semibold tabular-nums " + (due > 0 ? "text-neutral-900" : "text-emerald-700")}>RM {money(due)}</span>
             </div>
+
+            {pendingByInvoice[detail.id] ? (
+              <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2.5 text-[12px] leading-relaxed text-amber-800">
+                {t("已提交转账凭证，等中心核对。核对通过后这张账单会变已付款。")}
+                {pendingByInvoice[detail.id].reference ? ` · ${pendingByInvoice[detail.id].reference}` : ""}
+              </div>
+            ) : due > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setClaim(detail)
+                  setCAmount(String(due))
+                  setCDate(new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10))
+                  setCMethod("Bank Transfer")
+                  setCRef("")
+                  setCNote("")
+                  setCFile(null)
+                }}
+                className="mt-3 w-full rounded-2xl bg-neutral-900 py-3 text-[13.5px] font-medium text-white"
+              >
+                {t("我已转账，上传凭证")}
+              </button>
+            ) : null}
 
             <div className="mt-5 text-[11.5px] font-medium text-neutral-400">{t("条款")}</div>
             <div className="mt-1 space-y-1 text-[11.5px] leading-relaxed text-neutral-500">
@@ -476,7 +659,12 @@ export default function ParentPaymentsPage() {
                   <div className="truncate text-[12.5px] text-neutral-500">
                     {kids.find((x) => x.id === i.studentId)?.name || ""}
                   </div>
-                  <div className={"shrink-0 text-[12px] " + (i.status === "paid" ? "text-emerald-700" : "text-amber-700")}>{st}</div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {pendingByInvoice[i.id] && (
+                      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10.5px] text-amber-700">{t("待核对")}</span>
+                    )}
+                    <span className={"text-[12px] " + (i.status === "paid" ? "text-emerald-700" : "text-amber-700")}>{st}</span>
+                  </div>
                 </div>
                 <div className="mt-0.5 flex items-baseline justify-between">
                   <div className="text-[14px] font-medium text-neutral-900">{i.period || "—"}</div>

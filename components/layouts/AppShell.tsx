@@ -201,6 +201,7 @@ const FIN_INCOME_GROUP: NavItem[] = [
   { label: "学生费用", href: "/finance/student-fees", icon: GraduationCap },
   { label: "发票管理", href: "/finance/invoices", icon: FileText },
   { label: "付款和收据", href: "/finance/payments", icon: CreditCard },
+  { label: "家长缴费", href: "/finance/parent-payments", icon: CreditCard },
 ]
 
 const FIN_EXPENSE_GROUP: NavItem[] = [

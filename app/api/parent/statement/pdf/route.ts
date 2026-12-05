@@ -63,7 +63,8 @@ export async function GET(request: NextRequest) {
 
     let pays: any[] = []
     if (invoices.length) {
-      const payFilter = `${invoices.map((i) => `invoiceId="${i.id}"`).join('||')} && deleted!=true`
+      // OR 链必须包括号：a||b && deleted!=true 会被解析成 a || (b && deleted!=true)
+      const payFilter = `(${invoices.map((i) => `invoiceId="${i.id}"`).join('||')}) && deleted!=true`
       const pageSize = 500
       for (let page = 1; page <= 10; page++) {
         const r = await pbFetchRaw(
