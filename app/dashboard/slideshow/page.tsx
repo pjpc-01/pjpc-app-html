@@ -1,15 +1,17 @@
 "use client"
 import { localDateKey } from '@/lib/date-utils'
 
-import { useState, useEffect, useCallback, useRef, Suspense } from "react"
+import { useState, useEffect, useCallback, useRef, useMemo, Suspense } from "react"
 import { useRouter } from "next/navigation"
 import PageLayout from "@/components/layouts/PageLayout"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Loader2, Plus, Trash2, GripVertical, Play, Pause, Settings2, ChevronLeft, ChevronRight, LayoutGrid, MonitorPlay, Trophy, Cake, Calendar, Megaphone, X, MoveUp, MoveDown, Palette, Eye, EyeOff, Target, Gift } from "lucide-react"
+import { Loader2, Plus, Trash2, GripVertical, Play, Pause, Settings2, ChevronLeft, ChevronRight, LayoutGrid, MonitorPlay, Trophy, Cake, Calendar, Megaphone, X, MoveUp, MoveDown, Palette, Eye, EyeOff, Target, Gift, CalendarDays } from "lucide-react"
 import { LeaderboardList, type LeaderboardStudent } from "@/components/shared/LeaderboardList"
+import MonthGrid from "@/components/calendar/MonthGrid"
+import { monthCells, todayKey } from "@/lib/calendar-grid"
 import ExamTargetsWidget from "@/components/dashboard/ExamTargetsWidget"
 import { useLanguage } from "@/contexts/language-context"
 import { withThumb } from "@/lib/utils"
@@ -24,7 +26,7 @@ interface Student {
 
 interface WidgetConfig {
   id: string
-  type: "leaderboard" | "birthdays" | "events" | "announcement" | "examTargetsRotate" | "examTargetsOverview" | "contribution"
+  type: "leaderboard" | "birthdays" | "events" | "announcement" | "examTargetsRotate" | "examTargetsOverview" | "contribution" | "activityCalendar"
   title: string
   settings: Record<string, any>
   enabled: boolean
@@ -47,6 +49,7 @@ const WIDGET_TYPES: WidgetTypeInfo[] = [
   { type: "announcement", label: "公告栏", icon: <Megaphone className="h-4 w-4" />, defaultTitle: "公告栏", defaultSettings: { text: "" } },
   { type: "examTargetsRotate", label: "考试目标（轮播）", icon: <Target className="h-4 w-4" />, defaultTitle: "考试目标", defaultSettings: { mode: "rotate", interval: 7 } },
   { type: "examTargetsOverview", label: "考试目标（总览）", icon: <Target className="h-4 w-4" />, defaultTitle: "考试目标 · 全班", defaultSettings: { mode: "overview" } },
+  { type: "activityCalendar", label: "本月活动与假期", icon: <CalendarDays className="h-4 w-4" />, defaultTitle: "本月活动与假期", defaultSettings: {} },
   { type: "contribution", label: "贡献物品", icon: <Gift className="h-4 w-4" />, defaultTitle: "贡献物品 · 谁贡献了多少", defaultSettings: {} },
 ]
 
@@ -91,6 +94,106 @@ export default function DashboardPage() {
     }>
       <DashboardContent />
     </Suspense>
+  )
+}
+
+
+// ─── Activity Calendar Widget ────────────────────────────────────────
+/** 本月活动与假期（2026-12-07）
+ *  大屏上单独一屏：左边不用点，只是看这个月哪几天有活动、哪天放假。
+ *  海报归「活动预告」那一屏，这里只画格子。 */
+function ActivityCalendarWidget() {
+  const { t } = useLanguage()
+  const [holidays, setHolidays] = useState<any[]>([])
+  const [acts, setActs] = useState<any[]>([])
+  const now = new Date(Date.now() + 8 * 3600 * 1000)
+  const year = now.getUTCFullYear()
+  const month = now.getUTCMonth() + 1
+
+  useEffect(() => {
+    fetch(`/api/holidays?year=${year}`)
+      .then(r => r.json())
+      .then(d => setHolidays(Array.isArray(d?.rows) ? d.rows : []))
+      .catch(() => {})
+    fetch(`/api/pocketbase-proxy/api/collections/activities/records?perPage=50&sort=date`)
+      .then(r => r.json())
+      .then(d => setActs(Array.isArray(d?.items) ? d.items : []))
+      .catch(() => {})
+  }, [year])
+
+  // 当月没有活动和假期（比如十月份屏上摆着十二月的营）就跳到最近有活动的那个月，
+  // 不然大屏一大片空格子等于没信息。
+  const target = useMemo(() => {
+    const ymKey = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}`
+    const k = ymKey(year, month)
+    const thisHas =
+      holidays.some((h: any) => String(h.date || "").startsWith(k)) ||
+      acts.some((a: any) => {
+        const st = String(a.date || "").slice(0, 10)
+        const en = a.end_date ? String(a.end_date).slice(0, 10) : st
+        return st && st <= `${k}-31` && en >= `${k}-01`
+      })
+    if (thisHas) return { y: year, m: month }
+    const future = acts.map((a: any) => String(a.date || "").slice(0, 10)).filter((d: string) => d >= `${k}-01`).sort()[0]
+    if (future) return { y: Number(future.slice(0, 4)), m: Number(future.slice(5, 7)) }
+    return { y: year, m: month }
+  }, [acts, holidays, year, month])
+
+  const cells = useMemo(() => monthCells(target.y, target.m, 1), [target.y, target.m])
+  const today = todayKey()
+
+  const holidayMap: Record<string, any[]> = {}
+  for (const h of holidays) {
+    const k = String(h.date || "").slice(0, 10)
+    if (k) (holidayMap[k] = holidayMap[k] || []).push(h)
+  }
+  const actMap: Record<string, any[]> = {}
+  for (const a of acts) {
+    if (!a.date) continue
+    const start = String(a.date).slice(0, 10)
+    const end = a.end_date ? String(a.end_date).slice(0, 10) : start
+    let d = new Date(start + "T00:00:00Z")
+    const stop = new Date(end + "T00:00:00Z")
+    let guard = 0
+    while (d <= stop && guard++ < 60) {
+      const k = d.toISOString().slice(0, 10)
+      ;(actMap[k] = actMap[k] || []).push(a)
+      d = new Date(d.getTime() + 86400000)
+    }
+  }
+
+  return (
+    <div className="flex h-full w-full flex-col">
+      <div className="mb-2 flex items-center justify-between px-1">
+        <p className="text-lg font-bold text-gray-800">{t("本月活动与假期")} · {target.y}-{String(target.m).padStart(2, "0")}</p>
+        <div className="flex items-center gap-4 text-xs text-gray-500">
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-500" />{t("活动")}</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-rose-500" />{t("假期 / 停课")}</span>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1">
+        <MonthGrid
+          cells={cells}
+          today={today}
+          cellClassName="min-h-[92px]"
+          dayClassName={(k) => (holidayMap[k]?.length ? "bg-rose-50" : "")}
+          renderDay={(k) => (
+            <div className="flex h-full flex-col gap-0.5 overflow-hidden text-left">
+              {(holidayMap[k] || []).slice(0, 1).map((h: any, i: number) => (
+                <span key={`h${i}`} className="truncate rounded bg-rose-100 px-1 text-[10px] leading-4 text-rose-700">
+                  {h.name || t("假期")}
+                </span>
+              ))}
+              {(actMap[k] || []).slice(0, 2).map((a: any, i: number) => (
+                <span key={`a${i}`} className="truncate rounded bg-blue-100 px-1 text-[10px] leading-4 text-blue-700">
+                  {a.title}
+                </span>
+              ))}
+            </div>
+          )}
+        />
+      </div>
+    </div>
   )
 }
 
@@ -579,6 +682,7 @@ function SlideshowOverlay({
             settings={{ ...w.settings, mode: w.type === "examTargetsOverview" ? "overview" : "rotate" }}
           />
         )
+      case "activityCalendar": return <ActivityCalendarWidget />
       case "birthdays": return <BirthdayWidget students={centerStudents} />
       case "events": return <EventsWidget
         events={events.length > 0 ? events : (eventsByWidget[w.id] || w.settings.events || [])} />
@@ -899,6 +1003,8 @@ function DashboardContent() {
             settings={{ ...w.settings, mode: w.type === "examTargetsOverview" ? "overview" : "rotate" }}
           />
         )
+      case "activityCalendar":
+        return <ActivityCalendarWidget />
       case "birthdays":
         return <BirthdayWidget students={centerStudents} />
       case "events":

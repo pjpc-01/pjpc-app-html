@@ -4130,4 +4130,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "留空＝只排这一天；填了＝从上面那天一直排到这天": "Leave blank for a single day; fill it in to run from the start date through this date",
   "活动海报（可选，会放大屏）": "Poster image (optional, shown on the TV board)",
   "详情见活动管理": "See Activities for details",
+  "本月活动与假期": "This Month · Activities & Holidays",
+  "假期 / 停课": "Holidays / Closure",
+  "假期": "Holiday",
 }
