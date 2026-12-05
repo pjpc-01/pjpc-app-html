@@ -49,6 +49,48 @@ onRecordAfterCreateSuccess((e) => {
   } catch (err) {
     console.log("[audit] create 失败(已忽略): " + err);
   }
+
+  // 收款一到，发票状态跟着走（2026-12-06 从 payment-invoice-sync.pb.js 搬过来）
+  // 为什么搬家：0.39.6 实测 AfterCreateSuccess 是链式的，前面某个 hook 不 e.next()
+  // 整条链就停 —— payment-invoice-sync.pb.js 排在最后，create 回调根本没跑过
+  // （文件里加 console.log 只看到 audit_logs，看不到 payments）。这个文件是第一个
+  // 注册的，跑得最稳，所以状态重算放这里。
+  // 口径与 lib/invoice-status.ts 一致，两边一起改。
+  try {
+    if (e.record && e.record.collection().name === "payments") {
+      const app2 = e.app || $app;
+      const invoiceId = String(e.record.getString("invoiceId") || "");
+      if (invoiceId) {
+        const inv = app2.findRecordById("invoices", invoiceId);
+        const cur = String(inv.getString("status") || "");
+        if (cur !== "cancelled" && cur !== "void" && cur !== "carried_forward") {
+          const rows = app2.findRecordsByFilter(
+            "payments",
+            'invoiceId = "' + invoiceId + '" && deleted != true && status != "failed" && status != "refunded"',
+            "", 500, 0
+          );
+          // 刚建这条在同一事务里查不到 → 自己加上去，且跳过同 id 的行免得算两次
+          let paid = Number(e.record.getFloat("amount") || 0);
+          for (let i = 0; i < rows.length; i++) {
+            if (rows[i].id === e.record.id) continue;
+            paid += Number(rows[i].getFloat("amount") || 0);
+          }
+          const face = Number(inv.getFloat("totalAmount") || 0);
+          let next = cur;
+          if (face > 0 && paid >= face - 0.01) next = "paid";
+          else if (paid > 0) next = "partially_paid";
+          else if (cur === "paid" || cur === "partially_paid") next = "issued";
+          if (next !== cur) {
+            inv.set("status", next);
+            app2.save(inv);
+          }
+        }
+      }
+    }
+  } catch (err2) {
+    console.log("[inv-sync] create 重算失败(已忽略): " + err2);
+  }
+
   e.next();
 });
 

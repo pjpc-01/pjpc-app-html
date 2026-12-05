@@ -33,6 +33,7 @@ import {
   Eye,
   Save,
   PenLine,
+  Camera,
 } from 'lucide-react'
 import { useLanguage } from "@/contexts/language-context"
 
@@ -66,6 +67,8 @@ export default function DailyLogsPage() {
   // 手写表单（也方便以后 AI 调同一个接口填）
   const [formOpen, setFormOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [formPhotos, setFormPhotos] = useState<File[]>([])
+  const [uploadingFor, setUploadingFor] = useState<string | null>(null)
   const [form, setForm] = useState<DailyLogFormData>({
     studentId: '', teacherId: '', date: today(),
     homework_done: false, nap: false, meal: '', mood: '', behavior_note: '',
@@ -129,6 +132,17 @@ export default function DailyLogsPage() {
     }
   }
 
+  // 照片：老师端以前完全没入口，daily_logs 整张表 0 条（2026-12-06 补）
+  const uploadPhotos = async (logId: string, files: File[], replace = false) => {
+    const fd = new FormData()
+    fd.set('id', logId)
+    if (replace) fd.set('replace', '1')
+    for (const f of files) fd.append('files', f)
+    const res = await fetch('/api/daily-logs/photo', { method: 'POST', body: fd })
+    const d = await res.json().catch(() => null)
+    if (!res.ok || !d?.success) throw new Error(d?.error || '照片上传失败')
+  }
+
   // 手写表单保存：同一学生同一天已有日志就更新，没有才新建
   const handleSaveForm = async () => {
     if (!form.studentId) { toast.error(t("先选学生")); return }
@@ -136,6 +150,7 @@ export default function DailyLogsPage() {
     setSaving(true)
     try {
       const sameDay = logs.find(l => l.studentId === form.studentId && String(l.date || '').slice(0, 10) === form.date)
+      let logId = sameDay?.id || ''
       if (sameDay) {
         await updateLog(sameDay.id, {
           homework_done: form.homework_done, nap: form.nap, meal: form.meal,
@@ -143,9 +158,19 @@ export default function DailyLogsPage() {
         } as any)
         toast.success(t("已更新这一天的日志"))
       } else {
-        await createLog({ ...form, teacherId })
+        const created = await createLog({ ...form, teacherId })
+        logId = created?.id || ''
         toast.success(t("日志已保存"))
       }
+      if (formPhotos.length && logId) {
+        try {
+          await uploadPhotos(logId, formPhotos, true)
+          toast.success(t("照片已上传"))
+        } catch (e: any) {
+          toast.error(String(e?.message || e))
+        }
+      }
+      setFormPhotos([])
       setFormOpen(false)
       setForm({ studentId: '', teacherId: '', date: selectedDate, homework_done: false, nap: false, meal: '', mood: '', behavior_note: '' })
       refetch()
@@ -316,6 +341,28 @@ export default function DailyLogsPage() {
                 />
               </div>
 
+              <div className="space-y-1">
+                <Label className="text-xs">{t("活动照片（最多 3 张，可不放）")}</Label>
+                <div className="flex items-center gap-2">
+                  <label className="flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-input px-3 text-sm text-gray-600">
+                    <Camera className="h-4 w-4" />
+                    {formPhotos.length ? `${formPhotos.length} ${t("张")}` : t("选照片")}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => setFormPhotos(Array.from(e.target.files || []).slice(0, 3))}
+                    />
+                  </label>
+                  {formPhotos.length > 0 && (
+                    <button type="button" className="text-xs text-gray-400" onClick={() => setFormPhotos([])}>
+                      {t("清除")}
+                    </button>
+                  )}
+                </div>
+              </div>
+
               <div className="flex items-center gap-2">
                 <Button size="sm" onClick={handleSaveForm} disabled={saving}>
                   {saving ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Save className="h-4 w-4 mr-1" />}
@@ -381,6 +428,44 @@ export default function DailyLogsPage() {
                           {log.behavior_note}
                         </p>
                       )}
+
+                      {/* 活动照片：有就显示缩略图，没有就给个加照片入口 */}
+                      <div className="flex items-center gap-2">
+                        {(Array.isArray(log.photo) ? log.photo : []).slice(0, 3).map((fname: string) => (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            key={fname}
+                            src={`/api/pocketbase-proxy/api/files/daily_logs/${log.id}/${fname}`}
+                            alt=""
+                            className="h-14 w-14 rounded-md object-cover ring-1 ring-gray-200"
+                          />
+                        ))}
+                        <label className="flex h-14 w-14 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed border-gray-300 text-[10px] text-gray-400">
+                          {uploadingFor === log.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                          <span className="mt-0.5">{t("拍照")}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            className="hidden"
+                            onChange={async (e) => {
+                              const files = Array.from(e.target.files || []).slice(0, 3)
+                              if (!files.length) return
+                              setUploadingFor(log.id)
+                              try {
+                                await uploadPhotos(log.id, files, true)
+                                toast.success(t("照片已上传"))
+                                refetch()
+                              } catch (err: any) {
+                                toast.error(String(err?.message || err))
+                              } finally {
+                                setUploadingFor(null)
+                                e.target.value = ''
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
 
                       {/* 行内操作：功课为最常用主操作，其余进「⋯」 */}
                       <RowActions

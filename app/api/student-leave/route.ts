@@ -209,6 +209,7 @@ export async function PUT(request: NextRequest) {
     if (approved_by !== undefined) updateData.approved_by = approved_by
 
     const record = await pb.collection('student_leave_record').update(id, updateData)
+
     return NextResponse.json({ success: true, data: record, message: '学生请假记录已更新' })
   } catch (error: any) {
     console.error('更新学生请假记录失败:', error)

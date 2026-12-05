@@ -16,6 +16,11 @@
 //   已收 = 0                        → 只有原来是 paid / partially_paid 才回落 issued
 //   cancelled / void / carried_forward 一律不动（作废的票别被钱复活）
 //
+// ⚠️ 2026-12-06 实测补充：AfterCreateSuccess 是链式的，排在后面的文件根本不跑
+//    （本文件配了 console.log，只看到 audit_logs，payments 一次都没有）。
+//    → 新建收款时的发票状态重算已经搬到 main.pb.js（第一个注册、跑得最稳），
+//      本文件的 Create 回调留着是双保险，别指望它一定触发。
+//
 // ⚠️ 四条踩过的坑：
 //   1. PB 0.39 只有 onRecordAfterCreateSuccess / AfterUpdateSuccess / AfterDeleteSuccess，
 //      写 onRecordAfterCreateRequest 会 ReferenceError（hook 静默不注册，服务照样 active）
@@ -37,8 +42,15 @@ onRecordAfterCreateSuccess((e) => {
       'invoiceId = "' + invoiceId + '" && deleted != true && status != "failed" && status != "refunded"',
       "", 500, 0
     );
-    let paid = 0;
-    for (let i = 0; i < rows.length; i++) paid += Number(rows[i].getFloat("amount") || 0);
+    // ⚠️ 0.39.6 实测：在 AfterCreateSuccess 里查 payments，**查不到刚建这一条**
+    //    （同一事务内列表还没它）→ 以前新建收款后发票一直是 issued，
+    //    真正变 paid 要等下一次有人 PATCH 这条付款才补上（2026-12-06 抓到的）。
+    //    所以这里把本条金额自己加进去，且跳过 id 相同的那一行，避免重复算。
+    let paid = Number(e.record.getFloat("amount") || 0);
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].id === e.record.id) continue;
+      paid += Number(rows[i].getFloat("amount") || 0);
+    }
     const face = Number(inv.getFloat("totalAmount") || 0);
     let next = cur;
     if (face > 0 && paid >= face - 0.01) next = "paid";

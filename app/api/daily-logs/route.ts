@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getPocketBase, authenticateAdmin } from '@/lib/pocketbase'
+import { getParentScope } from '@/lib/parent-scope'
 
 export const dynamic = 'force-dynamic'
 
 // GET — 查询每日日志
 export async function GET(request: NextRequest) {
-  const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
+  const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin', 'parent'])
   if ('error' in gate) return gate.error
+  const session: any = gate.session
   try {
     const pb = await getPocketBase()
     const { searchParams } = new URL(request.url)
@@ -22,8 +24,27 @@ export async function GET(request: NextRequest) {
 
     let filter = ''
     const conditions = []
+
+    // 家长只能看自己孩子的日志（2026-12-06）：以前这个接口只开给 admin/teacher/office_admin，
+    // 家长 token 拿 403，而家长端把失败静默成空列表 → 永远显示「老师还没填日志」。
+    if (session.role === 'parent') {
+      const scope = await getParentScope(String(session.email || ''))
+      if (!scope || !scope.childIds.length) {
+        return NextResponse.json({ success: true, data: { items: [], totalItems: 0, page: 1, perPage: 0 } })
+      }
+      let ids = scope.childIds
+      if (studentId) {
+        if (!scope.childIds.includes(studentId)) {
+          return NextResponse.json({ error: '不是你的孩子' }, { status: 403 })
+        }
+        ids = [studentId]
+      }
+      conditions.push(`(${ids.map((id) => `studentId = "${id}"`).join(' || ')})`)
+    } else if (studentId) {
+      conditions.push(`studentId = "${studentId}"`)
+    }
+
     if (date) conditions.push(`date >= "${String(date).slice(0, 10)} 00:00:00" && date <= "${String(date).slice(0, 10)} 23:59:59"`)
-    if (studentId) conditions.push(`studentId = "${studentId}"`)
     if (teacherId) conditions.push(`teacherId = "${teacherId}"`)
     if (centerId) conditions.push(`centerId = "${centerId}"`)
     if (conditions.length > 0) filter = conditions.join(' && ')
