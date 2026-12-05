@@ -20,6 +20,7 @@ import TVBoardHeader from "../components/TVBoardHeader"
 import StudentPointsDisplay from "../components/StudentPointsDisplay"
 import BirthdaysDisplay from "../components/BirthdaysDisplay"
 import AnnouncementsDisplay from "../components/AnnouncementsDisplay"
+import ActivityPosterDisplay from "../components/ActivityPosterDisplay"
 import SlideIndicators from "../components/SlideIndicators"
 import NavigationControls from "../components/NavigationControls"
 import PageTransition from "../components/PageTransition"
@@ -278,6 +279,13 @@ export default function TVBoardByCenter() {
     }
 
     switch (current.type) {
+      case "activity":
+        return (
+          <PageTransition currentPage={navigationState.idx} direction={navigationState.direction}>
+            <ActivityPosterDisplay activity={current.data} />
+          </PageTransition>
+        )
+
       case "student_points":
         return (
           <PageTransition currentPage={navigationState.idx} direction={navigationState.direction}>

@@ -4129,4 +4129,5 @@ export const ZH_TO_EN: Record<string, string> = {
   "结束日期（假期营才填）": "End date (holiday camp only)",
   "留空＝只排这一天；填了＝从上面那天一直排到这天": "Leave blank for a single day; fill it in to run from the start date through this date",
   "活动海报（可选，会放大屏）": "Poster image (optional, shown on the TV board)",
+  "详情见活动管理": "See Activities for details",
 }

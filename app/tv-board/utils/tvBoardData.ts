@@ -299,8 +299,13 @@ export function buildBirthdayList(students: any[], center: string, points: any[]
 }
 
 // 构建幻灯片数据
-export function buildSlides(sortedStudents: any[], monthBirthdays: any[], announcements: any[], transactions: any[] = [], studentsPerPage: number = STUDENTS_PER_PAGE) {
+export function buildSlides(sortedStudents: any[], monthBirthdays: any[], announcements: any[], transactions: any[] = [], studentsPerPage: number = STUDENTS_PER_PAGE, activities: any[] = []) {
   const list: any[] = []
+
+  // 0. 活动海报放最前面：假期营这种要让家长一进来看得见
+  for (const a of (activities || []).slice(0, 3)) {
+    list.push({ type: SLIDE_TYPES.ACTIVITY, data: a })
+  }
 
   tvLog('构建幻灯片数据:', {
     sortedStudentsLength: sortedStudents.length,

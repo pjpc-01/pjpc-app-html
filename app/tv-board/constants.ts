@@ -13,7 +13,8 @@ export const SLIDE_TYPES = {
   STUDENT_POINTS: 'student_points',
   TRANSACTIONS: 'transactions',
   BIRTHDAYS: 'birthdays', 
-  ANNOUNCEMENTS: 'announcements'
+  ANNOUNCEMENTS: 'announcements',
+  ACTIVITY: 'activity'
 } as const
 
 // 学号前缀排序权重

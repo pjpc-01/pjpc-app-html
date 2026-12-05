@@ -215,6 +215,20 @@ class ApiService {
     }
   }
 
+  // 获取活动（含海报）—— 看板公开接口
+  async getActivities(center: string): Promise<ApiResponse<any[]>> {
+    const result = await this.fetchWithRetry<any>(
+      `/api/tv-board/data?resource=activities&center=${encodeURIComponent(center)}`,
+      {},
+      { timeout: 20000, retries: 1 }
+    )
+    if (result.success) {
+      const list = unwrapList(result.data)
+      return { success: true, data: Array.isArray(list) ? list : [] }
+    }
+    return { success: false, data: [], error: result.error }
+  }
+
   // 获取学生数据
   async getStudents(center: string): Promise<ApiResponse<any[]>> {
     

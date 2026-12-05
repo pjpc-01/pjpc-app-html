@@ -24,6 +24,7 @@ export function useOptimizedData(center: string) {
     students, 
     points, 
     transactions,
+    activities,
     ready, 
     lastUpdate, 
     isRealtime, 
@@ -47,6 +48,7 @@ export function useOptimizedData(center: string) {
     return STUDENTS_PER_PAGE.tv
   }, [isMobile, isTablet, isDesktop])
 
+  // 活动海报：跟学生/公告同一条数据管道拉（useTVBoardData），不自己另外发请求
   // 学生积分数据处理 - 使用安全数据
   const sortedStudents = useStudentPoints(safeStudents, safePoints, center)
   
@@ -56,7 +58,7 @@ export function useOptimizedData(center: string) {
   const monthBirthdays = useBirthdaySlides(safeStudents, center, safePoints)
 
   // 幻灯片数据处理 - 使用安全数据和优化的每页数量
-  const slides = useSlides(sortedStudents, monthBirthdays, safeAnnouncements, safeTransactions, studentsPerPage)
+  const slides = useSlides(sortedStudents, monthBirthdays, safeAnnouncements, safeTransactions, studentsPerPage, activities)
   
   // 调试信息
 
@@ -95,6 +97,7 @@ export function useOptimizedData(center: string) {
     sortedStudents,
     monthBirthdays,
     slides,
+    activities,
     studentsPerPage,
     
     // 统计信息
