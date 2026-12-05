@@ -130,14 +130,15 @@ export default function ParentDailyLogsPage() {
                     {log.nap && <span>{t("午睡")}</span>}
                   </div>
                 </div>
-                {log.photo ? (
+                {(Array.isArray(log.photo) ? log.photo : []).slice(0, 1).map((fname: string) => (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
-                    src={`/api/pocketbase-proxy/api/files/daily_logs/${log.id}/${log.photo}`}
+                    key={fname}
+                    src={`/api/pocketbase-proxy/api/files/daily_logs/${log.id}/${fname}`}
                     alt=""
                     className="h-16 w-16 shrink-0 rounded-lg object-cover ring-1 ring-neutral-200"
                   />
-                ) : null}
+                ))}
               </div>
             )
           })}

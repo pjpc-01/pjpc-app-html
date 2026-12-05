@@ -12,7 +12,7 @@ import { useLanguage } from "@/contexts/language-context"
  * 图例只画真实有的三类：公共假期、学校假期、活动。系统里没有「停课/封馆」分类，所以不画假的。
  */
 
-type Kind = "public" | "school" | "activity"
+type Kind = "public" | "school" | "closure" | "activity"
 type Row = { date: string; title: string; kind: Kind }
 
 const DOW = ["一", "二", "三", "四", "五", "六", "日"]
@@ -20,12 +20,14 @@ const DOW = ["一", "二", "三", "四", "五", "六", "日"]
 const DOT: Record<Kind, string> = {
   public: "bg-rose-500",
   school: "bg-amber-500",
+  closure: "bg-violet-500",
   activity: "bg-sky-500",
 }
 
 const TEXT: Record<Kind, string> = {
   public: "text-rose-600",
   school: "text-amber-600",
+  closure: "text-violet-600",
   activity: "text-sky-600",
 }
 
@@ -69,7 +71,7 @@ export default function ParentCalendarPage() {
           ? res.rows.map((x: any) => ({
               date: String(x.date || "").slice(0, 10),
               title: String(x.title || ""),
-              kind: (x.kind === "school" ? "school" : x.kind === "activity" ? "activity" : "public") as Kind,
+              kind: (["school", "closure", "activity"].includes(x.kind) ? x.kind : "public") as Kind,
             }))
           : []
         setRows(list)
@@ -150,7 +152,7 @@ export default function ParentCalendarPage() {
 
       {/* 图例 */}
       <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-neutral-500">
-        {([["public", t("公共假期")], ["school", t("学校假期")], ["activity", t("活动")]] as const).map(([k, label]) => (
+        {([["public", t("公共假期")], ["school", t("学校假期")], ["closure", t("中心停课")], ["activity", t("活动")]] as const).map(([k, label]) => (
           <span key={k} className="flex items-center gap-1.5">
             <span className={"h-2 w-2 rounded-full " + DOT[k]} />
             {label}

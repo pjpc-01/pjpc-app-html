@@ -41,7 +41,10 @@ export async function GET(request: NextRequest) {
       ...holidays.map((x: any) => ({
         date: String(x.date || '').slice(0, 10),
         title: String(x.name || ''),
-        kind: String(x.type || '') === 'school' ? 'school' : 'public',
+        kind:
+          String(x.type || '') === 'school' ? 'school'
+          : String(x.type || '') === 'closure' ? 'closure'
+          : 'public',
       })),
       ...acts.map((x: any) => ({
         date: String(x.date || '').slice(0, 10),
