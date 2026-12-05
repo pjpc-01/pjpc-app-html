@@ -79,34 +79,82 @@ onRecordAfterCreateSuccess((e) => {
 
     if (!sid) return;
 
-    // students.id → 登录账号
-    let uid = "";
+    const coll = app.findCollectionByNameOrId("notifications");
+    if (!coll) return;
+
+    // 收件人 = 学生本人（有账号的话）+ 所有家长账号。
+    // 以前只发 users.student_id 那一个，学生没账号（152 人里 124 个）就整条不发，
+    // 家长明明有账号却什么都收不到（2026-12-06）。
+    let studentUid = "";
     let urole = "";
     try {
       const us = app.findRecordsByFilter("users", "student_id = {:sid}", "", 1, 0, { sid: sid });
       if (us && us.length > 0) {
-        uid = String(us[0].id || "");
+        studentUid = String(us[0].id || "");
         urole = String(us[0].get("role") || "");
       }
     } catch (x2) {}
-    if (!uid) return; // 这学生没账号 → 不写
 
-    // 学生本人不需要财务通知（发票、收款）：这两类只给家长账号
-    if ((kind === "invoice" || kind === "payment") && urole === "student") return;
+    const parentUids = [];
+    try {
+      const links = app.findRecordsByFilter("student_parents", "studentId = {:sid}", "", 50, 0, { sid: sid });
+      for (let i = 0; i < (links || []).length; i++) {
+        const pid = String(links[i].get("parentId") || "");
+        if (!pid) continue;
+        let parent = null;
+        try { parent = app.findRecordById("parents", pid); } catch (x4) { continue; }
+        if (!parent) continue;
+        const emails = [];
+        const em = String(parent.get("email") || "").trim();
+        if (em) emails.push(em);
+        const digits = String(parent.get("phone") || "").replace(/\D/g, "");
+        if (digits) {
+          emails.push(digits + "@parent.pjpc");
+          if (digits.indexOf("60") === 0) emails.push("0" + digits.slice(2) + "@parent.pjpc");
+        }
+        const seen = {};
+        for (let k = 0; k < emails.length; k++) {
+          const e1 = emails[k];
+          if (seen[e1]) continue;
+          seen[e1] = 1;
+          let found = [];
+          try { found = app.findRecordsByFilter("users", "email = {:e}", "", 3, 0, { e: e1 }); } catch (x5) { found = []; }
+          for (let j = 0; j < (found || []).length; j++) {
+            const u = String(found[j].id || "");
+            if (u && parentUids.indexOf(u) === -1) parentUids.push(u);
+          }
+        }
+      }
+    } catch (x6) {}
 
-    const coll = app.findCollectionByNameOrId("notifications");
-    if (!coll) return;
-    const n = new Record(coll);
-    n.set("user", uid);
-    n.set("student", sid);
-    n.set("title", title.slice(0, 200));
-    n.set("body", body.slice(0, 1000));
-    n.set("kind", kind);
-    n.set("link", "");
-    n.set("read", false);
-    n.set("actor", "系统自动");
-    try { n.set("center", String(rec.get("center") || "")); } catch (x3) {}
-    app.save(n);
+    const parentLink =
+      kind === "invoice" || kind === "payment" ? "/parent/payments"
+        : kind === "grade" ? "/parent/grades"
+          : kind === "attendance" ? "/parent/attendance"
+            : "";
+
+    // 学生本人不需要财务通知（发票、收款）
+    const targets = [];
+    if (studentUid && !((kind === "invoice" || kind === "payment") && urole === "student")) {
+      targets.push({ uid: studentUid, link: "" });
+    }
+    for (let i = 0; i < parentUids.length; i++) targets.push({ uid: parentUids[i], link: parentLink });
+
+    for (let i = 0; i < targets.length; i++) {
+      try {
+        const n = new Record(coll);
+        n.set("user", targets[i].uid);
+        n.set("student", sid);
+        n.set("title", title.slice(0, 200));
+        n.set("body", body.slice(0, 1000));
+        n.set("kind", kind);
+        n.set("link", targets[i].link);
+        n.set("read", false);
+        n.set("actor", "系统自动");
+        try { n.set("center", String(rec.get("center") || "")); } catch (x3) {}
+        app.save(n);
+      } catch (x7) {}
+    }
   } catch (err) {
     // 通知失败不影响业务写入
   }
@@ -159,6 +207,60 @@ onRecordAfterUpdateSuccess((e) => {
     n.set("actor", String(rec.get("approved_by") || "老师"));
     try { n.set("center", String(rec.get("center") || "")); } catch (x3) {}
     app.save(n);
+
+    // 家长也要收到（2026-12-06）：家长账号的 users.student_id 是空的，绑定在
+    // student_parents(parentId/studentId)，家长资料在 parents(email / phone)。
+    // 以前只发 users.student_id，结果 124 个没账号的学生家长一条都收不到。
+    try {
+      const links = app.findRecordsByFilter("student_parents", "studentId = {:sid}", "", 50, 0, { sid: sid });
+      for (let i = 0; i < (links || []).length; i++) {
+        const pid = String(links[i].get("parentId") || "");
+        if (!pid) continue;
+        let parent = null;
+        try { parent = app.findRecordById("parents", pid); } catch (x4) { continue; }
+        if (!parent) continue;
+
+        const emails = [];
+        const em = String(parent.get("email") || "").trim();
+        if (em) emails.push(em);
+        const digits = String(parent.get("phone") || "").replace(/\D/g, "");
+        if (digits) {
+          emails.push(digits + "@parent.pjpc");
+          if (digits.indexOf("60") === 0) emails.push("0" + digits.slice(2) + "@parent.pjpc");
+        }
+        if (!emails.length) continue;
+
+        let uids = [];
+        try {
+          const seen = {};
+          for (let k = 0; k < emails.length; k++) {
+            const e1 = emails[k];
+            if (seen[e1]) continue;
+            seen[e1] = 1;
+            let found = [];
+            try { found = app.findRecordsByFilter("users", "email = {:e}", "", 3, 0, { e: e1 }); } catch (x5) { found = []; }
+            for (let j = 0; j < (found || []).length; j++) uids.push(String(found[j].id || ""));
+          }
+        } catch (x6) {}
+
+        for (let j = 0; j < uids.length; j++) {
+          const uidP = uids[j];
+          if (!uidP) continue;
+          try {
+            const np = new Record(coll);
+            np.set("user", uidP);
+            np.set("student", sid);
+            np.set("title", newStatus === "approved" ? "请假已批准" : "请假被驳回");
+            np.set("body", body.slice(0, 1000));
+            np.set("kind", "leave");
+            np.set("link", "/parent/leave");
+            np.set("read", false);
+            np.set("actor", String(rec.get("approved_by") || "老师"));
+            app.save(np);
+          } catch (x7) {}
+        }
+      }
+    } catch (x8) {}
   } catch (err) {
   }
   e.next();
