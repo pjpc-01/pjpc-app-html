@@ -42,12 +42,39 @@ export async function POST(request: NextRequest) {
     const dryRun = body.dryRun === true || request.nextUrl.searchParams.get('dryRun') === '1'
     const today = todayLocal()
 
+    const token = await getAdminToken()
+
+    // 公假 / 中心停课当天不扣缺勤（2026-12-07 修）
+    // 口径跟 /api/schedule/generate-monthly 一致：type='school'（学校假期）安亲班照常上课，
+    // 只有 public（公假）与 closure（中心临时停课）当天不算缺勤。
+    // 以前这里只跳周末，卫塞节这种落在周四的公假照样把没刷卡的学生判缺勤、扣分。
+    try {
+      const n = new Date()
+      n.setDate(n.getDate() + 1)
+      const tomorrow = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
+      // PB 日期字段用「= 某天」查永远 0 条，必须范围比较
+      const hres = await pbFetchRaw(
+        `/api/collections/public_holidays/records?perPage=50&filter=${encodeURIComponent(`date >= "${today} 00:00:00.000Z" && date < "${tomorrow} 00:00:00.000Z"`)}`,
+        { token }
+      ).then((r) => r.json())
+      const stops = (hres.items || []).filter((h: any) => (h.type || 'public') !== 'school')
+      if (stops.length) {
+        const kind = stops.some((h: any) => h.type === 'closure') ? '停课' : '公共假期'
+        return NextResponse.json({
+          success: true,
+          message: `今天是${kind}（${stops[0].name_zh || stops[0].name || ''}），不扣缺勤`,
+          absent: 0,
+        })
+      }
+    } catch (e) {
+      // 查假期失败不能把扣分整体停掉，按无假期继续
+      console.warn('[absent] 查假期失败，按无假期继续:', e)
+    }
+
     // 周末不扣分（安亲班周末不上课，缺勤不算）
     if (isWeekend(new Date())) {
       return NextResponse.json({ success: true, message: '周末不执行缺勤扣分', absent: 0 })
     }
-
-    const token = await getAdminToken()
 
     // 1. Get attendance settings
     const settingsRes = await pbFetchRaw(`/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center || 'default')}`, { token: token }).then(r => r.json())
