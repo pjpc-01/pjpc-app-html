@@ -4113,4 +4113,12 @@ export const ZH_TO_EN: Record<string, string> = {
   "待确认": "Pending confirmation",
   "加载中": "Loading",
   "新窗口打开": "Open in new tab",
+  "本月公假": "Public holidays this month",
+  "的公假（公假当天自动不排课）。增删请到「假期与停课」页，这里只读。": "'s holidays (no classes are scheduled on public holidays). Add or remove them on Holidays & Closures; this view is read-only.",
+  "假期只有一个入口：教务 → 学生 → 假期与停课。这里只看不改，免得两边各改一份。": "Holidays have a single entry point: Academics → Students → Holidays & Closures. This view is read-only so the data is kept in one place.",
+  "去「假期与停课」管理": "Manage in Holidays & Closures",
+  "这一天是{kind}（{name}），不能排活动": "This day is a {kind} ({name}); activities cannot be scheduled.",
+  "停课": "Closure",
+  "公假": "Public holiday",
+  "学期假": "School holiday",
 }

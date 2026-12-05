@@ -25,7 +25,10 @@ interface DashboardLayoutProps {
  * 在布局层统一拦一次 —— 页面级堆 67 份守卫是维护灾难。
  * 这一层只负责「没登录就回登录页」的体验；真正的权限边界仍在 API 的 requireRoles()。
  */
-const PUBLIC_PATHS = ["/login", "/install", "/student-kiosk", "/tv-board", "/claim-form"]
+// 免登录页：只有登录页、安装引导、学生打卡机、电视看板。
+// /claim-form 以前也在这里，导致「老师报销单」整页没有侧边栏和导航（2026-12-06 老板反馈）。
+// 那页本来就要登录才能取数据，所以从这个名单里拿掉。
+const PUBLIC_PATHS = ["/login", "/install", "/student-kiosk", "/tv-board"]
 
 function LoadingShell() {
   const { t } = useLanguage()

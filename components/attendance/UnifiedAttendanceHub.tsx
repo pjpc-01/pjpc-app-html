@@ -10,6 +10,8 @@ import {
   Loader2, GraduationCap, User, LogIn, LogOut, BarChart3, ChevronLeft, ChevronRight, CalendarDays, Download,
 } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
+import MonthGrid from "@/components/calendar/MonthGrid"
+import { monthCells, weekdayOf } from "@/lib/calendar-grid"
 import NfcTapReader from "./NfcTapReader"
 import { toLocalMonthKey } from "@/lib/utils"
 import { useTeachers } from "@/hooks/useTeachers"
@@ -694,67 +696,43 @@ function CalendarReport({ people = [], jumpTo = null }: { people?: { id: string;
             </div>
           </div>
 
-          {/* Calendar grid */}
-          <div className="border rounded-lg overflow-hidden">
-            {/* Weekday headers */}
-            <div className="grid grid-cols-7 bg-gray-50 border-b">
-              {["周日","周一","周二","周三","周四","周五","周六"].map((d, i) => (
-                <div key={d} className={`py-2 text-center text-xs font-semibold ${i === 0 || i === 6 ? "text-red-400" : "text-gray-500"}`}>{t(d)}</div>
-              ))}
-            </div>
-            {/* Days */}
-            <div className="grid grid-cols-7">
-              {Array.from({ length: firstDow }).map((_, i) => <div key={`e${i}`} className="bg-gray-50/50 border-r border-b border-gray-100" />)}
-              {Array.from({ length: daysInMonth }).map((_, i) => {
-                const day = i + 1
-                const dateStr = `${month}-${String(day).padStart(2, "0")}`
-                const data = calendar[dateStr]
-                const hasIn = data?.check_ins?.length > 0
-                const hasOut = data?.check_outs?.length > 0
-                const isToday = dateStr === todayStr
-                const isWeekend = (firstDow + i) % 7 === 0 || (firstDow + i) % 7 === 6
-                const isActive = selectedDay === dateStr
-
-                return (
-                  <button
-                    key={day}
-                    onClick={() => setSelectedDay(isActive ? null : dateStr)}
-                    className={`relative border-r border-b border-gray-100 p-1.5 min-h-[60px] text-left hover:bg-blue-50/50 transition-colors ${
-                      isWeekend ? "bg-gray-50/30" : "bg-white"
-                    } ${isToday ? "ring-2 ring-blue-400 ring-inset" : ""} ${
-                      isActive ? "bg-blue-50" : ""
-                    }`}
-                  >
-                    <span className={`text-xs font-semibold ${
-                      isToday ? "bg-blue-500 text-white w-5 h-5 rounded-full inline-flex items-center justify-center" :
-                      isWeekend ? "text-red-400" : "text-gray-600"
-                    }`}>{day}</span>
-
-                    {(hasIn || hasOut) && (
-                      <div className="mt-1 space-y-0.5">
-                        {hasIn && (
-                          <div className="flex items-center gap-1">
-                            <div className="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0" />
-                            <span className="text-[10px] text-green-600 font-medium leading-none">
-                              {data.check_ins.map(t => fmtDayTime(t)).join(", ")}
-                            </span>
-                          </div>
-                        )}
-                        {hasOut && (
-                          <div className="flex items-center gap-1">
-                            <div className="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />
-                            <span className="text-[10px] text-amber-600 font-medium leading-none">
-                              {data.check_outs.map(t => fmtDayTime(t)).join(", ")}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          {/* 日历网格：统一走 components/calendar/MonthGrid */}
+          <MonthGrid
+            cells={monthCells(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)}
+            today={todayStr}
+            selected={selectedDay}
+            onPick={(key) => setSelectedDay(selectedDay === key ? null : key)}
+            weekStartsOn={0}
+            cellClassName="min-h-[60px] bg-white"
+            dayClassName={(key) => (weekdayOf(key) === 7 || weekdayOf(key) === 6 ? "bg-gray-50/30" : "")}
+            dayNumberClassName={(key) => (weekdayOf(key) === 7 || weekdayOf(key) === 6 ? "text-red-400" : "text-gray-600")}
+            renderDay={(dateStr) => {
+              const data = calendar[dateStr]
+              const hasIn = (data?.check_ins?.length || 0) > 0
+              const hasOut = (data?.check_outs?.length || 0) > 0
+              if (!hasIn && !hasOut) return null
+              return (
+                <div className="mt-1 space-y-0.5">
+                  {hasIn && (
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0" />
+                      <span className="text-[10px] text-green-600 font-medium leading-none">
+                        {data.check_ins.map(t => fmtDayTime(t)).join(", ")}
+                      </span>
+                    </div>
+                  )}
+                  {hasOut && (
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />
+                      <span className="text-[10px] text-amber-600 font-medium leading-none">
+                        {data.check_outs.map(t => fmtDayTime(t)).join(", ")}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )
+            }}
+          />
 
           {/* Legend */}
           <div className="flex items-center gap-4 mt-3 text-[11px] text-gray-400">
