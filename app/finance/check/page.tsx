@@ -78,17 +78,20 @@ export default function FinanceCheckPage() {
   const [studentMsg, setStudentMsg] = useState("")
   const [credits, setCredits] = useState<CreditRow[]>([])
   const [creditTotal, setCreditTotal] = useState(0)
+  const [arrears, setArrears] = useState<any>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const qs = period ? `&period=${encodeURIComponent(period)}` : ""
-      const [s, d, m, cr] = await Promise.all([
+      const [s, d, m, cr, ar] = await Promise.all([
         fetch(`/api/finance-check?view=summary${qs}`, { cache: "no-store" }).then((r) => r.json()),
         fetch(`/api/finance-check?view=duplicates${qs}`, { cache: "no-store" }).then((r) => r.json()),
         fetch(`/api/finance-check?view=mismatch${qs}`, { cache: "no-store" }).then((r) => r.json()),
         fetch(`/api/finance-check?view=credits`, { cache: "no-store" }).then((r) => r.json()),
+        fetch(`/api/finance-check?view=arrears${qs}`, { cache: "no-store" }).then((r) => r.json()),
       ])
+      setArrears(ar?.success ? ar : null)
       setCredits(cr?.rows || [])
       setCreditTotal(cr?.unusedTotal || 0)
       if (s?.success) setSummary(s)
@@ -186,8 +189,12 @@ export default function FinanceCheckPage() {
           </Card>
         </div>
 
-        <Tabs defaultValue="duplicates">
+        <Tabs defaultValue="arrears">
           <TabsList>
+            <TabsTrigger value="arrears">
+              <AlertTriangle className="h-4 w-4 mr-1" />
+              {t("欠款（含上月）")} ({arrears?.count ?? 0})
+            </TabsTrigger>
             <TabsTrigger value="duplicates">
               <Copy className="h-4 w-4 mr-1" />
               {t("重复发票")} ({dups.length})
@@ -206,6 +213,74 @@ export default function FinanceCheckPage() {
               {t("待抵扣余额")} ({credits.filter((c) => c.status === "unused").length})
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="arrears" className="mt-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{t("欠款明细（含上月未付）")}</CardTitle>
+                <CardDescription>
+                  {t("按学生汇总还没付完的票；左边「上月」标记表示越期未付；右边是该学生可用的抵扣余额")}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {!arrears ? (
+                  <p className="text-sm text-gray-500">{t("加载中…")}</p>
+                ) : !arrears.rows?.length ? (
+                  <p className="text-sm text-gray-500">{t("全部收清了")}</p>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-4 mb-4 text-sm">
+                      <span>{t("欠款合计")} <b>{money(arrears.totalDue)}</b></span>
+                      <span className="text-amber-700">{t("其中越期")} <b>{money(arrears.overdueDue)}</b></span>
+                      <span className="text-emerald-700">{t("可用抵扣")} <b>{money(arrears.creditTotal)}</b></span>
+                      <span className="text-gray-500">{t("当前账期")} {arrears.current}</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead className="text-left text-gray-500 border-b">
+                          <tr>
+                            <th className="py-2 pr-3">{t("学生")}</th>
+                            <th className="py-2 pr-3">{t("学号")}</th>
+                            <th className="py-2 pr-3">{t("欠款")}</th>
+                            <th className="py-2 pr-3">{t("可用抵扣")}</th>
+                            <th className="py-2 pr-3">{t("发票明细")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {arrears.rows.map((r: any) => (
+                            <tr key={r.studentId} className="border-b last:border-0 align-top">
+                              <td className="py-2 pr-3">
+                                <div className="font-medium">{r.student}</div>
+                                {r.overdue ? (
+                                  <Badge className="mt-1 bg-amber-100 text-amber-800">{t("上月")} {r.oldestPeriod}</Badge>
+                                ) : null}
+                              </td>
+                              <td className="py-2 pr-3 text-gray-500">{r.studentNumber || "-"}</td>
+                              <td className="py-2 pr-3 font-medium">{money(r.due)}</td>
+                              <td className={`py-2 pr-3 ${r.credit > 0 ? "text-emerald-700" : "text-gray-400"}`}>
+                                {r.credit > 0 ? money(r.credit) : "-"}
+                              </td>
+                              <td className="py-2 pr-3 text-gray-600">
+                                {r.invoices.map((inv: any) => (
+                                  <div key={inv.number} className="whitespace-nowrap">
+                                    <span className="font-mono text-[11px]">{inv.number}</span>
+                                    <span className="mx-1 text-gray-400">·</span>
+                                    {inv.period}
+                                    <span className="mx-1 text-gray-400">·</span>
+                                    {money(inv.due)}
+                                  </div>
+                                ))}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           <TabsContent value="duplicates" className="mt-4">
             <Card>

@@ -1,98 +1,110 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useEffect, useState } from "react"
+import { ChevronLeft } from "lucide-react"
 import { useParentPortal } from "@/hooks/useParentPortal"
 import { useLanguage } from "@/contexts/language-context"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { AlertCircle, Bell, Megaphone, Calendar } from "lucide-react"
-import PageHelpButton from "@/components/help/PageHelpButton"
+
+/**
+ * 家长端通知（2026-12-05 改成一列消息，照 BEI BEI 那个样式）
+ *
+ * 以前：一张张卡片 + 大标题 + 说明文字，手机上又要滑很久。
+ * 现在：一行一条 —— 左边日期，右边标题 + 两行摘要；点开看全文，返回回到列表。
+ */
+
+type Ann = {
+  id: string
+  title?: string
+  content?: string
+  description?: string
+  date?: string
+  created?: string
+  priority?: string
+  centerName?: string
+}
 
 export default function ParentNotificationsPage() {
-  const { children, loading } = useParentPortal()
+  const { loading } = useParentPortal()
   const { t } = useLanguage()
-  const [announcements, setAnnouncements] = useState<any[]>([])
-  const [fetching, setFetching] = useState(false)
+  const [rows, setRows] = useState<Ann[]>([])
+  const [busy, setBusy] = useState(true)
+  const [open, setOpen] = useState<Ann | null>(null)
 
   useEffect(() => {
-    const fetchAnnouncements = async () => {
-      setFetching(true)
+    let alive = true
+    ;(async () => {
       try {
-        // 原写法直连 /collections/announcements（该集合不存在 → 404，家长永远看不到公告）
-        // 改为走既有 /api/announcements（读 activities，与 TV 看板同一数据源）
-        const res = await fetch(`/api/announcements?perPage=20&sort=-created`)
+        const res = await fetch(`/api/announcements?perPage=30&sort=-created`)
         const data = await res.json()
         const payload = data?.data || data
-        setAnnouncements(
+        const list: Ann[] =
           (payload && (payload.items || payload.data || payload.records)) || (Array.isArray(payload) ? payload : [])
-        )
-      } catch (e) {
-        console.error("Failed to fetch announcements:", e)
+        if (alive) setRows(list)
+      } catch {
+        if (alive) setRows([])
       } finally {
-        setFetching(false)
+        if (alive) setBusy(false)
       }
-    }
-    fetchAnnouncements()
+    })()
+    return () => { alive = false }
   }, [])
 
-  if (loading) {
+  const dt = (a: Ann) => String(a.date || a.created || "").slice(0, 10)
+
+  if (open) {
     return (
-      <div className="p-6 space-y-4">
-        <Skeleton className="h-8 w-48" />
-        {[1, 2, 3].map((i) => <Skeleton key={i} className="h-24 w-full" />)}
+      <div className="pt-3">
+        <button type="button" onClick={() => setOpen(null)} className="mb-3 flex items-center gap-1 text-[13px] text-neutral-500">
+          <ChevronLeft className="h-4 w-4" /> {t("返回")}
+        </button>
+        <div className="text-[17px] font-semibold leading-snug text-neutral-900">{open.title || t("公告")}</div>
+        <div className="mt-1 text-[12px] text-neutral-400">
+          {dt(open).slice(5).replace("-", "/")}
+          {open.centerName ? ` · ${open.centerName}` : ""}
+        </div>
+        <div className="mt-4 whitespace-pre-wrap text-[14px] leading-relaxed text-neutral-800">
+          {open.content || open.description || ""}
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
-      <div className="flex items-center gap-2">
-        <h1 className="text-2xl font-bold text-gray-900">{t("通知消息")}</h1>
-        <PageHelpButton title={t("通知消息")} description={t("来自安亲班的公告与通知")} />
-      </div>
-      <p className="text-gray-500">{t("来自安亲班的公告与通知")}</p>
+    <div className="pt-3">
+      <div className="text-[17px] font-semibold text-neutral-900">{t("通知")}</div>
 
-      {fetching ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
+      {loading || busy ? (
+        <div className="mt-4 space-y-3">
+          {[1, 2, 3, 4].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-neutral-200/50" />)}
         </div>
-      ) : announcements.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center py-12">
-            <Bell className="h-12 w-12 text-gray-300 mb-4" />
-            <p className="text-gray-500">{t("暂无通知消息")}</p>
-          </CardContent>
-        </Card>
+      ) : rows.length === 0 ? (
+        <div className="py-12 text-center text-[13px] text-neutral-400">{t("暂无通知消息")}</div>
       ) : (
-        <div className="space-y-3">
-          {announcements.map((ann) => (
-            <Card key={ann.id} className="hover:shadow-sm transition-shadow">
-              <CardContent className="p-4">
-                <div className="flex items-start gap-3">
-                  <div className="mt-1">
-                    <Megaphone className="h-5 w-5 text-amber-500" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="font-medium">{ann.title || t("公告")}</span>
-                      {ann.priority === "high" && (
-                        <Badge variant="destructive">{t("重要")}</Badge>
-                      )}
-                    </div>
-                    <p className="text-sm text-gray-600 whitespace-pre-wrap">
-                      {ann.content || ann.description || ""}
-                    </p>
-                    <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
-                      <Calendar className="h-3 w-3" />
-                      {new Date(ann.date || ann.created || Date.now()).toLocaleDateString("zh-CN")}
-                      {ann.centerId && <span>· {ann.centerName || ""}</span>}
-                    </div>
-                  </div>
+        <div className="mt-2 divide-y divide-neutral-100">
+          {rows.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => setOpen(a)}
+              className="flex w-full gap-3 py-3 text-left active:bg-neutral-50"
+            >
+              <div className="w-11 shrink-0 pt-0.5 text-[12.5px] tabular-nums text-neutral-400">
+                {dt(a) ? dt(a).slice(5).replace("-", "/") : "—"}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-[14px] font-medium text-neutral-900">{a.title || t("公告")}</span>
+                  {a.priority === "high" && (
+                    <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-[10.5px] text-rose-600">
+                      {t("重要")}
+                    </span>
+                  )}
                 </div>
-              </CardContent>
-            </Card>
+                <div className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-neutral-500">
+                  {(a.content || a.description || "").slice(0, 80)}
+                </div>
+              </div>
+            </button>
           ))}
         </div>
       )}

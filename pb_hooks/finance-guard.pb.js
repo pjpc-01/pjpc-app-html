@@ -141,6 +141,24 @@ onRecordUpdateRequest((e) => {
           const a = JSON.stringify(e.record.get("items") || []);
           if (b !== a) changed = "items";
         }
+        // 出口：把票面对齐「已经收到的钱」是允许的 ——
+        // 2026-12-04 院长的场景：11 月票写成 576（含杂费 180 + 折扣 44），家长实付 390，
+        // 票面要改成 390 才能跟收据对上。钱没多收也没少收，只是纸跟钱对齐。
+        // 反过来把票面改大（往家长身上多收）永远不许。
+        if (changed) {
+          try {
+            let paidSum = 0;
+            const prows = app.findRecordsByFilter(
+              "payments",
+              'invoiceId = "' + e.record.id + '" && deleted != true && status != "failed"',
+              "", 200, 0);
+            for (let i = 0; i < (prows ? prows.length : 0); i++) paidSum += Number(prows[i].getFloat("amount") || 0);
+            const nextTotal = Number(e.record.getFloat("totalAmount") || 0);
+            if (paidSum > 0.005 && Math.abs(nextTotal - paidSum) < 0.011) {
+              changed = "";
+            }
+          } catch (xPay) {}
+        }
         reason = "sent";
       }
     }
