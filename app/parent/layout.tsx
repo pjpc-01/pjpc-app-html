@@ -1,83 +1,164 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { Home, Users, GraduationCap, CreditCard, Bell, FileText } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { usePathname, useRouter } from "next/navigation"
+import { useState } from "react"
+import { Home, CreditCard, User, X, LogOut, FileText, CalendarDays, Bell, ClipboardList, ChevronRight } from "lucide-react"
+import { useParentPortal } from "@/hooks/useParentPortal"
+import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context";
 
-const NAV_ITEMS = [
+/**
+ * 家长端外壳（2026-12-05 简化）
+ *
+ * 以前的毛病：5 个 tab（首页/孩子/成绩/缴费/通知）+ 首页里又塞一堆按钮和 tab，同一件事三个入口。
+ * 现在：底栏只有 3 个（首页 / 缴费 / 我的），其余全收进「我的」抽屉。
+ * 手机优先，桌面居中。
+ */
+
+const TABS = [
   { href: "/parent/dashboard", label: "首页", icon: Home },
-  { href: "/parent/attendance", label: "孩子", icon: Users },
-  { href: "/parent/grades", label: "成绩", icon: GraduationCap },
   { href: "/parent/payments", label: "缴费", icon: CreditCard },
+  { href: "/parent/profile", label: "我的", icon: User },
+]
+
+const DRAWER_LINKS = [
+  { href: "/parent/attendance", label: "出勤", icon: CalendarDays },
+  { href: "/parent/grades", label: "成绩", icon: ClipboardList },
+  { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
+  { href: "/parent/leave", label: "请假", icon: ClipboardList },
   { href: "/parent/notifications", label: "通知", icon: Bell },
 ]
 
-const TITLES: Record<string, string> = {
-  "/parent/dashboard": "首页",
-  "/parent/attendance": "孩子",
-  "/parent/grades": "成绩",
-  "/parent/payments": "缴费",
-  "/parent/notifications": "通知",
-  "/parent/dailylogs": "每日日志",
-  "/parent/leave": "请假申请",
+function initials(name: string) {
+  const raw = String(name || "").trim()
+  if (!raw) return "·"
+  // 中文名取最后两个字（名），英文名取首尾首字母
+  if (/[\u4e00-\u9fa5]/.test(raw)) {
+    const han = raw.replace(/[^\u4e00-\u9fa5]/g, "")
+    return han.slice(-2)
+  }
+  const parts = raw.split(/\s+/).filter(Boolean)
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
 }
 
 export default function ParentLayout({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage();
   const pathname = usePathname()
-  const title = TITLES[pathname] || "家长门户"
+  const router = useRouter()
+  const { children: kids } = useParentPortal()
+  const { logout } = useAuth()
+  const [open, setOpen] = useState(false)
+
+  const kid = kids?.[0]
+  const active = (href: string) => pathname === href || pathname.startsWith(href + "/")
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* 顶部标题栏 */}
-      <header className="fixed top-0 left-0 right-0 z-40 bg-white/90 backdrop-blur-sm border-b border-gray-200">
-        <div className="h-12 flex items-center pl-10 lg:pl-4 pr-4 max-w-3xl mx-auto">
-          <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 text-indigo-600" />
-            <span className="font-semibold text-gray-900">{t("家长门户")}</span>
-            <span className="text-gray-300">/</span>
-            <span className="text-sm text-gray-600">{title}</span>
-          </div>
+    <div className="min-h-screen bg-[#faf9f6]">
+      {/* 顶栏：只有头像，点开抽屉 */}
+      <header className="sticky top-0 z-30 bg-[#faf9f6]/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-md items-center justify-between px-5">
+          <Link href="/parent/dashboard" className="text-[15px] font-medium text-neutral-900">
+            {t("家长门户")}
+          </Link>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label={t("打开菜单")}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[12px] font-semibold text-neutral-700 ring-1 ring-neutral-200"
+          >
+            {initials(kid?.name || "")}
+          </button>
         </div>
       </header>
 
-      {/* 内容区 — 为顶部栏和底部 Tab 栏留出空间 */}
-      <main className="pt-12 pb-28 sm:pb-32 max-w-3xl mx-auto">
-        {children}
-      </main>
+      <main className="mx-auto max-w-md px-5 pb-28 pt-1">{children}</main>
 
-      {/* 底部 Tab 栏 — 固定底部，5 项 */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-sm border-t border-gray-200">
-        <div className="mx-auto max-w-xl">
-          <div className="grid grid-cols-5">
-            {NAV_ITEMS.map((item) => {
-              const active =
-                pathname === item.href ||
-                (item.href === "/parent/attendance" && pathname === "/parent/dailylogs") ||
-                (item.href === "/parent/attendance" && pathname === "/parent/leave")
-              const Icon = item.icon
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] transition-colors",
-                    "pb-[calc(0.625rem+env(safe-area-inset-bottom))]",
-                    active
-                      ? "text-indigo-600"
-                      : "text-gray-500 hover:text-gray-800"
-                  )}
-                >
-                  <Icon className="h-5 w-5" />
-                  <span className="font-medium">{item.label}</span>
-                </Link>
-              )
-            })}
-          </div>
+      {/* 底部 3 项 */}
+      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-neutral-200/70 bg-white/95 backdrop-blur">
+        <div className="mx-auto grid max-w-md grid-cols-3">
+          {TABS.map((tab) => {
+            const Icon = tab.icon
+            const on = active(tab.href)
+            const isDrawerTab = tab.href === "/parent/profile"
+            const inner = (
+              <span
+                className={
+                  "flex flex-col items-center justify-center gap-1 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 text-[11px] " +
+                  (on ? "font-semibold text-neutral-900" : "text-neutral-400")
+                }
+              >
+                <Icon className="h-5 w-5" />
+                {tab.label}
+              </span>
+            )
+            return isDrawerTab ? (
+              <button key={tab.href} type="button" onClick={() => setOpen(true)}>
+                {inner}
+              </button>
+            ) : (
+              <Link key={tab.href} href={tab.href}>
+                {inner}
+              </Link>
+            )
+          })}
         </div>
       </nav>
+
+      {/* 抽屉 */}
+      {open && (
+        <div className="fixed inset-0 z-50">
+          <div className="absolute inset-0 bg-black/30" onClick={() => setOpen(false)} />
+          <div className="absolute left-0 top-0 h-full w-[78%] max-w-xs bg-white shadow-xl">
+            <div className="flex items-center justify-between px-5 pb-4 pt-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100 text-[13px] font-semibold text-neutral-700">
+                  {initials(kid?.name || "")}
+                </div>
+                <div>
+                  <div className="text-[15px] font-medium text-neutral-900">{kid?.name || "家长"}</div>
+                  <div className="text-[12px] text-neutral-500">{kid?.grade || ""}</div>
+                </div>
+              </div>
+              <button type="button" onClick={() => setOpen(false)} aria-label={t("关闭")}>
+                <X className="h-5 w-5 text-neutral-400" />
+              </button>
+            </div>
+
+            <div className="mt-2 border-t border-neutral-100">
+              {DRAWER_LINKS.map((l) => {
+                const Icon = l.icon
+                return (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    onClick={() => setOpen(false)}
+                    className="flex items-center justify-between px-5 py-3.5 text-[14px] text-neutral-800 active:bg-neutral-50"
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon className="h-4 w-4 text-neutral-400" />
+                      {l.label}
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-neutral-300" />
+                  </Link>
+                )
+              })}
+            </div>
+
+            <div className="mt-2 border-t border-neutral-100">
+              <button
+                type="button"
+                onClick={async () => { setOpen(false); await logout(); router.replace("/login") }}
+                className="flex w-full items-center gap-3 px-5 py-3.5 text-[14px] text-neutral-500"
+              >
+                <LogOut className="h-4 w-4" />
+                {t("退出登录")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -248,6 +248,14 @@ export const useInvoices = () => {
     await updateInvoice(invoiceId, { status })
   }, [updateInvoice])
 
+  // F-16：真把票发给家长之后要落库 —— 以前只把状态改成 issued，
+  // 全库 sent=true 一直是 0 张，等于「发没发过」系统完全不知道。
+  // 落 sent/sent_at 之后，库层守卫也会跟着把这张票的票号金额锁死（发出去就不能改）。
+  const markInvoiceSent = useCallback(async (invoiceId: string) => {
+    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+    await updateInvoice(invoiceId, { status: 'issued', sent: true, sent_at: today } as any)
+  }, [updateInvoice])
+
   const getFilteredInvoices = useCallback(() => {
     return invoices.filter(invoice => {
       // 排除已删除发票（软删除）
@@ -354,6 +362,7 @@ export const useInvoices = () => {
     restoreInvoice,
     permanentDeleteInvoice,
     updateInvoiceStatus,
+    markInvoiceSent,
     getFilteredInvoices,
     generateInvoiceFromStudentFees,
     generateInvoicesForAllStudents,

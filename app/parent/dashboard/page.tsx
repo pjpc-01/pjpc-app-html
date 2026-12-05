@@ -1,212 +1,76 @@
 "use client"
 
-import { formatGrade } from "@/lib/utils"
-import React, { useEffect, useState } from "react"
-import { useParentPortal } from "@/hooks/useParentPortal"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import {
-  Users,
-  GraduationCap,
-  School,
-  AlertCircle,
-  ChevronRight,
-  UserCheck,
-  CreditCard,
-  BarChart3,
-  BookOpen,
-  RefreshCw,
-} from "lucide-react"
-import { useLanguage } from "@/contexts/language-context"
 import Link from "next/link"
-import PageHelpButton from "@/components/help/PageHelpButton"
-import { pbEsc } from '@/lib/pb-filter'
+import React from "react"
+import { CreditCard, CalendarDays, ClipboardList, FileText, Bell, Hand, CalendarClock } from "lucide-react"
+import { useParentPortal } from "@/hooks/useParentPortal"
+import { formatGrade } from "@/lib/utils"
+import { useLanguage } from "@/contexts/language-context";
 
-function ChildCard({ child }: { child: any }) {
-  const { t } = useLanguage()
+/**
+ * 家长首页（2026-12-05 简化）
+ * 一句话问候 + 孩子身份 + 7 个方块。点进去各自一页，不放别的东西。
+ */
 
-  // 出勤率：原来这里写死 "95%"，家长看到的是假数字。
-  // 现在按最近 30 条真实签到算；没记录就显示 —（不是 0%，避免误会成都没来）。
-  const [rate, setRate] = useState<string>("—")
-  useEffect(() => {
-    let alive = true
-    fetch(
-      `/api/pocketbase-proxy/api/collections/student_attendance/records?perPage=30&sort=-date&filter=${encodeURIComponent(`student_id="${pbEsc(child.id)}"`)}`
-    )
-      .then((r) => r.json())
-      .then((d) => {
-        if (!alive) return
-        const rows: any[] = d?.items || []
-        if (!rows.length) { setRate("—"); return }
-        const present = rows.filter((x) => x.status === "present").length
-        setRate(`${Math.round((present / rows.length) * 100)}%`)
-      })
-      .catch(() => { if (alive) setRate("—") })
-    return () => { alive = false }
-  }, [child.id])
-  return (
-    <Card className="hover:shadow-md transition-shadow">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center">
-              <GraduationCap className="h-5 w-5 text-indigo-600" />
-            </div>
-            <div>
-              <CardTitle className="text-lg">{child.name}</CardTitle>
-              <CardDescription>
-                {formatGrade(child.grade)}
-                {child.school ? ` · ${child.school}` : ""}
-              </CardDescription>
-            </div>
-          </div>
-          <Badge variant={child.status === "active" ? "default" : "secondary"}>
-            {child.status === "active" ? "在读" : "已毕业"}
-          </Badge>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-          <QuickStat
-            icon={<UserCheck className="h-4 w-4" />}
-            label={t('attendance.present')}
-            value={rate}
-            color="text-green-600"
-          />
-          <QuickStat
-            icon={<BarChart3 className="h-4 w-4" />}
-            label={t('dashboard.grade')}
-            value="查看"
-            color="text-blue-600"
-          />
-          <QuickStat
-            icon={<CreditCard className="h-4 w-4" />}
-            label={t("缴费")}
-            value="查看"
-            color="text-amber-600"
-          />
-          <QuickStat
-            icon={<BookOpen className="h-4 w-4" />}
-            label={t('teacher.homework')}
-            value="查看"
-            color="text-purple-600"
-            href={`/parent/children/${child.id}/homework`}
-          />
-          <QuickStat
-            icon={<span className="text-lg">📓</span>}
-            label={t('dashboard.log')}
-            value="查看"
-            color="text-teal-600"
-            href={`/parent/dailylogs?child=${child.id}`}
-          />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/parent/dailylogs?child=${child.id}`}>
-              {t("每日日志")} <ChevronRight className="ml-1 h-3 w-3" />
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/parent/grades?child=${child.id}`}>
-              {t("成绩")} <ChevronRight className="ml-1 h-3 w-3" />
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/parent/attendance?child=${child.id}`}>
-              {t("出勤")} <ChevronRight className="ml-1 h-3 w-3" />
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/parent/payments?child=${child.id}`}>
-              {t("缴费")} <ChevronRight className="ml-1 h-3 w-3" />
-            </Link>
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
+const TILES = [
+  { href: "/parent/payments", label: "缴费", icon: CreditCard },
+  { href: "/parent/attendance", label: "出勤", icon: CalendarDays },
+  { href: "/parent/grades", label: "成绩", icon: ClipboardList },
+  { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
+  { href: "/parent/calendar", label: "日历", icon: CalendarClock },
+  { href: "/parent/notifications", label: "通知", icon: Bell },
+  { href: "/parent/leave", label: "请假", icon: Hand },
+]
 
-function QuickStat({ icon, label, value, color, href }: {
-  icon: React.ReactNode
-  label: string
-  value: string
-  color: string
-  href?: string
-}) {
-  const content = (
-    <div className="bg-gray-50 rounded-lg p-3 text-center hover:bg-gray-100 transition-colors cursor-pointer">
-      <div className={`flex justify-center mb-1 ${color}`}>{icon}</div>
-      <div className="text-xs text-gray-500">{label}</div>
-      <div className="text-sm font-semibold">{value}</div>
-    </div>
-  )
-
-  if (href) {
-    return <Link href={href}>{content}</Link>
-  }
-  return content
-}
-
-export default function ParentDashboardPage() {
+export default function ParentHomePage() {
   const { t } = useLanguage();
-  const { parentName, children, loading, error } = useParentPortal()
-
-  if (loading) {
-    return (
-      <div className="p-6 space-y-6">
-        <Skeleton className="h-8 w-48" />
-        <div className="grid gap-4">
-          {[1, 2].map((i) => (
-            <Skeleton key={i} className="h-48 w-full" />
-          ))}
-        </div>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="p-6">
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      </div>
-    )
-  }
+  const { children, loading, error } = useParentPortal()
+  const kid = children?.[0]
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-gray-900">
-              {parentName ? `${parentName}，您好 👋` : "家长门户"}
-            </h1>
-            <PageHelpButton title={t("家长门户")} description={t("查看孩子在安亲班的学习与生活情况")} />
+    <div className="pb-6">
+      {loading ? (
+        <div className="space-y-3 pt-4">
+          <div className="h-4 w-24 animate-pulse rounded bg-neutral-200/70" />
+          <div className="h-7 w-40 animate-pulse rounded bg-neutral-200/70" />
+          <div className="mt-6 grid grid-cols-3 gap-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-[86px] animate-pulse rounded-2xl bg-neutral-200/50" />
+            ))}
           </div>
-          <p className="text-gray-500 mt-1">{t("查看孩子在安亲班的学习与生活情况")}</p>
         </div>
-      </div>
-
-      {children.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <Users className="h-12 w-12 text-gray-300 mb-4" />
-            <p className="text-gray-500 text-lg mb-2">{t("暂无关联孩子")}</p>
-            <p className="text-gray-400 text-sm">{t("请联系管理员关联您的孩子")}</p>
-          </CardContent>
-        </Card>
+      ) : error ? (
+        <div className="pt-6 text-[14px] text-neutral-600">{error}</div>
       ) : (
-        <div className="grid gap-4">
-          {children.map((child) => (
-            <ChildCard key={child.id} child={child} />
-          ))}
-        </div>
+        <>
+          <div className="pt-4">
+            <div className="text-[14px] text-neutral-500">{t("您好")}</div>
+            <div className="mt-0.5 text-[22px] font-semibold tracking-tight text-neutral-900">
+              {kid?.name || "家长"}
+            </div>
+            <div className="mt-1 text-[12.5px] text-neutral-500">
+              {[formatGrade(kid?.grade || ""), kid?.school, kid?.status === "active" ? "在读" : ""]
+                .filter(Boolean)
+                .join(" · ")}
+            </div>
+          </div>
+
+          <div className="mt-6 grid grid-cols-3 gap-3">
+            {TILES.map((t) => {
+              const Icon = t.icon
+              return (
+                <Link
+                  key={t.href}
+                  href={t.href}
+                  className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white py-4 ring-1 ring-neutral-200/70 active:bg-neutral-50"
+                >
+                  <Icon className="h-6 w-6 text-neutral-700" strokeWidth={1.6} />
+                  <span className="text-[12.5px] text-neutral-800">{t.label}</span>
+                </Link>
+              )
+            })}
+          </div>
+        </>
       )}
     </div>
   )

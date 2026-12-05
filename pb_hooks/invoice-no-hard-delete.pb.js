@@ -52,6 +52,25 @@ onRecordDeleteRequest((e) => {
     // 取不到请求信息 → 当作普通删除，继续走下面的软删
   }
 
+  // 2026-12-04：收过钱的票，连软删都不许 —— 钱会变成挂在一张看不见的票上。
+  // 和「已收款不能作废」是同一条道理，删除 = 更彻底的作废。
+  if (col === "invoices") {
+    let paid = 0;
+    try {
+      const app2 = e.app || $app;
+      const rows = app2.findRecordsByFilter(
+        "payments",
+        'invoiceId = "' + e.record.id + '" && deleted != true && status != "failed"',
+        "", 200, 0);
+      for (let i = 0; i < (rows ? rows.length : 0); i++) paid += Number(rows[i].getFloat("amount") || 0);
+    } catch (xP) { paid = 0; }
+    if (paid > 0.005) {
+      throw new BadRequestError(
+        "这张票已经收过 RM" + paid.toFixed(2) + "，不能删除（软删也不许）—— 删了这笔钱就挂在一张看不见的票上。" +
+        "要退掉这张票：先把这笔钱转成下期抵扣或走退款登记，再来作废。");
+    }
+  }
+
   let ok = false;
   try {
     const app = e.app || $app;

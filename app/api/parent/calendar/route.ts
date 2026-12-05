@@ -1,0 +1,58 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { requireRoles } from '@/lib/api-auth'
+import { getAdminToken } from '@/lib/pb-admin-token'
+import { pbFetchRaw } from '@/lib/pb-fetch'
+
+/**
+ * GET /api/parent/calendar
+ *
+ * 家长端日历的数据出口。
+ * 为什么要服务端代取：public_holidays / activities 两个集合的读取规则只开给管理员，
+ * 家长 token 直接查是 403（2026-12-05 实测），页面就会永远显示「还没有排期」。
+ * 这里用管理员 token 取，只回「日期 + 名称 + 类型」三样，不带任何内部字段。
+ */
+export async function GET(request: NextRequest) {
+  const gate = await requireRoles(request, ['parent'])
+  if ('error' in gate) return gate.error
+
+  try {
+    const token = await getAdminToken()
+    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+    const from = new Date(Date.now() + 8 * 3600 * 1000 - 30 * 86400_000).toISOString().slice(0, 10)
+
+    const holidaysRes = await pbFetchRaw(
+      `/api/collections/public_holidays/records?perPage=300&sort=date&filter=${encodeURIComponent(
+        `date>="${from}"`
+      )}`,
+      { token }
+    )
+    const actsRes = await pbFetchRaw(
+      `/api/collections/activities/records?perPage=100&sort=-date&filter=${encodeURIComponent(
+        `date>="${from}"`
+      )}`,
+      { token }
+    )
+
+    const holidays = holidaysRes.ok ? (await holidaysRes.json())?.items || [] : []
+    const acts = actsRes.ok ? (await actsRes.json())?.items || [] : []
+
+    const rows = [
+      ...holidays.map((x: any) => ({
+        date: String(x.date || '').slice(0, 10),
+        title: String(x.name || ''),
+        kind: '假期',
+      })),
+      ...acts.map((x: any) => ({
+        date: String(x.date || '').slice(0, 10),
+        title: String(x.title || ''),
+        kind: '活动',
+      })),
+    ]
+      .filter((r) => r.date && r.title && r.date >= today)
+      .sort((a, b) => (a.date < b.date ? -1 : 1))
+
+    return NextResponse.json({ success: true, rows })
+  } catch (e: any) {
+    return NextResponse.json({ success: false, error: String(e?.message || e) }, { status: 500 })
+  }
+}
