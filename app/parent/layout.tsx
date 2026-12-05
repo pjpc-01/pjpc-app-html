@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
 import { Home, CreditCard, User, X, LogOut, FileText, CalendarDays, Bell, ClipboardList, ChevronRight } from "lucide-react"
-import { useParentPortal } from "@/hooks/useParentPortal"
+import { useParentChild } from "@/hooks/useParentChild"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context";
 
@@ -23,6 +23,7 @@ const TABS = [
 ]
 
 const DRAWER_LINKS = [
+  { href: "/parent/profile", label: "学生资料", icon: User },
   { href: "/parent/attendance", label: "出勤", icon: CalendarDays },
   { href: "/parent/grades", label: "成绩", icon: ClipboardList },
   { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
@@ -47,11 +48,10 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   const { t } = useLanguage();
   const pathname = usePathname()
   const router = useRouter()
-  const { children: kids } = useParentPortal()
+  const { kid } = useParentChild()
   const { logout } = useAuth()
   const [open, setOpen] = useState(false)
 
-  const kid = kids?.[0]
   const active = (href: string) => pathname === href || pathname.startsWith(href + "/")
 
   return (

@@ -1,7 +1,8 @@
 "use client"
 
 import React from "react"
-import { useParentPortal } from "@/hooks/useParentPortal"
+import { useParentChild } from "@/hooks/useParentChild"
+import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useStudentDailyLogs, MEAL_LABELS, MOOD_LABELS } from "@/hooks/useDailyLogs"
 import { useLanguage } from "@/contexts/language-context"
 
@@ -12,33 +13,15 @@ import { useLanguage } from "@/contexts/language-context"
  */
 
 export default function ParentDailyLogsPage() {
-  const { children, loading } = useParentPortal()
+  const { kids, kid, select, multi, loading } = useParentChild()
   const { t } = useLanguage()
-  const [pick, setPick] = React.useState<string>("")
-  const kid = children.find((c) => c.id === pick) || children[0]
   const { logs, loading: logBusy } = useStudentDailyLogs(kid?.id, 30)
 
   return (
     <div className="pt-3">
       <div className="text-[17px] font-semibold text-neutral-900">{t("每日日志")}</div>
 
-      {children.length > 1 && (
-        <div className="mt-2 flex gap-2 overflow-x-auto">
-          {children.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setPick(c.id)}
-              className={
-                "shrink-0 rounded-full px-3 py-1 text-[12px] " +
-                (kid?.id === c.id ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")
-              }
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
-      )}
+      {multi && <ChildSwitcher kids={kids} current={kid?.id} onSelect={select} />}
 
       {loading || logBusy ? (
         <div className="mt-4 space-y-3">

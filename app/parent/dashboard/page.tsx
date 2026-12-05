@@ -3,13 +3,15 @@
 import Link from "next/link"
 import React from "react"
 import { CreditCard, CalendarDays, ClipboardList, FileText, Bell, Hand, CalendarClock } from "lucide-react"
-import { useParentPortal } from "@/hooks/useParentPortal"
+import { useParentChild } from "@/hooks/useParentChild"
+import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
+import { useLanguage } from "@/contexts/language-context"
 import { formatGrade } from "@/lib/utils"
-import { useLanguage } from "@/contexts/language-context";
 
 /**
- * 家长首页（2026-12-05 简化）
- * 一句话问候 + 孩子身份 + 7 个方块。点进去各自一页，不放别的东西。
+ * 家长首页（2026-12-05）
+ * 您好 + 当前孩子 + 切换条（多孩子才出现）+ 7 个方块。
+ * 库里 65 个家长有 2 个以上孩子，切换条选的孩子在所有页面通用（存 localStorage）。
  */
 
 const TILES = [
@@ -23,9 +25,8 @@ const TILES = [
 ]
 
 export default function ParentHomePage() {
-  const { t } = useLanguage();
-  const { children, loading, error } = useParentPortal()
-  const kid = children?.[0]
+  const { kids, kid, select, multi, loading, error } = useParentChild()
+  const { t } = useLanguage()
 
   return (
     <div className="pb-6">
@@ -46,7 +47,7 @@ export default function ParentHomePage() {
           <div className="pt-4">
             <div className="text-[14px] text-neutral-500">{t("您好")}</div>
             <div className="mt-0.5 text-[22px] font-semibold tracking-tight text-neutral-900">
-              {kid?.name || "家长"}
+              {kid?.name || t("家长")}
             </div>
             <div className="mt-1 text-[12.5px] text-neutral-500">
               {[formatGrade(kid?.grade || ""), kid?.school, kid?.status === "active" ? "在读" : ""]
@@ -55,17 +56,19 @@ export default function ParentHomePage() {
             </div>
           </div>
 
+          {multi && <ChildSwitcher kids={kids} current={kid?.id} onSelect={select} />}
+
           <div className="mt-6 grid grid-cols-3 gap-3">
-            {TILES.map((t) => {
-              const Icon = t.icon
+            {TILES.map((x) => {
+              const Icon = x.icon
               return (
                 <Link
-                  key={t.href}
-                  href={t.href}
+                  key={x.href}
+                  href={x.href}
                   className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white py-4 ring-1 ring-neutral-200/70 active:bg-neutral-50"
                 >
                   <Icon className="h-6 w-6 text-neutral-700" strokeWidth={1.6} />
-                  <span className="text-[12.5px] text-neutral-800">{t.label}</span>
+                  <span className="text-[12.5px] text-neutral-800">{t(x.label)}</span>
                 </Link>
               )
             })}

@@ -1,7 +1,8 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { useParentPortal } from "@/hooks/useParentPortal"
+import { useParentChild } from "@/hooks/useParentChild"
+import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
 import { pbEsc } from "@/lib/pb-filter"
 
@@ -30,12 +31,12 @@ const LABEL: Record<string, string> = {
 }
 
 export default function ParentAttendancePage() {
-  const { children, loading } = useParentPortal()
+  const { kids, kid, select, multi, loading } = useParentChild()
   const { t } = useLanguage()
   const [rows, setRows] = useState<Row[]>([])
   const [busy, setBusy] = useState(true)
 
-  const ids = children.map((c) => c.id)
+  const ids = kid ? [kid.id] : []
   const key = ids.join(",")
 
   useEffect(() => {
@@ -66,6 +67,7 @@ export default function ParentAttendancePage() {
   return (
     <div className="pt-3">
       <div className="text-[17px] font-semibold text-neutral-900">{t("出勤")}</div>
+      {multi && <ChildSwitcher kids={kids} current={kid?.id} onSelect={select} />}
 
       {loading || busy ? (
         <div className="mt-4 space-y-3">
