@@ -1681,15 +1681,17 @@ export const defaultInvoiceDates = (base = new Date()) => ({
 
 ---
 
+> 家长端 / 学生端差距清单 → `PARENT-PORTAL-GAP.md`（2026-12-05 建）
+
 ## UX 专项检测（2026-10-08 新增脚本 scripts/ux-back-filter.mjs）
 
 用户反馈：pjpcapp 的 UX 有两个毛病 —— ① 点进 item 后按 Back 直接弹回首页；② 列表页的 filter 进去再出来被重置。
 已做自动化检测脚本 `scripts/ux-back-filter.mjs`（只读）。第一轮结果：
 
 - [x] `/student-reports`  → Back ✔ 回到列表 | Filter ✔ 保留  | **正常**
-- [ ] `/homework`        → Back ✔ | Filter **✘ 被清空**  | 待修
-- [ ] `/inventory`       → Back ✔ | Filter **✘ 被清空**  | 待修
-- [ ] 其余 12 页（学生列表/教师列表/学生费用/发票/付款/支出/薪资/积分/资源库/成绩/教学评估/每日日志）
+- [x] `/homework`        → Back ✔ | Filter **✘ 被清空**  | **2026-10-21 复核已正常**（见下方 v2 结果，这行留着做记录）
+- [x] `/inventory`       → Back ✔ | Filter **✘ 被清空**  | **2026-10-21 复核已正常**（同上）
+- [x] 其余 12 页（学生列表/教师列表/学生费用/发票/付款/支出/薪资/积分/资源库/成绩/教学评估/每日日志）
       → item 是**弹窗**（不换 URL），Back 测不到；filter 需改成「开弹窗→关掉→看 filter」才能覆盖
 
 **下一步**：脚本加「开弹窗→关闭→检查 filter」的流程，把 12 页也覆盖；再按结果修页面（filter 保留 = 用 URL query 存筛选状态 或 提升 state）。
@@ -1720,12 +1722,13 @@ export const defaultInvoiceDates = (base = new Date()) => ({
 **已完成**：`lib/use-persisted-filter.ts` —— sessionStorage 持久化筛选值的 hook，每页接入只需把 `useState("")` 换成 `usePersistedFilter("<唯一key>")`。
 
 **待办（6 个页面，逐页做：定位筛选组件 → 换 hook → build → 实测 → 才提交）**
-- [ ] `/student-management` 学生列表 —— 搜索框**不在** page.tsx；候选 `components/teacher/SmartStudentSelector.tsx`（它的 placeholder「搜索学生姓名、学号、家长...」与实测一致，但**全库没有别的文件引用它**，疑似死组件 → 要确认列表真正的搜索组件在哪）
-- [ ] `/finance/invoices` 发票管理 —— 搜索组件 `app/components/finance/invoice-management/InvoiceByStudent.tsx:122`
-- [ ] `/finance/payments` 付款和收据 —— 候选 `app/components/finance/PaymentManagement.tsx:411`
-- [ ] `/finance/payroll` 薪资管理 —— 关弹窗后筛选控件整个消失（最严重，需先查是重挂载还是条件渲染）
-- [ ] `/homework` 作业管理 —— 跳页后清空
-- [ ] `/inventory` 库存管理 —— 跳页后清空
+**这一批 2026-10-21 全部复核完成，结论在上一节，下面 6 行留作原始记录（不要再看成待办）**：
+- [x] `/student-management` 学生列表 —— 已正常（10-21 实测：输入「林」50→6 行，开条目再关，搜索值保留）
+- [x] `/finance/invoices` 发票管理 —— 已正常（15→12 行，关掉后保留）
+- [x] `/finance/payments` 付款和收据 —— 已正常（同上）
+- [x] `/finance/payroll` 薪资管理 —— 已修（补了年份/月份/状态/教师/清除筛选，持久化；接口补 status）
+- [x] `/homework` 作业管理 —— 已正常（早已用 usePersistedState）
+- [x] `/inventory` 库存管理 —— 已正常（同上）
 
 **每页验收**：改完跑 `node verify-backbtn.mjs` 同类探针或手动：设筛选 → 开 item → 关 → 筛选仍在。
 
