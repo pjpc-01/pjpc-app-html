@@ -3,7 +3,7 @@
 import React, { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { useParentPortal } from "@/hooks/useParentPortal"
+import { useParentChild } from "@/hooks/useParentChild"
 import { useLanguage } from "@/contexts/language-context"
 
 /**
@@ -31,17 +31,17 @@ function days(a: string, b: string) {
 }
 
 export default function ParentLeavePage() {
-  const { children, loading } = useParentPortal()
+  const { kids, kid: current, loading } = useParentChild()
   const { t } = useLanguage()
   const router = useRouter()
-  const [kid, setKid] = useState("")
+  const [pickId, setPickId] = useState("")
   const [type, setType] = useState("sick")
   const [start, setStart] = useState(todayStr())
   const [end, setEnd] = useState(todayStr())
   const [reason, setReason] = useState("")
   const [busy, setBusy] = useState(false)
 
-  const studentId = kid || children[0]?.id || ""
+  const studentId = pickId || current?.id || ""
   const total = days(start, end)
 
   const submit = async () => {
@@ -87,11 +87,11 @@ export default function ParentLeavePage() {
         <div>
           <div className="text-[12px] text-neutral-500">{t("孩子")}</div>
           <div className="mt-1.5 flex flex-wrap gap-2">
-            {children.map((c) => (
+            {kids.map((c) => (
               <button
                 key={c.id}
                 type="button"
-                onClick={() => setKid(c.id)}
+                onClick={() => setPickId(c.id)}
                 className={
                   "rounded-full px-3 py-1.5 text-[12.5px] " +
                   (studentId === c.id ? "bg-neutral-900 text-white" : "bg-white text-neutral-700 ring-1 ring-neutral-200")

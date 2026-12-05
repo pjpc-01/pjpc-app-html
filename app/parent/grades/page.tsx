@@ -1,7 +1,8 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { useParentPortal } from "@/hooks/useParentPortal"
+import { useParentChild } from "@/hooks/useParentChild"
+import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useGrades, GradeRecord } from "@/hooks/useGrades"
 import { useLanguage } from "@/contexts/language-context"
 
@@ -20,13 +21,13 @@ const TERM: Record<string, string> = {
 }
 
 export default function ParentGradesPage() {
-  const { children, loading, error } = useParentPortal()
+  const { kids, kid, select, multi, loading, error } = useParentChild()
   const { getStudentGrades } = useGrades()
   const { t } = useLanguage()
   const [map, setMap] = useState<Record<string, GradeRecord[]>>({})
   const [busy, setBusy] = useState(true)
 
-  const ids = children.map((c) => c.id)
+  const ids = kid ? [kid.id] : []
   const key = ids.join(",")
 
   useEffect(() => {
@@ -35,7 +36,7 @@ export default function ParentGradesPage() {
     ;(async () => {
       try {
         const out: Record<string, GradeRecord[]> = {}
-        for (const c of children) out[c.id] = await getStudentGrades(c.id)
+        for (const id of ids) out[id] = await getStudentGrades(id)
         if (alive) setMap(out)
       } finally {
         if (alive) setBusy(false)
@@ -50,6 +51,7 @@ export default function ParentGradesPage() {
   return (
     <div className="pt-3">
       <div className="text-[17px] font-semibold text-neutral-900">{t("成绩")}</div>
+      {multi && <ChildSwitcher kids={kids} current={kid?.id} onSelect={select} />}
 
       {loading || busy ? (
         <div className="mt-4 space-y-3">
