@@ -25,7 +25,7 @@ export interface ClaimCompanyInfo {
  * 以前这里是写死的（温馨小屋 / 地址 / 电话 / 邮箱），换客户就得改代码；
  * 现在由调用方从 company_profile 传入，没传就留空，不再硬编码。
  */
-export function generateClaimFormHTML(c: ClaimForm, company: ClaimCompanyInfo = {}): string {
+export function generateClaimFormHTML(c: ClaimForm, company: ClaimCompanyInfo = {}, pdfPages: Record<string, string[]> = {}): string {
   const co = {
     name: (company.name || '').trim(),
     name_en: (company.name_en || '').trim(),
@@ -55,7 +55,8 @@ export function generateClaimFormHTML(c: ClaimForm, company: ClaimCompanyInfo = 
   const total = (typeof c.total === 'number' ? c.total : 0).toFixed(2)
   const status = CLAIM_STATUS_TEXT[c.status] || c.status
 
-  // 收据附件：图片直接嵌入打印页，PDF 留链接
+  // 收据附件：图片直接嵌入打印页；PDF 由调用方用 pdf.js 转成图片再传进来（pdfPages），
+  // 转不了才退回链接，避免「只看到照片，PDF 看不见」。
   // 用绝对网址，否则 iframe(srcDoc) 里相对路径抓不到图
   const receipts = (Array.isArray((c as any).receipts) ? (c as any).receipts : []) as string[]
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
@@ -65,9 +66,14 @@ export function generateClaimFormHTML(c: ClaimForm, company: ClaimCompanyInfo = 
       ${receipts.map((fn, i) => {
         const url = `${origin}/api/pocketbase-proxy/api/files/claim_forms/${c.id}/${encodeURIComponent(fn)}`
         const isPdf = /\.pdf$/i.test(fn)
-        return isPdf
-          ? `<div class="rc"><div class="rcn">收据 ${i + 1}（PDF）</div><a href="${url}" style="font-size:9px;word-break:break-all;color:#1e40af;">${esc(fn)}</a></div>`
-          : `<div class="rc"><img src="${url}" alt="receipt ${i + 1}"><div class="rcn">收据 ${i + 1}</div></div>`
+        if (isPdf) {
+          const pages = pdfPages[fn] || []
+          if (pages.length) {
+            return pages.map((src, p) => `<div class="rc rcPdf"><img src="${src}" alt="receipt ${i + 1} p${p + 1}"><div class="rcn">收据 ${i + 1}（PDF）第 ${p + 1}/${pages.length} 页</div></div>`).join('')
+          }
+          return `<div class="rc rcPdf"><div class="rcn">收据 ${i + 1}（PDF）— 预览转换失败，请点下列链接查看</div><a href="${url}" style="font-size:9px;word-break:break-all;color:#1e40af;">${esc(fn)}</a></div>`
+        }
+        return `<div class="rc"><img src="${url}" alt="receipt ${i + 1}"><div class="rcn">收据 ${i + 1}</div></div>`
       }).join('')}
     </div>`
 
@@ -96,6 +102,8 @@ export function generateClaimFormHTML(c: ClaimForm, company: ClaimCompanyInfo = 
     .rcs{display:flex;flex-wrap:wrap;gap:8px;}
     .rc{width:48%;border:1px solid #8b98b8;padding:4px;text-align:center;page-break-inside:avoid;}
     .rc img{width:100%;max-height:230px;object-fit:contain;display:block;}
+    .rcPdf{width:100%;}
+    .rcPdf img{max-height:none;}
     .rcn{font-size:8px;color:#5a606b;margin-top:2px;}
   </style></head><body>
     <div class="head">
