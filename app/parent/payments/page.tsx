@@ -24,6 +24,8 @@ type Inv = {
   dueDate?: string
   totalAmount?: number
   status?: string
+  notes?: string
+  items?: { name: string; amount: number; quantity?: number; unitPrice?: number }[]
 }
 
 type Pay = { id: string; invoiceId?: string; amount?: number; date?: string; voucher_no?: string }
@@ -46,6 +48,7 @@ export default function ParentPaymentsPage() {
   const [pays, setPays] = useState<Pay[]>([])
   const [busy, setBusy] = useState(true)
   const [statement, setStatement] = useState(false)
+  const [detail, setDetail] = useState<Inv | null>(null)
 
   const ids = all && multi ? kids.map((k) => k.id) : kid ? [kid.id] : []
   const key = ids.join(",")
@@ -142,6 +145,89 @@ export default function ParentPaymentsPage() {
 
   const shown = invoices
 
+  if (detail) {
+    const total = Number(detail.totalAmount || 0)
+    const paid = paidBy[detail.id] || 0
+    const due = Math.max(0, total - paid)
+    const items = detail.items || []
+    const paidRows = pays
+      .filter((x) => x.invoiceId === detail.id)
+      .sort((a, b) => (String(a.date || "") < String(b.date || "") ? -1 : 1))
+    const statusText =
+      detail.status === "paid" ? t("已付款") : detail.status === "partially_paid" ? t("部分付款") : t("待付款")
+
+    return (
+      <div className="pt-3">
+        <button type="button" onClick={() => setDetail(null)} className="mb-3 flex items-center gap-1 text-[13px] text-neutral-500">
+          <ChevronLeft className="h-4 w-4" /> {t("返回")}
+        </button>
+
+        <div className="text-[17px] font-semibold text-neutral-900">{t("账单详情")}</div>
+        <div className="mt-1 text-[12px] text-neutral-500">
+          {detail.period || ""} · {detail.invoiceNumber}
+          {all && multi ? ` · ${nameOf[detail.studentId]}` : ""}
+        </div>
+
+        <div className="mt-3 flex gap-2 text-[11.5px] text-neutral-500">
+          <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-neutral-200">
+            {t("开票")} {String(detail.issueDate || "").slice(5).replace("-", "/") || "—"}
+          </span>
+          <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-neutral-200">
+            {t("到期")} {String(detail.dueDate || "").slice(5).replace("-", "/") || "—"}
+          </span>
+          <span className={"rounded-full px-2.5 py-1 ring-1 " + (detail.status === "paid" ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-amber-50 text-amber-700 ring-amber-200")}>
+            {statusText}
+          </span>
+        </div>
+
+        <div className="mt-5 text-[12px] font-medium text-neutral-400">{t("明细")}</div>
+        <div className="mt-1 divide-y divide-neutral-100">
+          {items.map((it, idx) => (
+            <div key={idx} className="flex items-baseline justify-between py-2.5 text-[13px]">
+              <span className="min-w-0 flex-1 pr-3 text-neutral-900">
+                {it.name}
+                {Number(it.quantity || 1) > 1 ? ` × ${it.quantity}` : ""}
+              </span>
+              <span className={"shrink-0 tabular-nums " + (Number(it.amount) < 0 ? "text-emerald-700" : "text-neutral-900")}>
+                {Number(it.amount) < 0 ? `−${money(Math.abs(Number(it.amount)))}` : money(Number(it.amount))}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-1 flex items-baseline justify-between border-t border-neutral-200 py-3 text-[14px]">
+          <span className="text-neutral-600">{t("合计")}</span>
+          <span className="font-semibold tabular-nums text-neutral-900">RM {money(total)}</span>
+        </div>
+
+        <div className="mt-4 flex items-baseline justify-between">
+          <span className="text-[13px] text-neutral-600">{t("已付")}</span>
+          <span className="tabular-nums text-neutral-900">RM {money(paid)}</span>
+        </div>
+
+        {paidRows.length > 0 && (
+          <div className="mt-1 divide-y divide-neutral-100">
+            {paidRows.map((x) => (
+              <div key={x.id} className="flex items-baseline justify-between py-2 text-[12px] text-neutral-500">
+                <span>{String(x.date || "").slice(5).replace("-", "/")}{x.voucher_no ? ` · ${x.voucher_no}` : ""}</span>
+                <span className="tabular-nums">RM {money(Number(x.amount || 0))}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-3 flex items-baseline justify-between rounded-2xl bg-white px-4 py-3 ring-1 ring-neutral-200/70">
+          <span className="text-[13px] text-neutral-600">{t("还欠")}</span>
+          <span className={"text-[17px] font-semibold tabular-nums " + (due > 0 ? "text-neutral-900" : "text-emerald-700")}>
+            RM {money(due)}
+          </span>
+        </div>
+
+        {detail.notes ? <div className="mt-3 text-[12px] text-neutral-500">{detail.notes}</div> : null}
+      </div>
+    )
+  }
+
   if (statement) {
     return (
       <div className="pt-3">
@@ -231,7 +317,12 @@ export default function ParentPaymentsPage() {
             const st =
               i.status === "paid" ? t("已付款") : i.status === "partially_paid" ? t("部分付款") : t("待付款")
             return (
-              <div key={i.id} className="py-3.5">
+              <button
+                key={i.id}
+                type="button"
+                onClick={() => setDetail(i)}
+                className="block w-full py-3.5 text-left active:bg-neutral-50"
+              >
                 <div className="flex items-baseline justify-between">
                   <div className="text-[13.5px] font-medium text-neutral-900">
                     {all && multi ? `${nameOf[i.studentId]} · ` : ""}{i.period || "—"}
@@ -249,7 +340,7 @@ export default function ParentPaymentsPage() {
                     {t("已付")} {money(paid)} · {t("还欠")} {money(due)}
                   </div>
                 )}
-              </div>
+              </button>
             )
           })}
         </div>

@@ -23,6 +23,7 @@ const TABS = [
 ]
 
 const DRAWER_LINKS = [
+  { href: "/parent/profile", label: "学生资料", icon: User },
   { href: "/parent/attendance", label: "出勤", icon: CalendarDays },
   { href: "/parent/grades", label: "成绩", icon: ClipboardList },
   { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
