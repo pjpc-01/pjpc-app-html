@@ -174,6 +174,15 @@ function EventsWidget({ events, onUpdate }: { events: any[]; onUpdate?: (events:
     return new Date(a.date).getTime() - new Date(b.date).getTime()
   })
 
+  // 有海报的活动可能不止一个（两周假期营就是两张），这里轮着放，不能只放第一张
+  const posterList = sorted.filter((e: any) => e.image)
+  const [posterIdx, setPosterIdx] = useState(0)
+  useEffect(() => {
+    if (posterList.length <= 1) return
+    const timer = setInterval(() => setPosterIdx(i => (i + 1) % posterList.length), 8000)
+    return () => clearInterval(timer)
+  }, [posterList.length])
+
   if (events.length === 0 && !editing) {
     return (
       <div className="text-center py-8">
@@ -184,7 +193,7 @@ function EventsWidget({ events, onUpdate }: { events: any[]; onUpdate?: (events:
   }
 
   // 有海报的活动优先放大图（假期营那种时间表/宣传图，大屏才有意义）
-  const poster = sorted.find((e: any) => e.image)
+  const poster = posterList.length > 0 ? posterList[posterIdx % posterList.length] : undefined
   if (poster) {
     const posterUrl = `/api/pocketbase-proxy/api/files/activities/${poster.id}/${encodeURIComponent(poster.image)}`
     const d1 = poster.date ? String(poster.date).slice(5).replace("-", "/") : ""
