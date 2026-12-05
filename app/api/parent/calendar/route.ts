@@ -36,16 +36,20 @@ export async function GET(request: NextRequest) {
     const holidays = holidaysRes.ok ? (await holidaysRes.json())?.items || [] : []
     const acts = actsRes.ok ? (await actsRes.json())?.items || [] : []
 
+    // kind 分三种，前端图例要用：public=公共假期 / school=学校假期 / activity=活动
     const rows = [
       ...holidays.map((x: any) => ({
         date: String(x.date || '').slice(0, 10),
         title: String(x.name || ''),
-        kind: '假期',
+        kind:
+          String(x.type || '') === 'school' ? 'school'
+          : String(x.type || '') === 'closure' ? 'closure'
+          : 'public',
       })),
       ...acts.map((x: any) => ({
         date: String(x.date || '').slice(0, 10),
         title: String(x.title || ''),
-        kind: '活动',
+        kind: 'activity',
       })),
     ]
       .filter((r) => r.date && r.title && r.date >= today)

@@ -155,6 +155,7 @@ const EDU_STUDENTS_GROUP: NavItem[] = [
   { label: "接送管理", href: "/pickup", icon: Truck },
   { label: "学生请假", href: "/student-leave", icon: CalendarCheck },
   { label: "每日日志", href: "/daily-logs", icon: FileEdit },
+  { label: "假期与停课", href: "/holidays", icon: CalendarCheck },
 ]
 
 const EDU_TEACHING_GROUP: NavItem[] = [
@@ -201,6 +202,7 @@ const FIN_INCOME_GROUP: NavItem[] = [
   { label: "学生费用", href: "/finance/student-fees", icon: GraduationCap },
   { label: "发票管理", href: "/finance/invoices", icon: FileText },
   { label: "付款和收据", href: "/finance/payments", icon: CreditCard },
+  { label: "家长缴费", href: "/finance/parent-payments", icon: CreditCard },
 ]
 
 const FIN_EXPENSE_GROUP: NavItem[] = [
@@ -327,6 +329,7 @@ const ROLE_CONFIGS: Record<string, RoleConfig> = {
           { label: "课程管理", href: "/course-management", icon: BookOpen },
           { label: "教学评估", href: "/teacher-teaching-report", icon: ClipboardCheck },
           { label: "学生请假", href: "/student-leave", icon: CalendarCheck },
+          { label: "假期与停课", href: "/holidays", icon: CalendarCheck },
           { label: "建议箱", href: "/suggestions", icon: MessageSquarePlus },
         ],
       },

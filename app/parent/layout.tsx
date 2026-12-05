@@ -2,8 +2,8 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useState } from "react"
-import { Home, CreditCard, User, X, LogOut, FileText, CalendarDays, Bell, ClipboardList, ChevronRight } from "lucide-react"
+import { useEffect, useState } from "react"
+import { Home, CreditCard, User, X, LogOut, FileText, CalendarDays, CalendarCheck, Bell, ClipboardList, ChevronRight, Settings, HelpCircle } from "lucide-react"
 import { useParentChild } from "@/hooks/useParentChild"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context";
@@ -12,13 +12,14 @@ import { useLanguage } from "@/contexts/language-context";
  * 家长端外壳（2026-12-05 简化）
  *
  * 以前的毛病：5 个 tab（首页/孩子/成绩/缴费/通知）+ 首页里又塞一堆按钮和 tab，同一件事三个入口。
- * 现在：底栏只有 3 个（首页 / 缴费 / 我的），其余全收进「我的」抽屉。
+ * 现在：底栏 4 个（首页 / 缴费 / 消息 / 我的），其余全收进「我的」抽屉；消息带未读角标。
  * 手机优先，桌面居中。
  */
 
 const TABS = [
   { href: "/parent/dashboard", label: "首页", icon: Home },
   { href: "/parent/payments", label: "缴费", icon: CreditCard },
+  { href: "/parent/notifications", label: "消息", icon: Bell },
   { href: "/parent/profile", label: "我的", icon: User },
 ]
 
@@ -27,8 +28,13 @@ const DRAWER_LINKS = [
   { href: "/parent/attendance", label: "出勤", icon: CalendarDays },
   { href: "/parent/grades", label: "成绩", icon: ClipboardList },
   { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
+  { href: "/parent/activities", label: "活动报名", icon: CalendarCheck },
   { href: "/parent/leave", label: "请假", icon: ClipboardList },
-  { href: "/parent/notifications", label: "通知", icon: Bell },
+]
+
+const DRAWER_FOOTER = [
+  { href: "/parent/settings", label: "设置", icon: Settings },
+  { href: "/parent/help", label: "帮助", icon: HelpCircle },
 ]
 
 function initials(name: string) {
@@ -51,6 +57,24 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   const { kid } = useParentChild()
   const { logout } = useAuth()
   const [open, setOpen] = useState(false)
+  const [unread, setUnread] = useState(0)
+
+  // 底栏「消息」的未读角标。家长端以前完全没有未读提示，消息到了也不知道
+  useEffect(() => {
+    let alive = true
+    const load = async () => {
+      try {
+        const r = await fetch("/api/notifications?limit=1", { cache: "no-store" })
+        const d = await r.json().catch(() => null)
+        if (alive && d?.success) setUnread(Number(d.unread || 0))
+      } catch { /* 静默 */ }
+    }
+    load()
+    const onRead = () => load()
+    window.addEventListener("pjpc:notif-read", onRead)
+    const timer = setInterval(load, 60000)
+    return () => { alive = false; clearInterval(timer); window.removeEventListener("pjpc:notif-read", onRead) }
+  }, [pathname])
 
   const active = (href: string) => pathname === href || pathname.startsWith(href + "/")
 
@@ -77,7 +101,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
 
       {/* 底部 3 项 */}
       <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-neutral-200/70 bg-white/95 backdrop-blur">
-        <div className="mx-auto grid max-w-md grid-cols-3">
+        <div className="mx-auto grid max-w-md grid-cols-4">
           {TABS.map((tab) => {
             const Icon = tab.icon
             const on = active(tab.href)
@@ -89,7 +113,14 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
                   (on ? "font-semibold text-neutral-900" : "text-neutral-400")
                 }
               >
-                <Icon className="h-5 w-5" />
+                <span className="relative">
+                  <Icon className="h-5 w-5" />
+                  {tab.href === "/parent/notifications" && unread > 0 && (
+                    <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold leading-none text-white">
+                      {unread > 99 ? "99+" : unread}
+                    </span>
+                  )}
+                </span>
                 {tab.label}
               </span>
             )
@@ -128,6 +159,26 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
 
             <div className="mt-2 border-t border-neutral-100">
               {DRAWER_LINKS.map((l) => {
+                const Icon = l.icon
+                return (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    onClick={() => setOpen(false)}
+                    className="flex items-center justify-between px-5 py-3.5 text-[14px] text-neutral-800 active:bg-neutral-50"
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon className="h-4 w-4 text-neutral-400" />
+                      {l.label}
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-neutral-300" />
+                  </Link>
+                )
+              })}
+            </div>
+
+            <div className="mt-2 border-t border-neutral-100">
+              {DRAWER_FOOTER.map((l) => {
                 const Icon = l.icon
                 return (
                   <Link
