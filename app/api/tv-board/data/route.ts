@@ -24,7 +24,7 @@ const RESOURCE_PATH: Record<string, string> = {
 }
 
 /** 学生字段白名单：只是屏幕要显示的东西（名字/年级/中心/头像/生日/卡号用于本地刷卡比对） */
-const STUDENT_FIELDS = ['id', 'name', 'student_id', 'grade', 'center', 'avatar', 'dob', 'cardNumber', 'status']
+const STUDENT_FIELDS = ['id', 'name', 'student_id', 'grade', 'center', 'avatar', 'dob', 'cardNumber', 'status', 'points']
 
 function pickStudent(s: any, extra: string[] = []) {
   const out: Record<string, any> = {}

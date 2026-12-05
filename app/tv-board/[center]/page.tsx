@@ -291,7 +291,7 @@ export default function TVBoardByCenter() {
           <PageTransition currentPage={navigationState.idx} direction={navigationState.direction}>
             <StudentPointsDisplay
               data={current.data}
-              currentPageIndex={navigationState.idx}
+              currentPageIndex={(current as any).pageIndex ?? 0}
               totalStudents={sortedStudents.length}
               studentsPerPage={studentsPerPage}
               {...commonProps}
@@ -358,7 +358,8 @@ export default function TVBoardByCenter() {
     )
   }
 
-  const current = slides[navigationState.idx]
+  // slides 数量会变（活动海报后才到、刷新后分页变少），idx 可能越界 → 兜底用第一屏，不派发 GOTO（会跟手动翻页打架）
+  const current = slides[navigationState.idx] || slides[0]
 
   return (
     <div className="min-h-screen bg-gray-900 text-white overflow-hidden">
