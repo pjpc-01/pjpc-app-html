@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Bell, Loader2, Plus } from "lucide-react"
+import { Loader2, Plus } from "lucide-react"
 import { useParentPortal } from "@/hooks/useParentPortal"
 import { useLanguage } from "@/contexts/language-context"
 
@@ -95,12 +95,9 @@ export default function ParentMessagesPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-slate-50 pb-24">
-      <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2.5">
-        <p className="flex-1 text-[17px] font-semibold text-slate-900">{t("消息")}</p>
-        <button onClick={() => router.push("/parent/notifications")} className="p-1 text-slate-500" aria-label={t("通知")}>
-          <Bell className="h-5 w-5" />
-        </button>
+    <div className="pt-2 pb-6">
+      <div className="flex items-center gap-2 px-1 pb-1">
+        <p className="flex-1 text-[17px] font-semibold text-neutral-900">{t("消息")}</p>
       </div>
 
       <div className="space-y-2 px-3 py-3">
@@ -113,7 +110,7 @@ export default function ParentMessagesPage() {
             <button
               key={s.id}
               onClick={() => router.push(`/parent/messages/${s.id}`)}
-              className="flex w-full items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3 text-left active:bg-slate-50"
+              className="flex w-full items-start gap-3 rounded-2xl bg-white px-3 py-3 text-left ring-1 ring-neutral-200/70 active:bg-neutral-50"
             >
               <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-100 text-[13px] font-semibold text-orange-700">
                 {t("中")}

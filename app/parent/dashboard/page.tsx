@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import React from "react"
-import { CreditCard, CalendarDays, ClipboardList, FileText, Bell, Hand, CalendarClock, CalendarCheck } from "lucide-react"
+import { CreditCard, CalendarDays, ClipboardList, FileText, Hand, CalendarClock, CalendarCheck } from "lucide-react"
 import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
@@ -21,7 +21,6 @@ const TILES = [
   { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
   { href: "/parent/calendar", label: "日历", icon: CalendarClock },
   { href: "/parent/activities", label: "活动报名", icon: CalendarCheck },
-  { href: "/parent/notifications", label: "通知", icon: Bell },
   { href: "/parent/leave", label: "请假", icon: Hand },
 ]
 
@@ -62,14 +61,16 @@ export default function ParentHomePage() {
           <div className="mt-6 grid grid-cols-3 gap-3">
             {TILES.map((x) => {
               const Icon = x.icon
-              return (
-                <Link
-                  key={x.href}
-                  href={x.href}
-                  className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white py-4 ring-1 ring-neutral-200/70 active:bg-neutral-50"
-                >
+              const cls = "flex flex-col items-center justify-center gap-2 rounded-2xl bg-white py-4 ring-1 ring-neutral-200/70 active:bg-neutral-50"
+              const inner = (
+                <>
                   <Icon className="h-6 w-6 text-neutral-700" strokeWidth={1.6} />
                   <span className="text-[12.5px] text-neutral-800">{t(x.label)}</span>
+                </>
+              )
+              return (
+                <Link key={x.href} href={x.href} className={cls}>
+                  {inner}
                 </Link>
               )
             })}

@@ -2,8 +2,9 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
-import { Home, CreditCard, User, X, LogOut, FileText, CalendarDays, CalendarCheck, Bell, MessageSquare, ClipboardList, ChevronRight, Settings, HelpCircle } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { Home, User, X, LogOut, Bell, MessageSquare, ChevronRight, Settings, HelpCircle } from "lucide-react"
+import NotificationsPanel from "@/components/parent/NotificationsPanel"
 import { useParentChild } from "@/hooks/useParentChild"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context";
@@ -16,20 +17,18 @@ import { useLanguage } from "@/contexts/language-context";
  * 手机优先，桌面居中。
  */
 
+// 底栏只放「首页 / 缴费 / 我的」。
+// 消息不进底栏（老板 2026-12-07）：铃铛放账户右边，点开是弹窗。
 const TABS = [
   { href: "/parent/dashboard", label: "首页", icon: Home },
-  { href: "/parent/payments", label: "缴费", icon: CreditCard },
   { href: "/parent/messages", label: "消息", icon: MessageSquare },
   { href: "/parent/profile", label: "我的", icon: User },
 ]
 
+// 抽屉只留首页没有的：学生资料。
+// 出勤/成绩/日志/活动/请假/缴费/通知 首页都有，再列一遍就是同一个东西两个入口。
 const DRAWER_LINKS = [
   { href: "/parent/profile", label: "学生资料", icon: User },
-  { href: "/parent/attendance", label: "出勤", icon: CalendarDays },
-  { href: "/parent/grades", label: "成绩", icon: ClipboardList },
-  { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
-  { href: "/parent/activities", label: "活动报名", icon: CalendarCheck },
-  { href: "/parent/leave", label: "请假", icon: ClipboardList },
 ]
 
 const DRAWER_FOOTER = [
@@ -57,7 +56,10 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   const { kid } = useParentChild()
   const { logout } = useAuth()
   const [open, setOpen] = useState(false)
+  const [sheet, setSheet] = useState(false)
+  const bellRef = useRef<HTMLButtonElement | null>(null)
   const [unread, setUnread] = useState(0)
+  const [chatUnread, setChatUnread] = useState(0)
 
   // 底栏「消息」的未读角标。家长端以前完全没有未读提示，消息到了也不知道
   useEffect(() => {
@@ -73,47 +75,71 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
         const chatUnread = Array.isArray(dm?.sessions)
           ? dm.sessions.reduce((sum: number, x: any) => sum + Number(x?.unread || 0), 0)
           : 0
-        if (alive) setUnread(Number(dn?.unread || 0) + chatUnread)
+        if (alive) {
+          setUnread(Number(dn?.unread || 0))
+          setChatUnread(chatUnread)
+        }
       } catch { /* 静默 */ }
     }
     load()
     const onRead = () => load()
     window.addEventListener("pjpc:notif-read", onRead)
+    const onOpenSheet = () => setSheet(true)
+    window.addEventListener("pjpc:open-sheet", onOpenSheet)
     const timer = setInterval(load, 60000)
-    return () => { alive = false; clearInterval(timer); window.removeEventListener("pjpc:notif-read", onRead) }
+    return () => {
+      alive = false
+      clearInterval(timer)
+      window.removeEventListener("pjpc:notif-read", onRead)
+      window.removeEventListener("pjpc:open-sheet", onOpenSheet)
+    }
   }, [pathname])
 
   const active = (href: string) => pathname === href || pathname.startsWith(href + "/")
-
-  // 聊天详情全屏：底栏会压住输入框，参考 App 也是进对话就只剩返回
-  if (/^\/parent\/messages\/[^/]+$/.test(pathname)) {
-    return <div className="min-h-[100dvh] bg-[#faf9f6]">{children}</div>
-  }
 
   return (
     <div className="min-h-screen bg-[#faf9f6]">
       {/* 顶栏：只有头像，点开抽屉 */}
       <header className="sticky top-0 z-30 bg-[#faf9f6]/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-md items-center justify-between px-5">
+        <div className="relative mx-auto flex h-14 max-w-md items-center justify-between px-5">
           <Link href="/parent/dashboard" className="text-[15px] font-medium text-neutral-900">
             {t("家长门户")}
           </Link>
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-label={t("打开菜单")}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[12px] font-semibold text-neutral-700 ring-1 ring-neutral-200"
-          >
-            {initials(kid?.name || "")}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              ref={bellRef}
+              onClick={() => setSheet((v) => !v)}
+              aria-label={t("通知")}
+              className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-neutral-600 ring-1 ring-neutral-200"
+            >
+              <Bell className="h-[18px] w-[18px]" strokeWidth={1.8} />
+              {unread > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold leading-none text-white">
+                  {unread > 99 ? "99+" : unread}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-label={t("打开菜单")}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[12px] font-semibold text-neutral-700 ring-1 ring-neutral-200"
+            >
+              {initials(kid?.name || "")}
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-md px-5 pb-28 pt-1">{children}</main>
+      <main className="mx-auto max-w-md px-5 pt-1" style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}>{children}</main>
 
       {/* 底部 3 项 */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-neutral-200/70 bg-white/95 backdrop-blur">
-        <div className="mx-auto grid max-w-md grid-cols-4">
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-200/70 bg-white"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)", transform: "translateZ(0)" }}
+      >
+        <div className="mx-auto grid max-w-md grid-cols-3">
           {TABS.map((tab) => {
             const Icon = tab.icon
             const on = active(tab.href)
@@ -121,17 +147,18 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
             const inner = (
               <span
                 className={
-                  "flex flex-col items-center justify-center gap-1 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 text-[11px] " +
+                  "flex flex-col items-center justify-center gap-1 pb-2 pt-2 text-[11px] " +
                   (on ? "font-semibold text-neutral-900" : "text-neutral-400")
                 }
               >
                 <span className="relative">
                   <Icon className="h-5 w-5" />
-                  {tab.href === "/parent/messages" && unread > 0 && (
+                  {tab.href === "/parent/messages" && chatUnread > 0 && (
                     <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold leading-none text-white">
-                      {unread > 99 ? "99+" : unread}
+                      {chatUnread > 99 ? "99+" : chatUnread}
                     </span>
                   )}
+
                 </span>
                 {tab.label}
               </span>
@@ -148,6 +175,8 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
           })}
         </div>
       </nav>
+
+      <NotificationsPanel open={sheet} onClose={() => setSheet(false)} anchorRef={bellRef} />
 
       {/* 抽屉 */}
       {open && (
