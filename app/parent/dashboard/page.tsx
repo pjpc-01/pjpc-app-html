@@ -18,6 +18,7 @@ const TILES = [
   { href: "/parent/payments", label: "缴费", icon: CreditCard },
   { href: "/parent/attendance", label: "出勤", icon: CalendarDays },
   { href: "/parent/grades", label: "成绩", icon: ClipboardList },
+  { href: "/parent/reports", label: "报告", icon: FileText },
   { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
   { href: "/parent/timetable", label: "时间表", icon: Table2 },
   { href: "/parent/calendar", label: "日历", icon: CalendarClock },

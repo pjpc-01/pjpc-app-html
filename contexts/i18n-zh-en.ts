@@ -4192,4 +4192,9 @@ export const ZH_TO_EN: Record<string, string> = {
   "这个月还没有出勤记录": "No attendance records this month",
   "语言、外观与登录账号": "Language, appearance and account",
   "外观": "Appearance",
+  "学校成绩": "School results",
+  "还没有月测成绩": "No monthly test scores yet",
+  "报告": "Reports",
+  "生成中": "Generating…",
+  "名次": "Rank",
 }
