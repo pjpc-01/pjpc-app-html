@@ -21,7 +21,7 @@ const TILES = [
   { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
   { href: "/parent/calendar", label: "日历", icon: CalendarClock },
   { href: "/parent/activities", label: "活动报名", icon: CalendarCheck },
-  { href: "/parent/notifications", label: "通知", icon: Bell },
+  { href: "__sheet__", label: "通知", icon: Bell },
   { href: "/parent/leave", label: "请假", icon: Hand },
 ]
 
@@ -62,14 +62,29 @@ export default function ParentHomePage() {
           <div className="mt-6 grid grid-cols-3 gap-3">
             {TILES.map((x) => {
               const Icon = x.icon
-              return (
-                <Link
-                  key={x.href}
-                  href={x.href}
-                  className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white py-4 ring-1 ring-neutral-200/70 active:bg-neutral-50"
-                >
+              const cls = "flex flex-col items-center justify-center gap-2 rounded-2xl bg-white py-4 ring-1 ring-neutral-200/70 active:bg-neutral-50"
+              const inner = (
+                <>
                   <Icon className="h-6 w-6 text-neutral-700" strokeWidth={1.6} />
                   <span className="text-[12.5px] text-neutral-800">{t(x.label)}</span>
+                </>
+              )
+              // 「通知」跟右上角铃铛是同一个弹窗，不再另开页面
+              if (x.href === "__sheet__") {
+                return (
+                  <button
+                    key={x.label}
+                    type="button"
+                    onClick={() => window.dispatchEvent(new Event("pjpc:open-sheet"))}
+                    className={cls}
+                  >
+                    {inner}
+                  </button>
+                )
+              }
+              return (
+                <Link key={x.href} href={x.href} className={cls}>
+                  {inner}
                 </Link>
               )
             })}
