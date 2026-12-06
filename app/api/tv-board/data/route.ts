@@ -76,9 +76,11 @@ async function getUpcomingActivities(wantCenter: string) {
       start_time: a.start_time || '',
       end_time: a.end_time || '',
       category: a.category || '',
+      // 一个活动可以有多张海报（2026-12-07 老板：同一档假期营一张记录、两张海报）
       image: Array.isArray(a.image) ? (a.image[0] || '') : (a.image || ''),
+      images: Array.isArray(a.image) ? a.image.filter(Boolean) : (a.image ? [a.image] : []),
     }))
-    .filter((a) => !!a.image)
+    .filter((a) => (a.images as string[]).length > 0)
 }
 
 export async function GET(request: NextRequest) {

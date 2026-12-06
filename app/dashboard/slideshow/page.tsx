@@ -277,8 +277,11 @@ function EventsWidget({ events, onUpdate }: { events: any[]; onUpdate?: (events:
     return new Date(a.date).getTime() - new Date(b.date).getTime()
   })
 
-  // 有海报的活动可能不止一个（两周假期营就是两张），这里轮着放，不能只放第一张
-  const posterList = sorted.filter((e: any) => e.image)
+  // 一个活动可能挂多张海报（假期营一张记录放两张图），这里摊平轮着放
+  const posterList = sorted.flatMap((e: any) => {
+    const imgs: string[] = Array.isArray(e.images) && e.images.length ? e.images : (e.image ? [e.image] : [])
+    return imgs.map((img) => ({ ...e, image: img }))
+  })
   const [posterIdx, setPosterIdx] = useState(0)
   useEffect(() => {
     if (posterList.length <= 1) return
@@ -582,6 +585,7 @@ function SlideshowOverlay({
             start_time: a.start_time || a.time || "",
             end_time: a.end_time || "",
             center: a.center || "all",
+            images: Array.isArray(a.image) ? a.image.filter(Boolean) : (a.image ? [a.image] : []),
             image: Array.isArray(a.image) ? (a.image[0] || "") : (a.image || ""),
           }))
         setEvents(items)
@@ -882,6 +886,7 @@ function DashboardContent() {
           title: a.title,
           date: String(a.date || '').slice(0, 10),
           end_date: a.end_date ? String(a.end_date).slice(0, 10) : '',
+          images: Array.isArray(a.image) ? a.image.filter(Boolean) : (a.image ? [a.image] : []),
           image: Array.isArray(a.image) ? (a.image[0] || '') : (a.image || ''),
         })))
       })

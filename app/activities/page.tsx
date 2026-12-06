@@ -92,7 +92,7 @@ export default function ActivitiesPage() {
   const [centerFilter, setCenterFilter] = useState("all")
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState({ title: "", center: "all", category: "假期营", description: "", startTime: "", endTime: "", endDate: "" })
-  const [poster, setPoster] = useState<File | null>(null)
+  const [posters, setPosters] = useState<File[]>([])
   const [saving, setSaving] = useState(false)
 
   // 活动报名名单（2026-12-06）：一个活动一个弹窗，pending → confirmed（＝回执）
@@ -133,6 +133,7 @@ export default function ActivitiesPage() {
         start_time: a.start_time || "",
         end_time: a.end_time || "",
         image: Array.isArray(a.image) ? (a.image[0] || "") : (a.image || ""),
+        images: Array.isArray(a.image) ? a.image.filter(Boolean) : (a.image ? [a.image] : []),
       })))
       setError("")
     } catch (e) {
@@ -318,10 +319,10 @@ export default function ActivitiesPage() {
       }
 
       // 有海报就先建记录再传图（PB file 字段要记录存在才能写）
-      if (poster) {
+      if (posters.length) {
         const fd = new FormData()
         fd.set("id", d.id)
-        fd.set("file", poster)
+        for (const f of posters) fd.append("file", f, f.name)
         const up = await fetch("/api/activities/image", { method: "POST", body: fd })
         const ud = await up.json().catch(() => null)
         if (!up.ok || !ud?.success) setError(ud?.error || t("活动已建好，但海报上传失败"))
@@ -329,7 +330,7 @@ export default function ActivitiesPage() {
 
       setDialogOpen(false)
       setForm({ title: "", center: "all", category: "假期营", description: "", startTime: "", endTime: "", endDate: "" })
-      setPoster(null)
+      setPosters([])
       await loadActivities()
     } catch {
       setError(t("添加失败"))
@@ -618,13 +619,18 @@ export default function ActivitiesPage() {
             </div>
             <div>
               <Label className="text-xs">{t("活动海报（可选，会放大屏）")}</Label>
-              <input type="file" accept="image/*"
-                onChange={e => setPoster(e.target.files?.[0] || null)}
+              <input type="file" accept="image/*" multiple
+                onChange={e => setPosters(Array.from(e.target.files || []).slice(0, 5))}
                 className="mt-1 block w-full text-xs text-gray-500 file:mr-2 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:text-primary-foreground" />
-              {poster && (
-                <div className="mt-2 flex items-center gap-2">
-                  <img src={URL.createObjectURL(poster)} alt="" className="h-16 w-16 rounded border object-cover" />
-                  <button type="button" onClick={() => setPoster(null)} className="text-[11px] text-red-500 underline">{t("移除")}</button>
+              {posters.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {posters.map((pf, i) => (
+                    <div key={i} className="relative">
+                      <img src={URL.createObjectURL(pf)} alt="" className="h-16 w-16 rounded border object-cover" />
+                      <button type="button" onClick={() => setPosters(posters.filter((_, k) => k !== i))}
+                        className="absolute -right-1.5 -top-1.5 rounded-full bg-slate-800 p-0.5 text-white" aria-label={t("移除")}>×</button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

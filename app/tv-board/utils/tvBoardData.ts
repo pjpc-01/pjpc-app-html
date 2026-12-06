@@ -306,7 +306,15 @@ export function buildSlides(sortedStudents: any[], monthBirthdays: any[], announ
 
   // 0. 活动海报放最前面：假期营这种要让家长一进来看得见
   for (const a of (activities || []).slice(0, 3)) {
-    list.push({ type: SLIDE_TYPES.ACTIVITY, data: a })
+    // 一个活动多张海报 → 每张一屏，轮着放
+    const imgs: string[] = Array.isArray((a as any).images) && (a as any).images.length
+      ? (a as any).images
+      : [a?.image].filter(Boolean)
+    if (imgs.length > 1) {
+      for (const img of imgs) list.push({ type: SLIDE_TYPES.ACTIVITY, data: { ...a, image: img } })
+    } else {
+      list.push({ type: SLIDE_TYPES.ACTIVITY, data: a })
+    }
   }
 
   tvLog('构建幻灯片数据:', {
