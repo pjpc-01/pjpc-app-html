@@ -363,6 +363,7 @@ const ROLE_CONFIGS: Record<string, RoleConfig> = {
     navItems: [
       { label: "我的首页", href: "/my", icon: UserRound },
       { label: "我的课表", href: "/my/timetable", icon: Calendar },
+      { label: "我的出勤", href: "/my/attendance", icon: CalendarCheck },
       { label: "我的作业", href: "/my/homework", icon: BookOpen },
       { label: "我的积分", href: "/my/points", icon: Trophy },
       { label: "我的学情", href: "/my/codex", icon: Target },

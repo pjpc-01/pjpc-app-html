@@ -16,6 +16,7 @@ import { Calendar, BookOpen, Trophy, Target, Megaphone, CalendarCheck, FileText,
 
 const TILES = [
   { href: "/my/timetable", label: "课表", icon: Calendar },
+  { href: "/my/attendance", label: "出勤", icon: CalendarCheck },
   { href: "/my/homework", label: "作业", icon: BookOpen },
   { href: "/my/points", label: "积分", icon: Trophy },
   { href: "/my/codex", label: "学情", icon: Target },
