@@ -111,7 +111,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         ) : !sessionReady ? (
           <LoadingShell />
         ) : isParentPortal ? (
-          <ThemeRouteTransition>{children}</ThemeRouteTransition>
+          // 家长门户不要包 ThemeRouteTransition：
+          // 那层动画带 transform（translateY + scale），会给 fixed/100dvh 造出新的包含块，
+          // 底栏因此被顶下去 6-8px，要滑一下才看得到（2026-12-07 老板为这事骂过三次）。
+          children
         ) : (
           <AppShellWrapper role={role} name={name}>
             <ThemeRouteTransition>{children}</ThemeRouteTransition>
