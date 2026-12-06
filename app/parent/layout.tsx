@@ -22,7 +22,6 @@ import { useLanguage } from "@/contexts/language-context";
 const TABS = [
   { href: "/parent/dashboard", label: "首页", icon: Home },
   { href: "/parent/messages", label: "消息", icon: MessageSquare },
-  { href: "/parent/profile", label: "我的", icon: User },
 ]
 
 // 抽屉只留首页没有的：学生资料。
@@ -98,12 +97,13 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   const active = (href: string) => pathname === href || pathname.startsWith(href + "/")
 
   return (
-    <div className="min-h-screen bg-[#faf9f6]">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-[#faf9f6]">
       {/* 顶栏：只有头像，点开抽屉 */}
-      <header className="sticky top-0 z-30 bg-[#faf9f6]/95 backdrop-blur">
+      <header className="shrink-0 bg-[#faf9f6]">
         <div className="relative mx-auto flex h-14 max-w-md items-center justify-between px-5">
-          <Link href="/parent/dashboard" className="text-[15px] font-medium text-neutral-900">
-            {t("家长门户")}
+          <Link href="/parent/dashboard" className="flex items-center gap-2">
+            <img src="/logo-house.png" alt="" className="h-8 w-8 object-contain" />
+            <span className="text-[15px] font-semibold tracking-[0.2px] text-neutral-900">{t("PJPC 温馨小屋")}</span>
           </Link>
           <div className="flex items-center gap-2">
             <button
@@ -132,14 +132,14 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
         </div>
       </header>
 
-      <main className="mx-auto max-w-md px-5 pt-1" style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}>{children}</main>
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pb-6 pt-1">{children}</div></main>
 
       {/* 底部 3 项 */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-200/70 bg-white"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)", transform: "translateZ(0)" }}
+        className="shrink-0 border-t border-neutral-200/70 bg-white"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="mx-auto grid max-w-md grid-cols-3">
+        <div className="mx-auto grid max-w-md grid-cols-2">
           {TABS.map((tab) => {
             const Icon = tab.icon
             const on = active(tab.href)
