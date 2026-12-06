@@ -4167,4 +4167,5 @@ export const ZH_TO_EN: Record<string, string> = {
   "对话": "Chats",
   "全标已读": "Mark all read",
   "还没有对话，点下面新增开始": "No chats yet — tap Add below",
+  "PJPC 温馨小屋": "PJPC Warm House",
 }
