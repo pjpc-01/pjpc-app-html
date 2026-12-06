@@ -20,6 +20,7 @@ import TVBoardHeader from "../components/TVBoardHeader"
 import StudentPointsDisplay from "../components/StudentPointsDisplay"
 import BirthdaysDisplay from "../components/BirthdaysDisplay"
 import AnnouncementsDisplay from "../components/AnnouncementsDisplay"
+import ActivityPosterDisplay from "../components/ActivityPosterDisplay"
 import SlideIndicators from "../components/SlideIndicators"
 import NavigationControls from "../components/NavigationControls"
 import PageTransition from "../components/PageTransition"
@@ -278,12 +279,19 @@ export default function TVBoardByCenter() {
     }
 
     switch (current.type) {
+      case "activity":
+        return (
+          <PageTransition currentPage={navigationState.idx} direction={navigationState.direction}>
+            <ActivityPosterDisplay activity={current.data} />
+          </PageTransition>
+        )
+
       case "student_points":
         return (
           <PageTransition currentPage={navigationState.idx} direction={navigationState.direction}>
             <StudentPointsDisplay
               data={current.data}
-              currentPageIndex={navigationState.idx}
+              currentPageIndex={(current as any).pageIndex ?? 0}
               totalStudents={sortedStudents.length}
               studentsPerPage={studentsPerPage}
               {...commonProps}
@@ -350,7 +358,8 @@ export default function TVBoardByCenter() {
     )
   }
 
-  const current = slides[navigationState.idx]
+  // slides 数量会变（活动海报后才到、刷新后分页变少），idx 可能越界 → 兜底用第一屏，不派发 GOTO（会跟手动翻页打架）
+  const current = slides[navigationState.idx] || slides[0]
 
   return (
     <div className="min-h-screen bg-gray-900 text-white overflow-hidden">

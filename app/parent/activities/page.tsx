@@ -18,6 +18,7 @@ type Activity = {
   id: string
   title: string
   date: string
+  endDate?: string
   time: string
   center: string
   category: string
@@ -150,7 +151,7 @@ export default function ParentActivitiesPage() {
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-neutral-500">
                   <span className="inline-flex items-center gap-1">
                     <CalendarDays className="h-3.5 w-3.5" strokeWidth={1.7} />
-                    {fmt(a.date)}
+                    {fmt(a.date)}{a.endDate && a.endDate !== a.date ? ` – ${fmt(a.endDate)}` : ""}
                   </span>
                   {a.time && (
                     <span className="inline-flex items-center gap-1">

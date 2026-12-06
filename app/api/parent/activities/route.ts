@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
   const t = today()
 
   const actsRes = await adminPath(
-    `/api/collections/activities/records?perPage=100&sort=date&filter=${encodeURIComponent(`date >= "${t}"`)}`
+    `/api/collections/activities/records?perPage=100&sort=date&filter=${encodeURIComponent(`(date >= "${t}" || end_date >= "${t}")`)}`
   )
   const acts = actsRes.ok ? (await actsRes.json())?.items || [] : []
 
@@ -65,6 +65,7 @@ export async function GET(request: NextRequest) {
       id: a.id,
       title: a.title || '',
       date: String(a.date || '').slice(0, 10),
+      endDate: a.end_date ? String(a.end_date).slice(0, 10) : '',
       time: a.time || '',
       center: a.center || '',
       category: a.category || '',

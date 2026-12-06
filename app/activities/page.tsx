@@ -24,9 +24,13 @@ interface Activity {
   category: string
   description?: string
   time?: string
+  end_date?: string
+  start_time?: string
+  end_time?: string
+  image?: string
 }
 
-const CATEGORIES = ["教学", "活动", "假期", "比赛", "其他"]
+const CATEGORIES = ["假期营", "教学", "活动", "假期", "比赛", "其他"]
 const LEAVE_PROXY = "/api/pocketbase-proxy/api/collections/teacher_leave_record/records"
 const LEAVE_TYPE_LABEL: Record<string, string> = { annual: "年假", sick: "病假", emergency: "紧急", maternity: "产假", paternity: "陪产假", unpaid: "无薪假" }
 
@@ -56,6 +60,20 @@ const slotShort = (s: string) => {
   return `${h12}${ampm}`
 }
 
+/** 时间范围显示：09:00–11:30；老数据只有 time（整点）也能显示 */
+const timeRange = (a: { start_time?: string; end_time?: string; time?: string }) => {
+  if (a.start_time && a.end_time) return `${a.start_time}–${a.end_time}`
+  if (a.start_time) return a.start_time
+  if (a.time) return a.time
+  return ""
+}
+/** 时间比较用：'09:30' -> 570 */
+const mins = (t?: string) => {
+  if (!t || !t.includes(":")) return null
+  const [h, m] = t.split(":")
+  return Number(h) * 60 + Number(m)
+}
+
 const fmtDate = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`
 const todayStr = () => fmtDate(new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate())
 
@@ -73,7 +91,9 @@ export default function ActivitiesPage() {
   const [error, setError] = useState("")
   const [centerFilter, setCenterFilter] = useState("all")
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [form, setForm] = useState({ title: "", center: "all", category: "活动", description: "", time: "" })
+  const [form, setForm] = useState({ title: "", center: "all", category: "假期营", description: "", startTime: "", endTime: "", endDate: "" })
+  const [posters, setPosters] = useState<File[]>([])
+  const [saving, setSaving] = useState(false)
 
   // 活动报名名单（2026-12-06）：一个活动一个弹窗，pending → confirmed（＝回执）
   const [regOpen, setRegOpen] = useState(false)
@@ -109,6 +129,11 @@ export default function ActivitiesPage() {
         id: a.id, title: a.title, date: String(a.date).slice(0, 10),
         center: a.center || 'all', category: a.category || '活动', description: a.description,
         time: a.time || "",
+        end_date: a.end_date ? String(a.end_date).slice(0, 10) : undefined,
+        start_time: a.start_time || "",
+        end_time: a.end_time || "",
+        image: Array.isArray(a.image) ? (a.image[0] || "") : (a.image || ""),
+        images: Array.isArray(a.image) ? a.image.filter(Boolean) : (a.image ? [a.image] : []),
       })))
       setError("")
     } catch (e) {
@@ -177,12 +202,25 @@ export default function ActivitiesPage() {
     ? activities
     : activities.filter(a => a.center === "all" || a.center === centerFilter)
 
+  // 跨天活动（假期营 end_date）要铺到区间里的每一天，否则日历上只看到第一天
   const activityMap = useMemo(() => {
     const map: Record<string, Activity[]> = {}
     for (const s of visibleActivities) {
       if (!s.date) continue
-      if (!map[s.date]) map[s.date] = []
-      map[s.date].push(s)
+      const startKey = s.date
+      const endKey = s.end_date && s.end_date >= startKey ? s.end_date : startKey
+      if (startKey === endKey) {
+        (map[startKey] = map[startKey] || []).push(s)
+        continue
+      }
+      const cur = new Date(startKey + "T00:00:00Z")
+      const end = new Date(endKey + "T00:00:00Z")
+      let guard = 0
+      while (cur <= end && guard++ < 60) {
+        const k = cur.toISOString().slice(0, 10)
+        ;(map[k] = map[k] || []).push(s)
+        cur.setUTCDate(cur.getUTCDate() + 1)
+      }
     }
     return map
   }, [visibleActivities])
@@ -205,7 +243,7 @@ export default function ActivitiesPage() {
   }, [leaves])
 
   const selectedActivities = selectedDate
-    ? [...(activityMap[selectedDate] || [])].sort((a, b) => (a.time || "99").localeCompare(b.time || "99"))
+    ? [...(activityMap[selectedDate] || [])].sort((a, b) => (timeRange(a) || "99").localeCompare(timeRange(b) || "99"))
     : []
 
   const selectedLeaves = selectedDate ? (leaveMap[selectedDate] || []) : []
@@ -218,29 +256,86 @@ export default function ActivitiesPage() {
   }, [activities, selectedDate])
 
   const addActivity = async () => {
-    if (!form.title.trim() || !selectedDate) return
-    const hol = holidayMap[selectedDate]
-    if (hol && hol.type !== "school") {
-      setError(t("这一天是{kind}（{name}），不能排活动").replace("{kind}", hol.type === "closure" ? t("中心停课") : t("公共假期")).replace("{name}", hol.name))
+    if (!form.title.trim() || !selectedDate || saving) return
+
+    const endDate = form.endDate && form.endDate >= selectedDate ? form.endDate : selectedDate
+
+    // 假期营/活动期间不能跨到公假或停课那天（学校学期假照常可以）
+    const blocked: string[] = []
+    {
+      const cur = new Date(selectedDate + "T00:00:00Z")
+      const end = new Date(endDate + "T00:00:00Z")
+      let guard = 0
+      while (cur <= end && guard++ < 60) {
+        const k = cur.toISOString().slice(0, 10)
+        const h = holidayMap[k]
+        if (h && h.type !== "school") blocked.push(`${k} ${h.name}`)
+        cur.setUTCDate(cur.getUTCDate() + 1)
+      }
+    }
+    if (blocked.length) {
+      setError(t("这几天是公假或停课，不能排：") + blocked.join("、"))
       return
     }
-    if (form.time && takenSet.has(form.time)) { setError(t("该时段已被占用，请选其他时段")); return }
+
+    // 时间：留空＝全天；填了就要结束晚于开始
+    const st = form.startTime.trim()
+    const et = form.endTime.trim()
+    if (st && et && mins(et)! <= mins(st)!) { setError(t("结束时间要晚于开始时间")); return }
+
+    // 时段冲突：同一天、同中心、时间区间重叠
+    if (st && et) {
+      const clash = activities.find(a => {
+        const sameDay = a.date === selectedDate
+        const sameCenter = a.center === "all" || form.center === "all" || a.center === form.center
+        const ast = a.start_time || a.time
+        const aet = a.end_time || (a.time ? `${String(Number(a.time.split(":")[0]) + 1).padStart(2, "0")}:00` : "")
+        if (!sameDay || !sameCenter || !ast || !aet) return false
+        return mins(st)! < mins(aet)! && mins(ast)! < mins(et)!
+      })
+      if (clash) { setError(t("这个时段和「{title}」重叠了").replace("{title}", clash.title)); return }
+    }
+
+    setSaving(true)
     try {
       const res = await fetch(PROXY, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: form.title.trim(), date: selectedDate, center: form.center, category: form.category, description: form.description, time: form.time }),
+        body: JSON.stringify({
+          title: form.title.trim(),
+          date: selectedDate,
+          end_date: endDate === selectedDate ? "" : endDate,
+          start_time: st,
+          end_time: et,
+          center: form.center,
+          category: form.category,
+          description: form.description,
+        }),
       })
       const d = await res.json()
-      if (d?.id) {
-        setDialogOpen(false)
-        setForm({ title: "", center: "all", category: "活动", description: "", time: "" })
-        await loadActivities()
-      } else {
+      if (!d?.id) {
         setError(d?.message || t("添加失败"))
+        return
       }
-    } catch (e) {
+
+      // 有海报就先建记录再传图（PB file 字段要记录存在才能写）
+      if (posters.length) {
+        const fd = new FormData()
+        fd.set("id", d.id)
+        for (const f of posters) fd.append("file", f, f.name)
+        const up = await fetch("/api/activities/image", { method: "POST", body: fd })
+        const ud = await up.json().catch(() => null)
+        if (!up.ok || !ud?.success) setError(ud?.error || t("活动已建好，但海报上传失败"))
+      }
+
+      setDialogOpen(false)
+      setForm({ title: "", center: "all", category: "假期营", description: "", startTime: "", endTime: "", endDate: "" })
+      setPosters([])
+      await loadActivities()
+    } catch {
       setError(t("添加失败"))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -358,11 +453,11 @@ export default function ActivitiesPage() {
                         </div>
                       )}
                       {dayActs.slice(0, 3).map(a => (
-                        <div key={a.id} className="flex items-center gap-1" title={`${a.time ? slotLabel(a.time) + " " : ""}${a.title}`}>
+                        <div key={a.id} className="flex items-center gap-1" title={`${timeRange(a)} ${a.title}`}>
                           <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${a.center === 'all' ? 'bg-amber-400' : 'bg-violet-400'}`} />
                           <span className="text-[10px] text-gray-600 truncate leading-tight">
-                            {a.time && <span className="text-primary font-semibold">{slotShort(a.time)} </span>}
-                            {(a.title || t("活动")).length > 8 ? (a.title || t("活动")).slice(0, 8) + "…" : (a.title || t("活动"))}
+                            {(a.start_time || a.time) && <span className="text-primary font-semibold">{a.start_time || a.time} </span>}
+                            {(a.title || t("活动")).length > 7 ? (a.title || t("活动")).slice(0, 7) + "…" : (a.title || t("活动"))}
                           </span>
                         </div>
                       ))}
@@ -392,19 +487,13 @@ export default function ActivitiesPage() {
                 <Button size="sm" onClick={() => setDialogOpen(true)} className="w-full mb-3 h-8 text-xs gap-1">
                   <Plus className="h-3 w-3" />{t("添加活动")}
                 </Button>
-                <div className="mb-3">
-                  <div className="text-[11px] font-medium text-gray-500 mb-1.5">{t("预约时段")} · 10:00 AM – 5:00 PM</div>
-                  <div className="grid grid-cols-4 gap-1">
-                    {TIME_SLOTS.map(s => {
-                      const isTaken = takenSet.has(s)
-                      return (
-                        <div key={s} className={`text-[10px] text-center rounded-md py-1 border ${isTaken ? "bg-red-50 border-red-200 text-red-500" : "bg-emerald-50 border-emerald-200 text-emerald-600"}`}>
-                          {slotShort(s)}
-                          <div className="text-[8px] leading-tight">{isTaken ? t("已占") : t("可预约")}</div>
-                        </div>
-                      )
-                    })}
-                  </div>
+                <div className="mb-3 text-[11px] text-gray-500">
+                  {t("当天活动")} · {selectedActivities.length} {t("个")}
+                  {selectedActivities.length > 0 && (
+                    <span className="ml-1 text-gray-400">
+                      {t("（")}{selectedActivities.map(a => timeRange(a) || t("全天")).join("、")}{t("）")}
+                    </span>
+                  )}
                 </div>
                 {selectedActivities.length === 0 ? (
                   <div className="text-center py-8 text-gray-400">
@@ -416,9 +505,17 @@ export default function ActivitiesPage() {
                     {selectedActivities.map(a => (
                       <div key={a.id} className="p-2 rounded-lg border bg-white">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex gap-2">
+                            {a.image && (
+                              <img
+                                src={`/api/pocketbase-proxy/api/files/activities/${a.id}/${encodeURIComponent(a.image)}`}
+                                alt=""
+                                className="h-12 w-12 shrink-0 rounded border object-cover"
+                              />
+                            )}
+                            <div className="min-w-0">
                             <div className="text-sm font-medium">
-                              {a.time && <span className="text-primary font-mono text-xs mr-1.5">{slotLabel(a.time)}</span>}
+                              {timeRange(a) && <span className="text-primary font-mono text-xs mr-1.5">{timeRange(a)}</span>}
                               {a.title}
                             </div>
                             <div className="flex items-center gap-1 mt-1 flex-wrap">
@@ -427,6 +524,7 @@ export default function ActivitiesPage() {
                                 {a.center === 'all' ? t("全中心") : (a.center === 'PU1' ? t("中学PU1") : t("小学BATU14"))}
                               </Badge>
                               {a.description && <span className="text-[10px] text-gray-400 w-full">{a.description}</span>}
+                            </div>
                             </div>
                           </div>
                           <div className="flex items-center gap-1 flex-shrink-0">
@@ -503,25 +601,38 @@ export default function ActivitiesPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div>
-              <Label className="text-xs">{t("预约时段（可选）")}</Label>
-              <div className="grid grid-cols-4 gap-1.5 mt-1">
-                <button type="button" onClick={() => setForm({ ...form, time: "" })}
-                  className={`text-[11px] rounded-md py-1.5 border transition-colors ${form.time === "" ? "bg-primary text-primary-foreground border-primary" : "bg-white border-gray-200 text-gray-500 hover:border-primary"}`}>
-                  {t("无")}
-                </button>
-                {TIME_SLOTS.map(s => {
-                  const isTaken = takenSet.has(s)
-                  const active = form.time === s
-                  return (
-                    <button key={s} type="button" disabled={isTaken}
-                      onClick={() => setForm({ ...form, time: s })}
-                      className={`text-[11px] rounded-md py-1.5 border transition-colors ${isTaken ? "bg-gray-100 border-gray-200 text-gray-300 cursor-not-allowed line-through" : active ? "bg-primary text-primary-foreground border-primary" : "bg-white border-gray-200 text-gray-700 hover:border-primary"}`}>
-                      {slotShort(s)}
-                    </button>
-                  )
-                })}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label className="text-xs">{t("开始时间")}</Label>
+                <Input type="time" value={form.startTime} onChange={e => setForm({ ...form, startTime: e.target.value })} className="mt-1" />
               </div>
+              <div>
+                <Label className="text-xs">{t("结束时间")}</Label>
+                <Input type="time" value={form.endTime} onChange={e => setForm({ ...form, endTime: e.target.value })} className="mt-1" />
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs">{t("结束日期（假期营才填）")}</Label>
+              <Input type="date" value={form.endDate} min={selectedDate || undefined}
+                onChange={e => setForm({ ...form, endDate: e.target.value })} className="mt-1" />
+              <p className="mt-1 text-[11px] text-gray-400">{t("留空＝只排这一天；填了＝从上面那天一直排到这天")}</p>
+            </div>
+            <div>
+              <Label className="text-xs">{t("活动海报（可选，会放大屏）")}</Label>
+              <input type="file" accept="image/*" multiple
+                onChange={e => setPosters(Array.from(e.target.files || []).slice(0, 5))}
+                className="mt-1 block w-full text-xs text-gray-500 file:mr-2 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:text-primary-foreground" />
+              {posters.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {posters.map((pf, i) => (
+                    <div key={i} className="relative">
+                      <img src={URL.createObjectURL(pf)} alt="" className="h-16 w-16 rounded border object-cover" />
+                      <button type="button" onClick={() => setPosters(posters.filter((_, k) => k !== i))}
+                        className="absolute -right-1.5 -top-1.5 rounded-full bg-slate-800 p-0.5 text-white" aria-label={t("移除")}>×</button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div>
               <Label className="text-xs">{t("备注（可选）")}</Label>

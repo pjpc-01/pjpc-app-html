@@ -5,6 +5,7 @@ import { getAdminToken } from '@/lib/pb-admin-token'
 import { gradeCanon } from '@/lib/grades'
 import { getNewAchievements } from '@/lib/achievements'
 import { pbEsc } from '@/lib/pb-filter'
+import { isActivityCurrent } from '@/lib/activity-window'
 
 /**
  * 学生首页一次性取数（学生账号专用）。
@@ -164,7 +165,8 @@ export async function GET(request: NextRequest) {
         recent: (points.items || []).slice(0, 10).map((p: any) => ({ id: p.id, amount: p.amount, reason: p.reason, created: p.created })),
       },
       attendance,
-      notices: (notices.items || []).map((n: any) => ({
+      // 过期的活动不再当公告（2026-12-07）
+      notices: (notices.items || []).filter((n: any) => isActivityCurrent(n)).map((n: any) => ({
         id: n.id, title: n.title, description: n.description, category: n.category, date: n.date, time: n.time,
       })),
       leaves: leaves.items || [],

@@ -48,7 +48,7 @@ export type StudentPoints = {
 }
 
 export type SlideData = {
-  type: "student_points" | "transactions" | "birthdays" | "announcements";
+  type: "student_points" | "transactions" | "birthdays" | "announcements" | "activity";
   data: any;
 }
 

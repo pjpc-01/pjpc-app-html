@@ -10,6 +10,7 @@ interface TVBoardDataResult {
   students: Student[]
   points: StudentPoints[]
   transactions: any[]
+  activities: any[]
   ready: boolean
   lastUpdate: Date
   isRealtime: boolean
@@ -130,6 +131,7 @@ export function useTVBoardData(center: string): TVBoardDataResult {
   const [students, setStudents] = useState<Student[]>([])
   const [points, setPoints] = useState<StudentPoints[]>([])
   const [transactions, setTransactions] = useState<any[]>([])
+  const [activities, setActivities] = useState<any[]>([])
   const [ready, setReady] = useState(false)
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date())
   const [isRealtime, setIsRealtime] = useState(false)
@@ -156,12 +158,14 @@ export function useTVBoardData(center: string): TVBoardDataResult {
       try {
         setError(null)
         // ★ 真正去取数据（以前这里直接塞 Mock 假数据 —— 看板上墙一直显示的是假学生/随机积分）
-        const [studentsRes, pointsRes, announcementsRes, transactionsRes] = await Promise.all([
+        const [studentsRes, pointsRes, announcementsRes, transactionsRes, activitiesRes] = await Promise.all([
           apiService.getStudents(center),
           apiService.getPoints(),
           apiService.getAnnouncements(),
           apiService.getTransactions(center, 5),
+          apiService.getActivities(center),
         ])
+        setActivities(Array.isArray(activitiesRes?.data) ? activitiesRes.data : [])
 
         processData(
           studentsRes,
@@ -287,11 +291,13 @@ export function useTVBoardData(center: string): TVBoardDataResult {
       setReady(false)
       setError(null)
       apiService.clearCache()
-      const [studentsResult, pointsResult, announcementsResult] = await Promise.all([
+      const [studentsResult, pointsResult, announcementsResult, activitiesResult] = await Promise.all([
         apiService.getStudents(center),
         apiService.getPoints(),
-        apiService.getAnnouncements()
+        apiService.getAnnouncements(),
+        apiService.getActivities(center)
       ])
+      setActivities(Array.isArray(activitiesResult?.data) ? activitiesResult.data : [])
       let transactionsResult: { success: boolean; data: any[] } = { success: false, data: [] }
       try {
         transactionsResult = (await apiService.getTransactions(center, 10)) as any
@@ -317,6 +323,7 @@ export function useTVBoardData(center: string): TVBoardDataResult {
   }, [center])
 
   return {
+    activities,
     announcements,
     students,
     points,

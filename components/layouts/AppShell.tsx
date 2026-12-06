@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname, useSearchParams, useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import {
+  MessageSquare,
   LayoutDashboard,
   Users,
   UserCog,
@@ -152,6 +153,7 @@ const EDU_STUDENTS_GROUP: NavItem[] = [
   { label: "学生报告", href: "/student-reports", icon: FileText },
   { label: "学生图鉴", href: "/student-codex", icon: Target },
   { label: "家长管理", href: "/parent-management", icon: Users },
+  { label: "家长沟通", href: "/parent-messages", icon: MessageSquare },
   { label: "接送管理", href: "/pickup", icon: Truck },
   { label: "学生请假", href: "/student-leave", icon: CalendarCheck },
   { label: "每日日志", href: "/daily-logs", icon: FileEdit },
@@ -832,6 +834,7 @@ export default function AppShell({
     "/pickup": { label: t("接送管理"), parent: t("教务") },
     "/student-leave": { label: t("学生请假"), parent: t("教务") },
     "/parent-management": { label: t("家长管理"), parent: t("教务") },
+    "/parent-messages": { label: t("家长沟通"), parent: t("教务") },
     "/homework": { label: t("作业管理"), parent: t("教务") },
     "/teacher-management": { label: t("教师列表"), parent: t("教务") },
     "/teacher-attendance-reports": { label: t("教师排班"), parent: t("教务") },
