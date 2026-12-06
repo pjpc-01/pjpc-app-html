@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { Home, CreditCard, User, X, LogOut, FileText, CalendarDays, CalendarCheck, Bell, ClipboardList, ChevronRight, Settings, HelpCircle } from "lucide-react"
+import { Home, CreditCard, User, X, LogOut, FileText, CalendarDays, CalendarCheck, Bell, MessageSquare, ClipboardList, ChevronRight, Settings, HelpCircle } from "lucide-react"
 import { useParentChild } from "@/hooks/useParentChild"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context";
@@ -19,7 +19,7 @@ import { useLanguage } from "@/contexts/language-context";
 const TABS = [
   { href: "/parent/dashboard", label: "首页", icon: Home },
   { href: "/parent/payments", label: "缴费", icon: CreditCard },
-  { href: "/parent/notifications", label: "消息", icon: Bell },
+  { href: "/parent/messages", label: "消息", icon: MessageSquare },
   { href: "/parent/profile", label: "我的", icon: User },
 ]
 
@@ -64,9 +64,16 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
     let alive = true
     const load = async () => {
       try {
-        const r = await fetch("/api/notifications?limit=1", { cache: "no-store" })
-        const d = await r.json().catch(() => null)
-        if (alive && d?.success) setUnread(Number(d.unread || 0))
+        const [rn, rm] = await Promise.all([
+          fetch("/api/notifications?limit=1", { cache: "no-store" }).catch(() => null),
+          fetch("/api/parent/messages", { cache: "no-store" }).catch(() => null),
+        ])
+        const dn = rn ? await rn.json().catch(() => null) : null
+        const dm = rm ? await rm.json().catch(() => null) : null
+        const chatUnread = Array.isArray(dm?.sessions)
+          ? dm.sessions.reduce((sum: number, x: any) => sum + Number(x?.unread || 0), 0)
+          : 0
+        if (alive) setUnread(Number(dn?.unread || 0) + chatUnread)
       } catch { /* 静默 */ }
     }
     load()
@@ -77,6 +84,11 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   }, [pathname])
 
   const active = (href: string) => pathname === href || pathname.startsWith(href + "/")
+
+  // 聊天详情全屏：底栏会压住输入框，参考 App 也是进对话就只剩返回
+  if (/^\/parent\/messages\/[^/]+$/.test(pathname)) {
+    return <div className="min-h-[100dvh] bg-[#faf9f6]">{children}</div>
+  }
 
   return (
     <div className="min-h-screen bg-[#faf9f6]">
@@ -115,7 +127,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
               >
                 <span className="relative">
                   <Icon className="h-5 w-5" />
-                  {tab.href === "/parent/notifications" && unread > 0 && (
+                  {tab.href === "/parent/messages" && unread > 0 && (
                     <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold leading-none text-white">
                       {unread > 99 ? "99+" : unread}
                     </span>

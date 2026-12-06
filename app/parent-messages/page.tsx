@@ -6,16 +6,20 @@ import PageLayout from "@/components/layouts/PageLayout"
 import { useLanguage } from "@/contexts/language-context"
 
 /**
- * 后台「家长沟通」（2026-12-07）
+ * 后台「家长沟通」（2026-12-07，会话制）
  *
- * 一对一线：每个家长一条，左边列表右边聊天。
- * 老师和家长都能发照片（作业照 / 上课照）。收据不在这里，走缴费审核。
- * 老板要的「特定老师」= teachers.parentChatEnabled，没勾的老师进不来。
+ * 一行 = 一个会话（家长 + 日期 + 主题），不再按家长堆成一条长线。
+ * 家长同一天的消息自动归到同一条；家长也能手动开一条谈别的事。
+ * 特定老师：teachers.parentChatEnabled，没勾的进不来。
  */
 
 type Thread = {
+  id: string
   parentId: string
   parentName: string
+  title: string
+  date: string
+  auto: boolean
   lastBody: string
   lastRole: string
   lastAt: string
@@ -32,10 +36,9 @@ type Msg = {
   createdAt: string
 }
 
-function fmt(iso: string) {
+function fmtTime(iso: string) {
   if (!iso) return ""
-  const d = new Date(iso)
-  const t = new Date(d.getTime() + 8 * 3600 * 1000)
+  const t = new Date(new Date(iso).getTime() + 8 * 3600 * 1000)
   const pad = (n: number) => String(n).padStart(2, "0")
   return `${pad(t.getUTCMonth() + 1)}/${pad(t.getUTCDate())} ${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`
 }
@@ -43,16 +46,16 @@ function fmt(iso: string) {
 export default function ParentMessagesPage() {
   const { t } = useLanguage()
   const [threads, setThreads] = useState<Thread[]>([])
-  const [active, setActive] = useState<string>("")
+  const [active, setActive] = useState("")
   const [rows, setRows] = useState<Msg[]>([])
   const [text, setText] = useState("")
   const [files, setFiles] = useState<File[]>([])
   const [busy, setBusy] = useState(false)
   const [denied, setDenied] = useState(false)
+  const [hint, setHint] = useState("")
   const [showPerms, setShowPerms] = useState(false)
   const [teachers, setTeachers] = useState<{ id: string; name: string; email: string; status: string; enabled: boolean }[]>([])
   const [permBusy, setPermBusy] = useState("")
-  const [hint, setHint] = useState("")
   const endRef = useRef<HTMLDivElement | null>(null)
 
   const loadThreads = useCallback(async () => {
@@ -65,14 +68,13 @@ export default function ParentMessagesPage() {
     if (d?.success) setThreads(Array.isArray(d.threads) ? d.threads : [])
   }, [])
 
-  const loadThread = useCallback(async (pid: string) => {
-    if (!pid) return
-    const res = await fetch(`/api/messages?parent=${encodeURIComponent(pid)}`, { cache: "no-store" }).catch(() => null)
+  const loadThread = useCallback(async (sid: string) => {
+    if (!sid) return
+    const res = await fetch(`/api/messages?session=${encodeURIComponent(sid)}`, { cache: "no-store" }).catch(() => null)
     const d = res ? await res.json().catch(() => null) : null
     if (d?.success) setRows(Array.isArray(d.messages) ? d.messages : [])
   }, [])
 
-  // 谁能回家长：只有 admin / boss / office_admin 拿得到名单，其他角色 403 就当没这块
   const loadTeachers = useCallback(async () => {
     const res = await fetch("/api/messages/teachers", { cache: "no-store" }).catch(() => null)
     if (!res || res.status === 403) return
@@ -82,7 +84,7 @@ export default function ParentMessagesPage() {
 
   const toggleTeacher = async (id: string, enabled: boolean) => {
     setPermBusy(id)
-    setTeachers((list) => list.map((t) => (t.id === id ? { ...t, enabled } : t)))
+    setTeachers((list) => list.map((x) => (x.id === id ? { ...x, enabled } : x)))
     await fetch("/api/messages/teachers", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -96,7 +98,7 @@ export default function ParentMessagesPage() {
     loadTeachers()
     const timer = setInterval(loadThreads, 20000)
     return () => clearInterval(timer)
-  }, [loadThreads])
+  }, [loadThreads, loadTeachers])
 
   useEffect(() => {
     if (!active) return
@@ -116,7 +118,7 @@ export default function ParentMessagesPage() {
     setHint("")
     try {
       const fd = new FormData()
-      fd.append("parentId", active)
+      fd.append("sessionId", active)
       fd.append("body", text.trim())
       for (const f of files) fd.append("photos", f, f.name)
       const res = await fetch("/api/messages", { method: "POST", body: fd })
@@ -136,7 +138,7 @@ export default function ParentMessagesPage() {
     }
   }
 
-  const current = threads.find((x) => x.parentId === active)
+  const current = threads.find((x) => x.id === active)
 
   return (
     <PageLayout title={t("家长沟通")} description={t("和家长的对话都在这")} userRole="admin">
@@ -175,19 +177,19 @@ export default function ParentMessagesPage() {
           )}
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+        <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
           <div className="rounded-lg border border-slate-200 bg-white">
             <div className="border-b border-slate-100 px-3 py-2 text-[13px] font-medium text-slate-500">
-              {t("家长")} · {threads.length}
+              {t("会话")} · {threads.length}
             </div>
             <div className="max-h-[560px] overflow-y-auto">
               {threads.length === 0 && <p className="px-3 py-8 text-center text-[13px] text-slate-400">{t("还没有人发消息")}</p>}
               {threads.map((th) => (
                 <button
-                  key={th.parentId}
-                  onClick={() => setActive(th.parentId)}
+                  key={th.id}
+                  onClick={() => setActive(th.id)}
                   className={`flex w-full items-start gap-2 border-b border-slate-50 px-3 py-2.5 text-left hover:bg-slate-50 ${
-                    active === th.parentId ? "bg-orange-50" : ""
+                    active === th.id ? "bg-orange-50" : ""
                   }`}
                 >
                   <div className="min-w-0 flex-1">
@@ -196,18 +198,26 @@ export default function ParentMessagesPage() {
                       {th.unread > 0 && (
                         <span className="rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">{th.unread}</span>
                       )}
+                      <span className="ml-auto shrink-0 text-[10px] text-slate-400">{th.date}</span>
                     </div>
-                    <p className="truncate text-[12px] text-slate-500">{th.lastBody || t("［照片］")}</p>
+                    {th.title && <p className="truncate text-[11px] text-orange-600">{th.title}</p>}
+                    <p className="truncate text-[12px] text-slate-500">
+                      {th.lastBody ? `${th.lastRole === "parent" ? th.parentName : t("我")}: ${th.lastBody}` : t("还没有消息")}
+                    </p>
                   </div>
-                  <span className="shrink-0 text-[10px] text-slate-400">{fmt(th.lastAt)}</span>
                 </button>
               ))}
             </div>
           </div>
 
           <div className="flex min-h-[560px] flex-col rounded-lg border border-slate-200 bg-white">
-            <div className="border-b border-slate-100 px-3 py-2 text-[13px] font-medium text-slate-700">
-              {current ? current.parentName : t("选一个家长")}
+            <div className="border-b border-slate-100 px-3 py-2">
+              <p className="text-[13px] font-medium text-slate-700">{current ? current.parentName : t("选一条会话")}</p>
+              {current && (
+                <p className="text-[11px] text-slate-400">
+                  {current.date} · {current.title || t("当天对话")}
+                </p>
+              )}
             </div>
             <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
               {rows.length === 0 && <p className="pt-10 text-center text-[13px] text-slate-400">{t("还没有消息")}</p>}
@@ -232,7 +242,7 @@ export default function ParentMessagesPage() {
                           />
                         ))}
                       </div>
-                      <span className="px-1 text-[10px] text-slate-400">{fmt(m.createdAt)}</span>
+                      <span className="px-1 text-[10px] text-slate-400">{fmtTime(m.createdAt)}</span>
                     </div>
                   </div>
                 )
@@ -277,7 +287,7 @@ export default function ParentMessagesPage() {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 rows={1}
-                placeholder={active ? t("回复家长…") : t("先选一个家长")}
+                placeholder={active ? t("回复家长…") : t("先选一条会话")}
                 disabled={!active}
                 className="max-h-28 min-h-[38px] flex-1 resize-none rounded-xl border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-orange-400 disabled:bg-slate-50"
               />
