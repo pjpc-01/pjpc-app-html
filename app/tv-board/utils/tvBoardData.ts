@@ -143,21 +143,23 @@ import { localDateKey } from '@/lib/date-utils'
   })
 
   // 为所有学生创建显示记录
+  // 积分以 students.points 为准：/api/points 只覆盖一部分学生（实测 PU1 51 人里只有 13 人有记录），
+  // 只信它的话榜上大半学生都是 0 分。
   const allStudentPoints = studentsFiltered.map(s => {
+    const fallback = Number((s as any)?.points ?? 0) || 0
     const existingPoints = pointsByStudentId.get(s.id)
     if (existingPoints) {
-      return existingPoints
-    } else {
-      // 为没有积分记录的学生创建0分占位
-      return {
-        id: `synthetic-${s.id}`,
-        student_id: s.id,
-        current_points: 0,
-        total_earned: 0,
-        total_spent: 0,
-        season_id: 'default-season',
-        student: s,
-      }
+      const cur = Number(existingPoints.current_points ?? 0) || 0
+      return { ...existingPoints, current_points: cur || fallback }
+    }
+    return {
+      id: `synthetic-${s.id}`,
+      student_id: s.id,
+      current_points: fallback,
+      total_earned: fallback,
+      total_spent: 0,
+      season_id: 'default-season',
+      student: s,
     }
   })
 
@@ -299,8 +301,21 @@ export function buildBirthdayList(students: any[], center: string, points: any[]
 }
 
 // 构建幻灯片数据
-export function buildSlides(sortedStudents: any[], monthBirthdays: any[], announcements: any[], transactions: any[] = [], studentsPerPage: number = STUDENTS_PER_PAGE) {
+export function buildSlides(sortedStudents: any[], monthBirthdays: any[], announcements: any[], transactions: any[] = [], studentsPerPage: number = STUDENTS_PER_PAGE, activities: any[] = []) {
   const list: any[] = []
+
+  // 0. 活动海报放最前面：假期营这种要让家长一进来看得见
+  for (const a of (activities || []).slice(0, 3)) {
+    // 一个活动多张海报 → 每张一屏，轮着放
+    const imgs: string[] = Array.isArray((a as any).images) && (a as any).images.length
+      ? (a as any).images
+      : [a?.image].filter(Boolean)
+    if (imgs.length > 1) {
+      for (const img of imgs) list.push({ type: SLIDE_TYPES.ACTIVITY, data: { ...a, image: img } })
+    } else {
+      list.push({ type: SLIDE_TYPES.ACTIVITY, data: a })
+    }
+  }
 
   tvLog('构建幻灯片数据:', {
     sortedStudentsLength: sortedStudents.length,
@@ -316,7 +331,9 @@ export function buildSlides(sortedStudents: any[], monthBirthdays: any[], announ
       const slideData = sortedStudents.slice(i, i + studentsPerPage)
       list.push({ 
         type: SLIDE_TYPES.STUDENT_POINTS, 
-        data: slideData 
+        data: slideData,
+        // 名次 = 第几页 × 每页人数，必须在页里记着；不能用轮播下标（前面还有活动海报，会把名次整体推后）
+        pageIndex: Math.floor(i / studentsPerPage)
       })
       tvLog('创建学生积分幻灯片:', {
         pageIndex: Math.floor(i / studentsPerPage),

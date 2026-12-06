@@ -22,6 +22,7 @@ import { useStudents } from "@/hooks/useStudents"
 import { useTeachers } from "@/hooks/useTeachers"
 import { useLanguage } from "@/contexts/language-context"
 import PageHelpButton from "@/components/help/PageHelpButton"
+import { isActivityCurrent } from "@/lib/activity-window"
 
 // ── Constants ──
 const WEEKDAYS_SHORT = ["日", "一", "二", "三", "四", "五", "六"]
@@ -447,14 +448,14 @@ export default function EducationOverviewPage() {
             <CardDescription>{t("活动与通知动态（同「管理活动」）")}</CardDescription>
           </CardHeader>
           <CardContent>
-            {activities.length === 0 ? (
+            {activities.filter((a) => isActivityCurrent(a)).length === 0 ? (
               <div className="text-center py-8 text-gray-400">
                 <Bell className="h-8 w-8 mx-auto mb-2 opacity-30" />
                 <p>{t("暂无公告")}</p>
               </div>
             ) : (
               <div className="space-y-3 max-h-[400px] overflow-y-auto">
-                {activities.slice(0, 8).map((a) => (
+                {activities.filter((a) => isActivityCurrent(a)).slice(0, 8).map((a) => (
                   <div key={a.id} className="flex gap-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
                     <div className="flex-shrink-0 mt-1"><div className="w-2 h-2 rounded-full bg-primary" /></div>
                     <div className="min-w-0 flex-1">

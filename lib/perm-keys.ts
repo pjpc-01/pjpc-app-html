@@ -30,7 +30,7 @@ export const CHILD_PERM: Record<string, string> = {
   '/my/achievements': 'my.achievements',
   '/': 'overview.dashboard', '/dashboard/slideshow': 'overview.slideshow',
   '/education': 'education.overview', '/student-management': 'education.students',
-  '/student-reports': 'education.reports', '/student-codex': 'education.codex', '/parent-management': 'education.parents',
+  '/student-reports': 'education.reports', '/student-codex': 'education.codex', '/parent-management': 'education.parents', '/parent-messages': 'education.parent_chat',
   '/homework': 'education.homework', '/grades': 'education.grades',
   '/monthly-tests': 'education.monthly_tests',
   '/pickup': 'education.pickup', '/daily-logs': 'education.logs',

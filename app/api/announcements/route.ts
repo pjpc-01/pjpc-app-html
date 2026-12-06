@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getPocketBase, authenticateAdmin } from '@/lib/pocketbase'
 import { localDateKey } from '@/lib/date-utils'
+import { isActivityCurrent } from '@/lib/activity-window'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,9 +33,12 @@ export async function GET(request: NextRequest) {
 
     // 家长只看公告类：activities 里同时存着「预约参观」这类招生记录，
     // 带的是别人的姓名和电话，推给家长既是内容错也是隐私问题。
+    // 已过期的活动不再当公告挂在这里（老板 2026-12-07：公告栏还有旧的已过 event）
+    const current = acts.items.filter((a: any) => isActivityCurrent(a))
+
     const visible = gate.session.role === 'parent'
-      ? acts.items.filter((a: any) => String(a.category || '').trim() && String(a.category) !== '其他')
-      : acts.items
+      ? current.filter((a: any) => String(a.category || '').trim() && String(a.category) !== '其他')
+      : current
 
     const items = visible.map((a: any) => ({
       id: a.id,

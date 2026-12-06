@@ -139,6 +139,15 @@ export default function ParentMessagesPage() {
 
   return (
     <div className="pt-3">
+      <button
+        type="button"
+        onClick={() => router.push("/parent/messages")}
+        className="mb-2 flex w-full items-center justify-between rounded-xl border border-orange-200 bg-orange-50 px-3 py-2.5 text-left"
+      >
+        <span className="text-[13px] font-medium text-orange-700">{t("联系中心")}</span>
+        <span className="text-[12px] text-orange-500">{t("有问题直接问")} →</span>
+      </button>
+
       <div className="flex items-center justify-between">
         <div className="text-[17px] font-semibold text-neutral-900">{t("消息")}</div>
         {unread > 0 && (

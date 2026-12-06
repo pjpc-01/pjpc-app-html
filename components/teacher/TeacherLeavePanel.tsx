@@ -28,6 +28,14 @@ export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) 
   const [reason, setReason] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [msg, setMsg] = useState("")
+  const [msgErr, setMsgErr] = useState(false)
+
+  /** 请假类型必须跟 PocketBase teacher_leave_record.leave_type 的选项一致，
+   *  否则提交会被后端拒绝（以前这里写了 personal / other，DB 根本没这两个值）。 */
+  const LEAVE_LABEL: Record<string, string> = {
+    annual: "年假", sick: "病假", emergency: "紧急事假",
+    maternity: "产假", paternity: "陪产假", unpaid: "无薪假",
+  }
 
   const load = async () => {
     try {
@@ -46,8 +54,9 @@ export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) 
   useEffect(() => { load() }, [teacherId])
 
   const submit = async () => {
-    if (!start || !end) { setMsg(t("请选择开始和结束日期")); return }
-    setSubmitting(true); setMsg("")
+    if (!start || !end) { setMsgErr(true); setMsg(t("请选择开始和结束日期")); return }
+    if (end < start) { setMsgErr(true); setMsg(t("结束日期不能早于开始日期")); return }
+    setSubmitting(true); setMsg(""); setMsgErr(false)
     try {
       const r = await fetch("/api/teacher-leave", {
         method: "POST",
@@ -56,10 +65,12 @@ export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) 
       })
       const d = await r.json().catch(() => ({}))
       if (!r.ok || d?.success === false) throw new Error(d?.error || `提交失败（HTTP ${r.status}）`)
+      setMsgErr(false)
       setMsg(t("已提交，等院长审批"))
       setReason(""); setStart(""); setEnd("")
       await load()
     } catch (e: any) {
+      setMsgErr(true)
       setMsg(String(e?.message || e))
     } finally {
       setSubmitting(false)
@@ -78,10 +89,12 @@ export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) 
             <div className="grid gap-1.5">
               <Label>{t("类型")}</Label>
               <select className="h-9 rounded-md border px-2 text-sm" value={leaveType} onChange={(e) => setLeaveType(e.target.value)}>
-                <option value="sick">{t("病假")}</option>
-                <option value="personal">{t("事假")}</option>
                 <option value="annual">{t("年假")}</option>
-                <option value="other">{t("其他")}</option>
+                <option value="sick">{t("病假")}</option>
+                <option value="emergency">{t("紧急事假")}</option>
+                <option value="maternity">{t("产假")}</option>
+                <option value="paternity">{t("陪产假")}</option>
+                <option value="unpaid">{t("无薪假")}</option>
               </select>
             </div>
             <div className="grid gap-1.5">
@@ -107,7 +120,7 @@ export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) 
           </div>
           <div className="flex items-center gap-3">
             <Button onClick={submit} disabled={submitting}>{submitting ? t("提交中…") : t("提交")}</Button>
-            {msg && <span className="text-sm text-gray-600">{msg}</span>}
+            {msg && <span className={`text-sm ${msgErr ? "font-medium text-red-600" : "text-gray-600"}`}>{msg}</span>}
           </div>
         </CardContent>
       </Card>
@@ -127,7 +140,7 @@ export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) 
                 <li key={l.id} className="py-2.5 flex items-center justify-between text-sm">
                   <div>
                     <p>
-                      {t(l.leave_type === "sick" ? "病假" : l.leave_type === "personal" ? "事假" : l.leave_type === "annual" ? "年假" : "其他")}
+                      {t(LEAVE_LABEL[l.leave_type] || "其他")}
                       {" · "}{String(l.start_date || "").slice(0, 10)} → {String(l.end_date || "").slice(0, 10)}
                       {l.total_days ? ` · ${l.total_days} ${t("天")}` : ""}
                     </p>

@@ -24,7 +24,7 @@ const RESOURCE_PATH: Record<string, string> = {
 }
 
 /** 学生字段白名单：只是屏幕要显示的东西（名字/年级/中心/头像/生日/卡号用于本地刷卡比对） */
-const STUDENT_FIELDS = ['id', 'name', 'student_id', 'grade', 'center', 'avatar', 'dob', 'cardNumber', 'status']
+const STUDENT_FIELDS = ['id', 'name', 'student_id', 'grade', 'center', 'avatar', 'dob', 'cardNumber', 'status', 'points']
 
 function pickStudent(s: any, extra: string[] = []) {
   const out: Record<string, any> = {}
@@ -35,9 +35,68 @@ function pickStudent(s: any, extra: string[] = []) {
   return out
 }
 
+/** 看板链接里带的是中文名「中学（PU1）」，数据里存的是 code「PU1」 —— 必须先归一化再比，否则永远筛出 0 条 */
+const KNOWN_CENTER_CODES = ['PU1', 'BATU14']
+function toCenterCode(raw?: string | null) {
+  const v = String(raw || '').trim()
+  if (!v) return ''
+  const up = v.toUpperCase()
+  if (KNOWN_CENTER_CODES.includes(up)) return up
+  const m = v.match(/[（(]\s*([A-Za-z0-9_-]+)\s*[）)]/)
+  if (m) return m[1].toUpperCase()
+  for (const c of KNOWN_CENTER_CODES) if (up.includes(c)) return c
+  return up
+}
+
+/** 假期营/活动：看板要放海报，只给显示需要的字段（2026-12-07） */
+async function getUpcomingActivities(wantCenter: string) {
+  const { getAdminToken } = await import('@/lib/pb-admin-token')
+  const { PB_URL } = await import('@/lib/pb-fetch')
+  const token = await getAdminToken()
+  const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+  const filter = `date >= "${today} 00:00:00.000Z"`
+  const qs = new URLSearchParams({ filter, sort: 'date', perPage: '20' })
+  const res = await fetch(`${PB_URL}/api/collections/activities/records?${qs.toString()}`, {
+    headers: { Authorization: 'Bearer ' + token.replace(/^Bearer\s+/i, '') },
+    cache: 'no-store',
+  })
+  if (!res.ok) return []
+  const data = await res.json().catch(() => null)
+  const items: any[] = data?.items || []
+  return items
+    .filter((a) => {
+      const c = String(a.center || 'all').trim().toUpperCase()
+      return !wantCenter || c === 'ALL' || c === wantCenter
+    })
+    .map((a) => ({
+      id: a.id,
+      title: a.title || '',
+      date: String(a.date || '').slice(0, 10),
+      end_date: a.end_date ? String(a.end_date).slice(0, 10) : '',
+      start_time: a.start_time || '',
+      end_time: a.end_time || '',
+      category: a.category || '',
+      // 一个活动可以有多张海报（2026-12-07 老板：同一档假期营一张记录、两张海报）
+      image: Array.isArray(a.image) ? (a.image[0] || '') : (a.image || ''),
+      images: Array.isArray(a.image) ? a.image.filter(Boolean) : (a.image ? [a.image] : []),
+    }))
+    .filter((a) => (a.images as string[]).length > 0)
+}
+
 export async function GET(request: NextRequest) {
   const url = new URL(request.url)
   const resource = url.searchParams.get('resource') || 'students'
+
+  // 活动（含海报）走 PB 直读，海报文件名由 /api/tv-board/activity-image 转出去
+  if (resource === 'activities') {
+    try {
+      const items = await getUpcomingActivities(toCenterCode(url.searchParams.get('center')))
+      return NextResponse.json({ success: true, items })
+    } catch (e: any) {
+      return NextResponse.json({ success: false, error: String(e?.message || e), items: [] }, { status: 200 })
+    }
+  }
+
   const target = RESOURCE_PATH[resource]
   if (!target) {
     return NextResponse.json({ success: false, error: '不支持的 resource' }, { status: 400 })
@@ -84,7 +143,7 @@ export async function GET(request: NextRequest) {
         data.students = list.map((s: any) => ({ ...pickStudent(s), student_name: s.name, student_id_code: s.student_id }))
       }
       // 分行过滤：原来靠前端比字符串（经常对不上，把别院学生也显示出来），这里按 center 参数先滤一遍
-      const wantCenter = (url.searchParams.get('center') || '').trim().toUpperCase()
+      const wantCenter = toCenterCode(url.searchParams.get('center'))
       if (wantCenter) {
         data.students = data.students.filter((s: any) => String(s?.student?.center ?? s?.center ?? '').trim().toUpperCase() === wantCenter)
       }

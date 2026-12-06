@@ -14,7 +14,7 @@ const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
 export type NotifyKind =
   | 'contribution' | 'redemption' | 'suggestion' | 'achievement' | 'system'
-  | 'leave' | 'payment' | 'invoice' | 'grade' | 'attendance' | 'activity'
+  | 'leave' | 'payment' | 'invoice' | 'grade' | 'attendance' | 'activity' | 'message'
 
 export interface NotifyOptions {
   /** 收件人登录账号 id（users.id） */

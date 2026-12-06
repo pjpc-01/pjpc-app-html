@@ -21,7 +21,7 @@ import { gradeLabel, gradeRank } from "@/lib/grades"
  */
 
 // 谁该出现在名册、谁该被算缺勤：统一走 lib/enrollment（MMA 拳班、明年新生 都不点名）
-import { isAttendable } from "@/lib/enrollment"
+import { isAttendable, isCourseOnly } from "@/lib/enrollment"
 
 /** 分行只按学生资料里实际出现的 center 取，写死会让新分行看不到 */
 const PU1_FIRST = (a: string, b: string) => (a === "PU1" ? -1 : b === "PU1" ? 1 : a.localeCompare(b))
@@ -181,8 +181,10 @@ export default function ManualAttendanceView() {
     const list = students.filter((s: any) => {
       // 只点名在读学生：已停课(withdrawn) / 已毕业(graduated) / 已删(deleted) 都不该出现
       if ((s.status || "active") !== "active") return false
-      // 打拳班（MMA）、明年新生 都不进点名名册
-      if (!isAttendable(s)) return false
+      // 打拳班（MMA）不进名册。
+      // 明年新生 2026-12-07 起也进名册 —— 假期营他们开始来了，要能点到；
+      // 但仍不算「缺勤范围」（下面的 scope 还是用 isAttendable），没点到不会被记缺勤。
+      if (isCourseOnly(s)) return false
       if (center && (s.center || "") !== center) return false
       if (kw) {
         const hay = `${s.name || ""} ${s.student_id || ""} ${gradeLabel(s.grade, s.is_peralihan)}`.toLowerCase()
