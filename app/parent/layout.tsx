@@ -132,11 +132,14 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
         </div>
       </header>
 
-      <main className="mx-auto max-w-md px-5 pb-28 pt-1">{children}</main>
+      <main className="mx-auto max-w-md px-5 pt-1" style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}>{children}</main>
 
       {/* 底部 3 项 */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-neutral-200/70 bg-white/95 backdrop-blur">
-        <div className="mx-auto grid max-w-md grid-cols-4">
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-200/70 bg-white"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)", transform: "translateZ(0)" }}
+      >
+        <div className="mx-auto grid max-w-md grid-cols-3">
           {TABS.map((tab) => {
             const Icon = tab.icon
             const on = active(tab.href)
@@ -144,7 +147,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
             const inner = (
               <span
                 className={
-                  "flex flex-col items-center justify-center gap-1 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 text-[11px] " +
+                  "flex flex-col items-center justify-center gap-1 pb-2 pt-2 text-[11px] " +
                   (on ? "font-semibold text-neutral-900" : "text-neutral-400")
                 }
               >
