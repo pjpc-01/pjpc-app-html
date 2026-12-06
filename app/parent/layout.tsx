@@ -2,9 +2,9 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
-import { Home, CreditCard, User, X, LogOut, Bell, ChevronRight, Settings, HelpCircle } from "lucide-react"
-import NotificationsSheet from "@/components/parent/NotificationsSheet"
+import { useEffect, useRef, useState } from "react"
+import { Home, User, X, LogOut, Bell, MessageSquare, ChevronRight, Settings, HelpCircle } from "lucide-react"
+import NotificationsPanel from "@/components/parent/NotificationsPanel"
 import { useParentChild } from "@/hooks/useParentChild"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context";
@@ -21,7 +21,7 @@ import { useLanguage } from "@/contexts/language-context";
 // 消息不进底栏（老板 2026-12-07）：铃铛放账户右边，点开是弹窗。
 const TABS = [
   { href: "/parent/dashboard", label: "首页", icon: Home },
-  { href: "/parent/payments", label: "缴费", icon: CreditCard },
+  { href: "/parent/messages", label: "消息", icon: MessageSquare },
   { href: "/parent/profile", label: "我的", icon: User },
 ]
 
@@ -57,7 +57,9 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   const { logout } = useAuth()
   const [open, setOpen] = useState(false)
   const [sheet, setSheet] = useState(false)
+  const bellRef = useRef<HTMLButtonElement | null>(null)
   const [unread, setUnread] = useState(0)
+  const [chatUnread, setChatUnread] = useState(0)
 
   // 底栏「消息」的未读角标。家长端以前完全没有未读提示，消息到了也不知道
   useEffect(() => {
@@ -73,7 +75,10 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
         const chatUnread = Array.isArray(dm?.sessions)
           ? dm.sessions.reduce((sum: number, x: any) => sum + Number(x?.unread || 0), 0)
           : 0
-        if (alive) setUnread(Number(dn?.unread || 0) + chatUnread)
+        if (alive) {
+          setUnread(Number(dn?.unread || 0))
+          setChatUnread(chatUnread)
+        }
       } catch { /* 静默 */ }
     }
     load()
@@ -96,15 +101,16 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
     <div className="min-h-screen bg-[#faf9f6]">
       {/* 顶栏：只有头像，点开抽屉 */}
       <header className="sticky top-0 z-30 bg-[#faf9f6]/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-md items-center justify-between px-5">
+        <div className="relative mx-auto flex h-14 max-w-md items-center justify-between px-5">
           <Link href="/parent/dashboard" className="text-[15px] font-medium text-neutral-900">
             {t("家长门户")}
           </Link>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setSheet(true)}
-              aria-label={t("消息")}
+              ref={bellRef}
+              onClick={() => setSheet((v) => !v)}
+              aria-label={t("通知")}
               className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-neutral-600 ring-1 ring-neutral-200"
             >
               <Bell className="h-[18px] w-[18px]" strokeWidth={1.8} />
@@ -144,6 +150,11 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
               >
                 <span className="relative">
                   <Icon className="h-5 w-5" />
+                  {tab.href === "/parent/messages" && chatUnread > 0 && (
+                    <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-semibold leading-none text-white">
+                      {chatUnread > 99 ? "99+" : chatUnread}
+                    </span>
+                  )}
 
                 </span>
                 {tab.label}
@@ -162,7 +173,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
         </div>
       </nav>
 
-      <NotificationsSheet open={sheet} onClose={() => setSheet(false)} />
+      <NotificationsPanel open={sheet} onClose={() => setSheet(false)} anchorRef={bellRef} />
 
       {/* 抽屉 */}
       {open && (

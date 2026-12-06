@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import React from "react"
-import { CreditCard, CalendarDays, ClipboardList, FileText, Bell, Hand, CalendarClock, CalendarCheck } from "lucide-react"
+import { CreditCard, CalendarDays, ClipboardList, FileText, Hand, CalendarClock, CalendarCheck } from "lucide-react"
 import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
@@ -21,7 +21,6 @@ const TILES = [
   { href: "/parent/dailylogs", label: "每日日志", icon: FileText },
   { href: "/parent/calendar", label: "日历", icon: CalendarClock },
   { href: "/parent/activities", label: "活动报名", icon: CalendarCheck },
-  { href: "__sheet__", label: "通知", icon: Bell },
   { href: "/parent/leave", label: "请假", icon: Hand },
 ]
 
@@ -69,19 +68,6 @@ export default function ParentHomePage() {
                   <span className="text-[12.5px] text-neutral-800">{t(x.label)}</span>
                 </>
               )
-              // 「通知」跟右上角铃铛是同一个弹窗，不再另开页面
-              if (x.href === "__sheet__") {
-                return (
-                  <button
-                    key={x.label}
-                    type="button"
-                    onClick={() => window.dispatchEvent(new Event("pjpc:open-sheet"))}
-                    className={cls}
-                  >
-                    {inner}
-                  </button>
-                )
-              }
               return (
                 <Link key={x.href} href={x.href} className={cls}>
                   {inner}
