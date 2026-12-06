@@ -78,6 +78,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   // 只认家长门户自己的路由：/parent 与 /parent/xxx
   const p = pathname || ""
   const isParentPortal = p === "/parent" || p.startsWith("/parent/")
+  // 学生端同样有自己的手机外壳（底栏 4 项），不要再包后台侧边栏与带 transform 的转场动画
+  const isStudentPortal = p === "/my" || p.startsWith("/my/")
   const isPublic = PUBLIC_PATHS.some((x) => p === x || p.startsWith(x + "/"))
 
   // 未登录 → 回登录页（免登录页除外）。不加这段，67 个页面不登录也能看遍后台骨架。
@@ -110,7 +112,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           children
         ) : !sessionReady ? (
           <LoadingShell />
-        ) : isParentPortal ? (
+        ) : isParentPortal || isStudentPortal ? (
           // 家长门户不要包 ThemeRouteTransition：
           // 那层动画带 transform（translateY + scale），会给 fixed/100dvh 造出新的包含块，
           // 底栏因此被顶下去 6-8px，要滑一下才看得到（2026-12-07 老板为这事骂过三次）。

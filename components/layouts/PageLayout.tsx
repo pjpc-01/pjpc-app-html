@@ -3,7 +3,7 @@
 import React from "react"
 import { Button } from "@/components/ui/button"
 import { ArrowLeft } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from 'next/navigation'
 import PageHelpButton from "@/components/help/PageHelpButton"
 
 export interface PageLayoutProps {
@@ -32,6 +32,10 @@ export default function PageLayout({
   children,
 }: PageLayoutProps) {
   const router = useRouter()
+  // 学生端 / 家长端有自己的手机外壳（顶栏 + 底栏），没有汉堡按钮，
+  // 标题行不再让位那 40px，否则手机上整页往右缩一截。
+  const path = usePathname() || ""
+  const isPortal = path === "/my" || path.startsWith("/my/") || path === "/parent" || path.startsWith("/parent/")
   // 返回按钮：有站内历史就真的回上一页；直接打开这一页(没有历史)才去 backUrl。
   // 不能用 history.length > 1 判断 —— 只要浏览器开过一次它就 > 1，于是「返回」会把人弹回首页。
   const goBack = () => {
@@ -44,7 +48,7 @@ export default function PageLayout({
     <div className="space-y-4">
       {/* 页面标题栏 */}
       {/* 手机端左上角有汉堡按钮，标题行需让位（lg 起无汉堡） */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pl-10 lg:pl-0">
+      <div className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 ${isPortal ? "" : "pl-10 lg:pl-0"}`}>
         <div className="flex items-center gap-3 min-w-0">
           {backUrl && (
             <Button variant="ghost" size="sm" className="h-8 w-8 p-0 shrink-0" onClick={() => (onBack ? onBack() : goBack())}>
