@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
-import { renderHtmlToPdf, pdfResponseFrom } from '@/lib/render-html-pdf'
+import { pdfResponseFrom } from '@/lib/render-html-pdf'
 import { requireRoles } from '@/lib/api-auth'
-import { getAdminToken } from '@/lib/pb-admin-token'
-import { generateInvoiceHTML } from '@/lib/pdf-generator'
+import { renderInvoicePdf } from '@/lib/invoice-pdf'
 
 /**
  * 发票 PDF（系统自己的模板，唯一出口）
@@ -24,52 +22,6 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 
-async function pbGet(token: string, collection: string, query: Record<string, string>) {
-  const params = new URLSearchParams(query)
-  const res = await pbFetchRaw(`/api/collections/${collection}/records?${params}`, { token: token })
-  if (!res.ok) throw new Error(`PB ${collection} ${res.status}`)
-  return res.json()
-}
-
-/** 按学生分行选发票抬头；没有对应就退回默认设置 */
-function pickPreset(settings: any[], center: string) {
-  if (!settings.length) return null
-  const byCenter = settings.find((s) => String(s.name || '').toUpperCase() === String(center || '').toUpperCase())
-  if (byCenter) return byCenter
-  return settings.find((s) => s.isDefault) || settings[0]
-}
-
-async function renderPdf(invoiceNumber: string): Promise<{ pdf: Buffer; name: string }> {
-  const token = await getAdminToken()
-
-  const inv = await pbGet(token, 'invoices', {
-    filter: `invoiceNumber="${invoiceNumber}" && deleted!=true`,
-    perPage: '1',
-  })
-  const invoice = inv?.items?.[0]
-  if (!invoice) throw Object.assign(new Error(`找不到发票 ${invoiceNumber}`), { code: 404 })
-
-  // 学生分行 → 抬头
-  let center = ''
-  if (invoice.studentId) {
-    try {
-      const st = await pbFetchRaw(`/api/collections/students/records/${invoice.studentId}`, { token: token })
-      if (st.ok) center = (await st.json())?.center || ''
-    } catch {
-      /* 学生查不到就用默认抬头 */
-    }
-  }
-
-  const settingsRes = await pbGet(token, 'invoice_settings', { perPage: '50', sort: '-created' })
-  const preset = pickPreset(settingsRes?.items || [], center)
-  if (!preset) throw Object.assign(new Error('没有发票设置'), { code: 500 })
-
-  const html = generateInvoiceHTML(invoice as any, preset as any)
-
-  const pdfBuffer = await renderHtmlToPdf(html, { settleMs: 250 })
-  return { pdf: pdfBuffer, name: `Invoice_${invoiceNumber}.pdf` }
-}
-
 /** 院长助理用 x-pjpc-agent-token 调；和登录态等价 */
 function isAgent(req: NextRequest): boolean {
   const key = process.env.PJPC_AGENT_TOKEN || ''
@@ -84,7 +36,7 @@ export async function GET(req: NextRequest) {
   const number = req.nextUrl.searchParams.get('invoiceNumber') || ''
   if (!number) return NextResponse.json({ error: 'invoiceNumber required' }, { status: 400 })
   try {
-    return pdfResponseFrom(await renderPdf(number))
+    return pdfResponseFrom(await renderInvoicePdf(number))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }
@@ -104,7 +56,7 @@ export async function POST(req: NextRequest) {
   const number = String(body?.invoiceNumber || '').trim()
   if (!number) return NextResponse.json({ error: 'invoiceNumber required' }, { status: 400 })
   try {
-    return pdfResponseFrom(await renderPdf(number))
+    return pdfResponseFrom(await renderInvoicePdf(number))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }
