@@ -132,7 +132,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
         </div>
       </header>
 
-      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><div className="mx-auto max-w-md px-5 pb-6 pt-1">{children}</div></main>
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pb-6 pt-1">{children}</div></main>
 
       {/* 底部 3 项 */}
       <nav
