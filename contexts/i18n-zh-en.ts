@@ -4168,4 +4168,10 @@ export const ZH_TO_EN: Record<string, string> = {
   "全标已读": "Mark all read",
   "还没有对话，点下面新增开始": "No chats yet — tap Add below",
   "PJPC 温馨小屋": "PJPC Warm House",
+  "编辑活动": "Edit activity",
+  "现有海报（点 × 删掉）": "Current posters (tap × to remove)",
+  "再加海报（会追加）": "Add more posters",
+  "删海报失败": "Could not remove poster",
+  "最多 5 张海报": "Up to 5 posters",
+  "活动已保存，但海报上传失败": "Activity saved, but poster upload failed",
 }

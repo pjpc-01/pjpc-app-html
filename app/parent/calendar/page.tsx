@@ -113,10 +113,42 @@ export default function ParentCalendarPage() {
     return out
   }, [weekStart])
 
-  const monthList = useMemo(
-    () => rows.filter((r) => r.date.startsWith(ym)).sort((a, b) => (a.date < b.date ? -1 : 1)),
-    [rows, ym]
-  )
+  // 跨天活动在 rows 里是一天一条（日历要每天一个点），列表里合并回「07–18」一行。
+  // 不能只合并相邻行：同一天可能同时有假期和活动，交错排列会把连续日期打断，
+  // 所以先按 标题+类型 分组，再把每组里连续的日期并成区间。
+  const monthList = useMemo(() => {
+    const inMonth = rows
+      .filter((r) => r.date.startsWith(ym))
+      .sort((a, b) => (a.date < b.date ? -1 : 1))
+    const groups = new Map<string, { title: string; kind: Kind; dates: string[] }>()
+    for (const r of inMonth) {
+      const key = r.kind + "|" + r.title
+      const g = groups.get(key) || { title: r.title, kind: r.kind, dates: [] as string[] }
+      if (!g.dates.includes(r.date)) g.dates.push(r.date)
+      groups.set(key, g)
+    }
+    const out: { date: string; to?: string; title: string; kind: Kind }[] = []
+    for (const g of groups.values()) {
+      const dates = [...g.dates].sort()
+      let start = dates[0]
+      let prev = dates[0]
+      for (let k = 1; k <= dates.length; k++) {
+        const cur = dates[k]
+        let contiguous = false
+        if (cur) {
+          const nxt = new Date(prev + "T00:00:00Z")
+          nxt.setUTCDate(nxt.getUTCDate() + 1)
+          contiguous = nxt.toISOString().slice(0, 10) === cur
+        }
+        if (!cur || !contiguous) {
+          out.push({ date: start, to: start === prev ? undefined : prev, title: g.title, kind: g.kind })
+          start = cur as string
+        }
+        prev = cur as string
+      }
+    }
+    return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  }, [rows, ym])
 
   if (busy) {
     return (
@@ -207,7 +239,9 @@ export default function ParentCalendarPage() {
             <div className="mt-1 divide-y divide-neutral-100">
               {monthList.map((r, i) => (
                 <div key={r.date + i} className="flex items-center gap-3 py-2.5">
-                  <div className="w-9 shrink-0 text-[12.5px] tabular-nums text-neutral-500">{r.date.slice(8)}</div>
+                  <div className="w-14 shrink-0 text-[12.5px] tabular-nums text-neutral-500">
+                    {r.date.slice(8)}{r.to ? `–${r.to.slice(8)}` : ""}
+                  </div>
                   <div className="flex-1 text-[13px] leading-snug text-neutral-900">{r.title}</div>
                   <span className={"h-2 w-2 shrink-0 rounded-full " + DOT[r.kind]} />
                 </div>
