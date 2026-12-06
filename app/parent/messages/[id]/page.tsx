@@ -90,8 +90,8 @@ export default function ParentChatPage() {
   }
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-slate-50">
-      <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2.5">
+    <div className="fixed left-1/2 top-14 bottom-[calc(3.6rem+env(safe-area-inset-bottom))] z-20 flex w-full max-w-md -translate-x-1/2 flex-col bg-[#faf9f6]">
+      <div className="shrink-0 flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2.5">
         <button onClick={() => router.push("/parent/messages")} className="p-1 -ml-1 text-slate-600" aria-label={t("返回")}>
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -101,7 +101,7 @@ export default function ParentChatPage() {
         </div>
       </div>
 
-      <div className="flex-1 space-y-3 px-3 py-4">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-4">
         {rows.length === 0 && <p className="pt-10 text-center text-[13px] text-slate-400">{t("写第一句吧")}</p>}
         {rows.map((m) => {
           const mine = m.role === "parent"
@@ -133,7 +133,7 @@ export default function ParentChatPage() {
       </div>
 
       {files.length > 0 && (
-        <div className="flex gap-2 border-t border-slate-200 bg-white px-3 py-2">
+        <div className="flex shrink-0 gap-2 border-t border-slate-200 bg-white px-3 py-2">
           {files.map((f, i) => (
             <div key={i} className="relative">
               <img src={URL.createObjectURL(f)} alt="" className="h-14 w-14 rounded-md object-cover" />
@@ -151,7 +151,7 @@ export default function ParentChatPage() {
 
       {hint && <p className="px-3 pb-1 text-[12px] text-rose-600">{hint}</p>}
 
-      <div className="sticky bottom-0 flex items-end gap-2 border-t border-slate-200 bg-white px-3 py-2">
+      <div className="shrink-0 flex items-end gap-2 border-t border-slate-200 bg-white px-3 py-2">
         <label className="p-2 text-slate-500" aria-label={t("加照片")}>
           <ImagePlus className="h-5 w-5" />
           <input

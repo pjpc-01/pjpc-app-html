@@ -4164,4 +4164,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "选一条会话": "Pick a session",
   "当天对话": "Same-day chat",
   "先选一条会话": "Pick a session first",
+  "对话": "Chats",
+  "全标已读": "Mark all read",
+  "还没有对话，点下面新增开始": "No chats yet — tap Add below",
 }
