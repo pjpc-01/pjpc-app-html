@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
       get(`homework/records?perPage=100&sort=-dueDate&fields=id,title,subject,grade,dueDate,assignedDate,status,description,teacherId`),
       get(`homework_submissions/records?perPage=200&filter=${encodeURIComponent(`studentId="${pbEsc(sid)}"`)}&fields=id,homeworkId,status,score,submittedDate`),
       get(`point_logs/records?perPage=50&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}&fields=id,amount,reason,created,teacher`),
-      get(`activities/records?perPage=10&sort=-date&fields=id,title,description,category,date,time,center`),
+      get(`activities/records?perPage=10&sort=-date&fields=id,title,description,category,date,end_date,time,center`),
       get(`student_leave_record/records?perPage=10&sort=-created&filter=${encodeURIComponent(`student_id="${pbEsc(sid)}"`)}`),
       get(`student_attendance/records?perPage=100&sort=-date&filter=${encodeURIComponent(`student_id="${pbEsc(sid)}"`)}&fields=id,date,status,check_in`),
     ])

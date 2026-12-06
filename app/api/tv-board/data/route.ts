@@ -54,7 +54,8 @@ async function getUpcomingActivities(wantCenter: string) {
   const { PB_URL } = await import('@/lib/pb-fetch')
   const token = await getAdminToken()
   const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
-  const filter = `date >= "${today} 00:00:00.000Z"`
+  // 跨天活动进行中也要留在看板上（只判 date 的话，营进行到一半就消失）
+  const filter = `(date >= "${today} 00:00:00.000Z" || end_date >= "${today} 00:00:00.000Z")`
   const qs = new URLSearchParams({ filter, sort: 'date', perPage: '20' })
   const res = await fetch(`${PB_URL}/api/collections/activities/records?${qs.toString()}`, {
     headers: { Authorization: 'Bearer ' + token.replace(/^Bearer\s+/i, '') },
