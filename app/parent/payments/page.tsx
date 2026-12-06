@@ -53,7 +53,7 @@ const dmy = (v?: string) => {
 }
 
 export default function ParentPaymentsPage() {
-  const { kids, kid, multi, loading, error } = useParentChild()
+  const { kids, kid, multi, loading, error, select } = useParentChild()
   const { t } = useLanguage()
   const [all, setAll] = useState(false)
   const [invoices, setInvoices] = useState<Inv[]>([])
@@ -394,12 +394,21 @@ export default function ParentPaymentsPage() {
           ))}
         </div>
 
-        <a
-          href={`/parent/messages?invoice=${encodeURIComponent(detail.invoiceNumber)}`}
-          className="mb-3 mt-3 block w-full rounded-xl border border-orange-200 py-2.5 text-center text-[13px] font-medium text-orange-700"
-        >
-          {t("发送消息")}
-        </a>
+        <div className="mb-3 mt-3 flex gap-2">
+          <a
+            href={`/api/parent/invoice/pdf?id=${encodeURIComponent(detail.id)}`}
+            download={`${detail.invoiceNumber}.pdf`}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-neutral-900 py-2.5 text-[13px] font-medium text-white"
+          >
+            <Download className="h-4 w-4" /> {t("下载 PDF")}
+          </a>
+          <a
+            href={`/parent/messages?invoice=${encodeURIComponent(detail.invoiceNumber)}`}
+            className="flex flex-1 items-center justify-center rounded-xl border border-orange-200 py-2.5 text-[13px] font-medium text-orange-700"
+          >
+            {t("发送消息")}
+          </a>
+        </div>
 
         {tab === "details" ? (
           <>
@@ -591,7 +600,7 @@ export default function ParentPaymentsPage() {
             <button
               key={k.id}
               type="button"
-              onClick={() => setAll(false)}
+              onClick={() => { setAll(false); select(k.id) }}
               className={
                 "shrink-0 rounded-full px-3 py-1.5 text-[12.5px] " +
                 (!all && kid?.id === k.id ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")
