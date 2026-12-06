@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { pbFetchRaw } from '@/lib/pb-fetch'
+import { activityByDay } from '@/lib/activity-window'
 
 /**
  * GET /api/parent/calendar
@@ -26,9 +27,10 @@ export async function GET(request: NextRequest) {
       )}`,
       { token }
     )
+    // 跨天活动（假期营）要从 end_date 也能捞到，否则区间开头在 from 之前的记录会漏
     const actsRes = await pbFetchRaw(
       `/api/collections/activities/records?perPage=100&sort=-date&filter=${encodeURIComponent(
-        `date>="${from}"`
+        `(date>="${from}" || end_date>="${from}")`
       )}`,
       { token }
     )
@@ -46,11 +48,14 @@ export async function GET(request: NextRequest) {
           : String(x.type || '') === 'closure' ? 'closure'
           : 'public',
       })),
-      ...acts.map((x: any) => ({
-        date: String(x.date || '').slice(0, 10),
-        title: String(x.title || ''),
-        kind: 'activity',
-      })),
+      // 跨天活动铺到每一天（12/07–12/18 就是 12 个点），只按 date 放会只剩第一天
+      ...Object.entries(activityByDay(acts)).flatMap(([date, list]) =>
+        (list || []).map((x: any) => ({
+          date,
+          title: String(x.title || ''),
+          kind: 'activity' as const,
+        }))
+      ),
     ]
       .filter((r) => r.date && r.title && r.date >= today)
       .sort((a, b) => (a.date < b.date ? -1 : 1))

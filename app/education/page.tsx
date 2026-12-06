@@ -22,7 +22,7 @@ import { useStudents } from "@/hooks/useStudents"
 import { useTeachers } from "@/hooks/useTeachers"
 import { useLanguage } from "@/contexts/language-context"
 import PageHelpButton from "@/components/help/PageHelpButton"
-import { isActivityCurrent } from "@/lib/activity-window"
+import { activityByDay, isActivityCurrent } from "@/lib/activity-window"
 
 // ── Constants ──
 const WEEKDAYS_SHORT = ["日", "一", "二", "三", "四", "五", "六"]
@@ -58,7 +58,7 @@ function MonthCalendar({
 }: {
   schedules: Schedule[]
   loading: boolean
-  activities?: { id: string; title: string; date: string; center: string }[]
+  activities?: { id: string; title: string; date: string; end_date?: string; center: string }[]
 }) {
   const now = new Date()
   const [year, setYear] = useState(now.getFullYear())
@@ -102,16 +102,12 @@ function MonthCalendar({
   // Selected day details
   const selectedSchedules = selectedDate ? (scheduleMap[selectedDate] || []) : []
 
-  // Index activities by date
-  const activityMap = useMemo(() => {
-    const map: Record<string, { id: string; title: string; center: string }[]> = {}
-    for (const a of activities) {
-      const d = a.date.split("T")[0].split(" ")[0]
-      if (!map[d]) map[d] = []
-      map[d].push(a)
-    }
-    return map
-  }, [activities])
+  // Index activities by date —— 跨天活动（假期营 end_date）要铺到区间每一天，
+  // 只按 date 放的话日历上只看到第一天（2026-12-07 修）
+  const activityMap = useMemo(
+    () => activityByDay(activities) as Record<string, { id: string; title: string; center: string; date: string }[]>,
+    [activities]
+  )
   const selectedActivities = selectedDate ? (activityMap[selectedDate] || []) : []
 
   return (
@@ -289,14 +285,17 @@ export default function EducationOverviewPage() {
   const { teachers, loading: teacherLoading } = useTeachers()
 
   // Activities
-  const [activities, setActivities] = useState<{ id: string; title: string; date: string; center: string }[]>([])
+  const [activities, setActivities] = useState<{ id: string; title: string; date: string; end_date?: string; center: string }[]>([])
   useEffect(() => {
     // load current & next month activities
     fetch(`/api/pocketbase-proxy/api/collections/activities/records?sort=date&perPage=200`)
       .then(r => r.json())
       .then(d => {
         const items = (d?.items || []).map((a: any) => ({
-          id: a.id, title: a.title, date: String(a.date).slice(0, 10), center: a.center || 'all',
+          id: a.id, title: a.title, date: String(a.date).slice(0, 10),
+          // 跨天活动一定要带上 end_date，否则日历只会标第一天（2026-12-07 修的坑）
+          end_date: a.end_date ? String(a.end_date).slice(0, 10) : '',
+          center: a.center || 'all',
         }))
         setActivities(items)
       })

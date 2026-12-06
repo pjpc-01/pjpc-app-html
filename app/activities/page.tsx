@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Calendar, ChevronLeft, ChevronRight, Plus, Trash2, X, Users, Check } from "lucide-react"
+import { Calendar, ChevronLeft, ChevronRight, Plus, Trash2, X, Users, Check, Pencil } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import MonthGrid from "@/components/calendar/MonthGrid"
 import { monthCells } from "@/lib/calendar-grid"
@@ -28,6 +28,7 @@ interface Activity {
   start_time?: string
   end_time?: string
   image?: string
+  images?: string[]
 }
 
 const CATEGORIES = ["假期营", "教学", "活动", "假期", "比赛", "其他"]
@@ -91,7 +92,10 @@ export default function ActivitiesPage() {
   const [error, setError] = useState("")
   const [centerFilter, setCenterFilter] = useState("all")
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [form, setForm] = useState({ title: "", center: "all", category: "假期营", description: "", startTime: "", endTime: "", endDate: "" })
+  // null = 新增；有值 = 正在编辑这条（2026-12-07 加编辑）
+  const [editing, setEditing] = useState<Activity | null>(null)
+  const [editImages, setEditImages] = useState<string[]>([])
+  const [form, setForm] = useState({ title: "", center: "all", category: "假期营", description: "", startTime: "", endTime: "", endDate: "", startDate: "" })
   const [posters, setPosters] = useState<File[]>([])
   const [saving, setSaving] = useState(false)
 
@@ -255,15 +259,57 @@ export default function ActivitiesPage() {
     return s
   }, [activities, selectedDate])
 
-  const addActivity = async () => {
-    if (!form.title.trim() || !selectedDate || saving) return
+  const openCreate = () => {
+    setEditing(null)
+    setEditImages([])
+    setPosters([])
+    setError("")
+    setForm({ title: "", center: "all", category: "假期营", description: "", startTime: "", endTime: "", endDate: "", startDate: selectedDate || today })
+    setDialogOpen(true)
+  }
 
-    const endDate = form.endDate && form.endDate >= selectedDate ? form.endDate : selectedDate
+  /** 点铅笔：把这条活动填回表单，图片、日期、时间都带过来 */
+  const openEdit = (a: Activity) => {
+    setEditing(a)
+    setEditImages(a.images && a.images.length ? a.images : (a.image ? [a.image] : []))
+    setPosters([])
+    setError("")
+    setForm({
+      title: a.title || "",
+      center: a.center || "all",
+      category: a.category || "活动",
+      description: a.description || "",
+      startTime: a.start_time || "",
+      endTime: a.end_time || "",
+      endDate: a.end_date || "",
+      startDate: a.date || selectedDate || today,
+    })
+    setDialogOpen(true)
+  }
+
+  /** 编辑时删掉一张旧海报（PB 的 file 字段只能整组写回，交给接口处理） */
+  const removeEditImage = async (f: string) => {
+    if (!editing) return
+    try {
+      const res = await fetch(`/api/activities/image?id=${encodeURIComponent(editing.id)}&f=${encodeURIComponent(f)}`, { method: "DELETE" })
+      const d = await res.json().catch(() => null)
+      if (!res.ok || !d?.success) { setError(d?.error || t("删海报失败")); return }
+      setEditImages(prev => prev.filter(x => x !== f))
+    } catch {
+      setError(t("删海报失败"))
+    }
+  }
+
+  const saveActivity = async () => {
+    const day = (form.startDate || selectedDate || "").slice(0, 10)
+    if (!form.title.trim() || !day || saving) return
+
+    const endDate = form.endDate && form.endDate >= day ? form.endDate : day
 
     // 假期营/活动期间不能跨到公假或停课那天（学校学期假照常可以）
     const blocked: string[] = []
     {
-      const cur = new Date(selectedDate + "T00:00:00Z")
+      const cur = new Date(day + "T00:00:00Z")
       const end = new Date(endDate + "T00:00:00Z")
       let guard = 0
       while (cur <= end && guard++ < 60) {
@@ -286,7 +332,8 @@ export default function ActivitiesPage() {
     // 时段冲突：同一天、同中心、时间区间重叠
     if (st && et) {
       const clash = activities.find(a => {
-        const sameDay = a.date === selectedDate
+        if (editing && a.id === editing.id) return false
+        const sameDay = a.date === day
         const sameCenter = a.center === "all" || form.center === "all" || a.center === form.center
         const ast = a.start_time || a.time
         const aet = a.end_time || (a.time ? `${String(Number(a.time.split(":")[0]) + 1).padStart(2, "0")}:00` : "")
@@ -298,42 +345,54 @@ export default function ActivitiesPage() {
 
     setSaving(true)
     try {
-      const res = await fetch(PROXY, {
-        method: "POST",
+      const payload = {
+        title: form.title.trim(),
+        date: day,
+        end_date: endDate === day ? "" : endDate,
+        start_time: st,
+        end_time: et,
+        center: form.center,
+        category: form.category,
+        description: form.description,
+      }
+
+      // 编辑 = PATCH 同一条记录；新增 = POST
+      const isEdit = !!editing
+      const res = await fetch(isEdit ? `${PROXY}/${editing!.id}` : PROXY, {
+        method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: form.title.trim(),
-          date: selectedDate,
-          end_date: endDate === selectedDate ? "" : endDate,
-          start_time: st,
-          end_time: et,
-          center: form.center,
-          category: form.category,
-          description: form.description,
-        }),
+        body: JSON.stringify(payload),
       })
-      const d = await res.json()
-      if (!d?.id) {
-        setError(d?.message || t("添加失败"))
+      const d = await res.json().catch(() => null)
+      const recId = isEdit ? editing!.id : d?.id
+      if (!recId || (!isEdit && !d?.id) || (isEdit && !res.ok)) {
+        setError(d?.message || (isEdit ? t("保存失败") : t("添加失败")))
         return
       }
 
-      // 有海报就先建记录再传图（PB file 字段要记录存在才能写）
+      // 海报：新选的追加到这条记录上（编辑时旧图保留，删图走垃圾桶）
       if (posters.length) {
-        const fd = new FormData()
-        fd.set("id", d.id)
-        for (const f of posters) fd.append("file", f, f.name)
-        const up = await fetch("/api/activities/image", { method: "POST", body: fd })
-        const ud = await up.json().catch(() => null)
-        if (!up.ok || !ud?.success) setError(ud?.error || t("活动已建好，但海报上传失败"))
+        const keepCount = isEdit ? editImages.length : 0
+        if (keepCount + posters.length > 5) {
+          setError(t("最多 5 张海报"))
+        } else {
+          const fd = new FormData()
+          fd.set("id", recId)
+          for (const f of posters) fd.append("file", f, f.name)
+          const up = await fetch("/api/activities/image", { method: "POST", body: fd })
+          const ud = await up.json().catch(() => null)
+          if (!up.ok || !ud?.success) setError(ud?.error || t("活动已保存，但海报上传失败"))
+        }
       }
 
       setDialogOpen(false)
-      setForm({ title: "", center: "all", category: "假期营", description: "", startTime: "", endTime: "", endDate: "" })
+      setEditing(null)
+      setEditImages([])
+      setForm({ title: "", center: "all", category: "假期营", description: "", startTime: "", endTime: "", endDate: "", startDate: "" })
       setPosters([])
       await loadActivities()
     } catch {
-      setError(t("添加失败"))
+      setError(editing ? t("保存失败") : t("添加失败"))
     } finally {
       setSaving(false)
     }
@@ -484,7 +543,7 @@ export default function ActivitiesPage() {
                   </h4>
                   <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setSelectedDate(null)}><X className="h-3.5 w-3.5" /></Button>
                 </div>
-                <Button size="sm" onClick={() => setDialogOpen(true)} className="w-full mb-3 h-8 text-xs gap-1">
+                <Button size="sm" onClick={openCreate} className="w-full mb-3 h-8 text-xs gap-1">
                   <Plus className="h-3 w-3" />{t("添加活动")}
                 </Button>
                 <div className="mb-3 text-[11px] text-gray-500">
@@ -535,7 +594,10 @@ export default function ActivitiesPage() {
                               <Users className="h-3 w-3" />
                               {t("报名名单")}
                             </button>
-                            <button onClick={() => deleteActivity(a.id)} className="text-gray-300 hover:text-red-400">
+                            <button onClick={() => openEdit(a)} className="text-gray-300 hover:text-primary" aria-label={t("编辑")}>
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button onClick={() => deleteActivity(a.id)} className="text-gray-300 hover:text-red-400" aria-label={t("删除")}>
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
@@ -569,11 +631,11 @@ export default function ActivitiesPage() {
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md" key={editing?.id || "new"} >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Plus className="h-4 w-4" /> {t("添加活动")}
-              {selectedDate && <span className="text-sm font-normal text-gray-500">· {selectedDate}</span>}
+              {editing ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+              {editing ? t("编辑活动") : t("添加活动")}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
@@ -601,6 +663,10 @@ export default function ActivitiesPage() {
                 </SelectContent>
               </Select>
             </div>
+            <div>
+              <Label className="text-xs">{t("开始日期")}</Label>
+              <Input type="date" value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })} className="mt-1" />
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label className="text-xs">{t("开始时间")}</Label>
@@ -613,12 +679,30 @@ export default function ActivitiesPage() {
             </div>
             <div>
               <Label className="text-xs">{t("结束日期（假期营才填）")}</Label>
-              <Input type="date" value={form.endDate} min={selectedDate || undefined}
+              <Input type="date" value={form.endDate} min={form.startDate || undefined}
                 onChange={e => setForm({ ...form, endDate: e.target.value })} className="mt-1" />
               <p className="mt-1 text-[11px] text-gray-400">{t("留空＝只排这一天；填了＝从上面那天一直排到这天")}</p>
             </div>
+            {editing && editImages.length > 0 && (
+              <div>
+                <Label className="text-xs">{t("现有海报（点 × 删掉）")}</Label>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  {editImages.map(f => (
+                    <div key={f} className="relative">
+                      <img
+                        src={`/api/pocketbase-proxy/api/files/activities/${editing.id}/${encodeURIComponent(f)}`}
+                        alt=""
+                        className="h-16 w-16 rounded border object-cover"
+                      />
+                      <button type="button" onClick={() => removeEditImage(f)} aria-label={t("移除")}
+                        className="absolute -right-1.5 -top-1.5 rounded-full bg-slate-800 p-0.5 text-white">×</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <div>
-              <Label className="text-xs">{t("活动海报（可选，会放大屏）")}</Label>
+              <Label className="text-xs">{editing ? t("再加海报（会追加）") : t("活动海报（可选，会放大屏）")}</Label>
               <input type="file" accept="image/*" multiple
                 onChange={e => setPosters(Array.from(e.target.files || []).slice(0, 5))}
                 className="mt-1 block w-full text-xs text-gray-500 file:mr-2 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:text-primary-foreground" />
@@ -640,8 +724,11 @@ export default function ActivitiesPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>{t("取消")}</Button>
-            <Button onClick={addActivity}><Plus className="h-3 w-3 mr-1" />{t("添加")}</Button>
+            <Button variant="outline" onClick={() => { setDialogOpen(false); setEditing(null); setEditImages([]) }}>{t("取消")}</Button>
+            <Button onClick={saveActivity} disabled={saving}>
+              {editing ? <Check className="h-3 w-3 mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
+              {saving ? t("保存中...") : editing ? t("保存") : t("添加")}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
