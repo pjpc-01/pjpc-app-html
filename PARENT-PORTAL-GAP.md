@@ -62,6 +62,15 @@
       152 个学生里 124 个没账号，所以成绩/考勤/请假/发票这些通知，家长一条都收不到。
       现在改成「学生本人（有账号才发）+ 所有家长账号」，家长链接指向 `/parent/*`。
       实测：成绩 88 分 → 学生无账号、2 位家长各收 1 条 `/parent/grades`；缺勤 1 条 → 2 位家长各收 1 条 `/parent/attendance`；请假批准 → 1 学生 + 3 家长，无重复。
+- [x] **家长 ↔ 中心 双向对话（参考图账单详情的 SEND MESSAGE）** — 2026-12-07 已做。
+      新集合 `messages`（thread_key / parent_id / parent_name / sender_role / sender_name / body / photos / read_by_parent / read_by_staff，规则全 null 只准服务端）。
+      一个家长一条线（老板定），不分孩子；照片只发作业照/上课照，**收据仍走缴费页上传，不在这里重复**。
+      - 家长端 `/parent/messages`：气泡对话，15 秒刷新；入口三处 —— 底栏「消息」页顶部「联系中心」、账单详情「发送消息」（自动带上票号）、首页/抽屉。
+      - 后台 `/parent-messages`（教务 → 家长沟通）：左会话列表（未读数）+ 右聊天，20/15 秒轮询。
+      - 「特定老师」：`teachers.parentChatEnabled`，在「家长沟通」页顶部「谁能回家长」勾选；没勾的老师调接口直接 403，admin / boss / office_admin 不看这个开关。
+      - 中心回复后走 `notify()` 写站内通知（`notifications.kind` 新增 `message` 值），链接 `/parent/messages`。
+      实测：家长（演示账号）发文字+PNG → 后台会话列表未读 1 → 点开看得到照片 → 回复 → 家长端看到并收到通知 → 家长取图 200 image/png；
+      老师未开权限 403、勾上 200、关回 403；页面勾选老师后 DB `parentChatEnabled=true` 落库。测完消息与通知全部清空（messages 0、kind=message 0）。
 - [x] 作品集 —— 不做。用户定：作品照片走每日日志的照片就够了，不另建模块。
 - [x] **停课 / 封馆日** — 2026-12-06 已做：`public_holidays.type` 是纯 text 不用改结构，新增 `closure` 类型；
       后台新页面 `/holidays`（教务 → 假期与停课）：按年列表 + 新增（日期/名称/类型）+ 删除；

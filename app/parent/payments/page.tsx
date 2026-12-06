@@ -394,6 +394,13 @@ export default function ParentPaymentsPage() {
           ))}
         </div>
 
+        <a
+          href={`/parent/messages?invoice=${encodeURIComponent(detail.invoiceNumber)}`}
+          className="mb-3 mt-3 block w-full rounded-xl border border-orange-200 py-2.5 text-center text-[13px] font-medium text-orange-700"
+        >
+          {t("发送消息")}
+        </a>
+
         {tab === "details" ? (
           <>
             <div className="mt-4 space-y-1.5 text-[12.5px]">
