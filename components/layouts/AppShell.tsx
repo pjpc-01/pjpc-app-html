@@ -373,6 +373,7 @@ const ROLE_CONFIGS: Record<string, RoleConfig> = {
       { label: "请假", href: "/my/leave", icon: CalendarCheck },
       { label: "我的报告", href: "/my/reports", icon: FileText },
       { label: "我的建议", href: "/my/suggestions", icon: MessageSquarePlus },
+      { label: "设置", href: "/my/settings", icon: Settings },
     ],
   },
   // 家长：没有后台菜单可给，只留家长门户入口 + 自己的账号

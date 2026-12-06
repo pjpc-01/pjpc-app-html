@@ -4190,4 +4190,6 @@ export const ZH_TO_EN: Record<string, string> = {
   "按月看上下学时间与缺勤": "Check-in and check-out by month",
   "到校": "Present",
   "这个月还没有出勤记录": "No attendance records this month",
+  "语言、外观与登录账号": "Language, appearance and account",
+  "外观": "Appearance",
 }

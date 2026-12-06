@@ -12,7 +12,7 @@ import PageLayout from "@/components/layouts/PageLayout"
 import { useLanguage } from "@/contexts/language-context"
 import { useStudentHome } from "@/hooks/useStudentHome"
 import { formatGrade } from "@/lib/utils"
-import { Calendar, BookOpen, Trophy, Target, Megaphone, CalendarCheck, FileText, Award, AlertCircle } from "lucide-react"
+import { Calendar, BookOpen, Trophy, Target, Megaphone, CalendarCheck, FileText, Award, AlertCircle, Settings } from "lucide-react"
 
 const TILES = [
   { href: "/my/timetable", label: "课表", icon: Calendar },
@@ -24,6 +24,7 @@ const TILES = [
   { href: "/my/leave", label: "请假", icon: CalendarCheck },
   { href: "/my/reports", label: "报告", icon: FileText },
   { href: "/my/achievements", label: "成就", icon: Award },
+  { href: "/my/settings", label: "设置", icon: Settings },
 ]
 
 function initials(name: string) {
