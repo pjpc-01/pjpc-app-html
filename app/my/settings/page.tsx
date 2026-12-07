@@ -1,7 +1,6 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import PageLayout from "@/components/layouts/PageLayout"
 import ThemeChooser from "@/components/portal/ThemeChooser"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
@@ -18,7 +17,9 @@ export default function MySettingsPage() {
   const router = useRouter()
 
   return (
-    <PageLayout title={t("设置")} description={t("语言、外观与登录账号")}>
+    <div className="pb-8">
+      <div className="pt-3 text-[17px] font-semibold text-neutral-900">{t("设置")}</div>
+      <div className="mt-0.5 text-[12.5px] text-neutral-500">{t("语言、外观与登录账号")}</div>
       <div className="max-w-md space-y-5 p-4 md:p-6">
         <section>
           <div className="text-[12px] font-medium text-neutral-400">{t("语言")}</div>
@@ -71,6 +72,6 @@ export default function MySettingsPage() {
           {t("退出登录")}
         </button>
       </div>
-    </PageLayout>
+        </div>
   )
 }

@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import PageLayout from "@/components/layouts/PageLayout"
 import { useLanguage } from "@/contexts/language-context"
 import { CodexSheet, type CodexStudent } from "@/components/codex/CodexCard"
 
@@ -29,7 +28,9 @@ export default function MyCodexPage() {
   }, [])
 
   return (
-    <PageLayout title={t("我的学情")} description={t("我在每一科的进度、目标和下一步")} backUrl="/my">
+    <div className="pb-8">
+      <div className="pt-3 text-[17px] font-semibold text-neutral-900">{t("我的学情")}</div>
+      <div className="mt-0.5 text-[12.5px] text-neutral-500">{t("我在每一科的进度、目标和下一步")}</div>
       <div className="p-3 md:p-5 max-w-4xl">
         <div className="codex-wrap">
           {loading ? (
@@ -43,6 +44,6 @@ export default function MyCodexPage() {
           )}
         </div>
       </div>
-    </PageLayout>
+        </div>
   )
 }

@@ -7,7 +7,6 @@
  * 排行榜会掉），投多少 1:1 攒贡献积分；贡献积分只能换私人物品。
  */
 import { useEffect, useState } from "react"
-import PageLayout from "@/components/layouts/PageLayout"
 import { Input } from "@/components/ui/input"
 import { useLanguage } from "@/contexts/language-context"
 import { AlertCircle, Gift, Heart, Trophy, Lightbulb, History, Camera } from "lucide-react"
@@ -157,9 +156,11 @@ export default function MyContributionPage() {
   }
 
   const shell = (children: React.ReactNode) => (
-    <PageLayout title={t("我的贡献")} description={t("为中心出力，攒贡献积分换自己的东西")}>
+    <div className="pb-8">
+      <div className="pt-3 text-[17px] font-semibold text-neutral-900">{t("我的贡献")}</div>
+      <div className="mt-0.5 text-[12.5px] text-neutral-500">{t("为中心出力，攒贡献积分换自己的东西")}</div>
       <div className="p-4 md:p-6 max-w-6xl space-y-6">{children}</div>
-    </PageLayout>
+        </div>
   )
 
   if (loading) return shell(<p className="text-gray-500 py-10 text-center">{t("加载中...")}</p>)

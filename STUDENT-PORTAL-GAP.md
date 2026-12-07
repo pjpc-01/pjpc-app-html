@@ -42,10 +42,12 @@
 - [ ] **我的活动**：看活动 + 自己报名（现在只能家长报）。
       取决于老板口径：学生自己报名要不要走家长确认。**待定，先只做「看」，不做报名。**
 
-- [ ] **内页版式统一成家长端那套（P0，2026-12-07 盘出来的最大落差）**：
+- [ ] **（做中）内页版式统一成家长端那套（P0，2026-12-07 盘出来的最大落差）**：
       家长端页面 = 标题写第一行（`text-[17px] font-semibold`）+ 纯列表 + `divide-y`，**不用 Card、不用 PageLayout**（实测 15/15 页为 0）；
-      学生端 13/13 页还是 `PageLayout` + `<Card>`（作业 6 张、积分 12 张、建议 11 张…）。
-      做法：跟家长端一样逐页改成「标题 + 列表」，先做底栏那三页（课表 / 作业 / 积分），再做抽屉里的页。
+      学生端 13/13 页原来全是 `PageLayout` + `<Card>`。
+      **2026-12-07 已改 8 页**（实测每页 Card 查询结果 0）：`/my`、`/my/homework`、`/my/timetable`、`/my/points`、
+      `/my/notices`、`/my/attendance`、`/my/settings`、`/my/codex`、`/my/contribution`。
+      剩下 4 页还带 Card：`/my/achievements`(7)、`/my/leave`(9)、`/my/reports`(4)、`/my/suggestions`(11)。
 
 ## 四、P1 能自己补
 
