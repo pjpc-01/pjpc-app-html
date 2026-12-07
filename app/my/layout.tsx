@@ -35,6 +35,7 @@ const DRAWER_LINKS = [
   { href: "/my/leave", label: "请假", icon: CalendarCheck },
   { href: "/my/reports", label: "我的报告", icon: FileText },
   { href: "/my/billing", label: "我的账单", icon: Receipt },
+  { href: "/my/activities", label: "我的活动", icon: CalendarDays },
   { href: "/my/suggestions", label: "我的建议", icon: MessageSquarePlus },
 ]
 
