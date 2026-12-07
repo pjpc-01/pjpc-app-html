@@ -1,15 +1,14 @@
 "use client"
 
-/**
- * 我的成就 —— 达成条件自动解锁，可以把其中一个设成称号，像游戏那样。
- */
 import { useCallback, useEffect, useState } from "react"
-import PageLayout from "@/components/layouts/PageLayout"
-import { Card, CardContent } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+import { AlertCircle, Check } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
-import { AlertCircle, Award, Check } from "lucide-react"
 
+/**
+ * 我的成就（2026-12-07 改版：照家长端版式）
+ * 达成条件自动解锁，可挑一个当称号。去掉了 PageLayout / Card / Button 组件，
+ * 改成圆角白块 + 纯按钮。
+ */
 type Ach = { id: string; code: string; name: string; description: string; icon: string; condition: string; earned: boolean }
 
 export default function MyAchievementsPage() {
@@ -64,85 +63,83 @@ export default function MyAchievementsPage() {
   const locked = items.filter((x) => !x.earned)
 
   return (
-    <PageLayout title={t("我的成就")} description={t("达成条件自动解锁，可以挑一个当自己的称号")}>
-      <div className="p-4 md:p-6 max-w-4xl space-y-4">
-        <Card>
-          <CardContent className="flex flex-wrap items-center gap-3 py-4">
-            <Award className="h-5 w-5 text-amber-500" />
-            <div>
-              <p className="text-xs text-gray-500">{t("我现在的称号")}</p>
-              <p className="text-lg font-semibold">{title ? `${titleIcon} ${title}` : t("还没设称号")}</p>
-            </div>
-            <div className="ml-auto flex gap-4 text-sm">
-              <div className="text-center">
-                <p className="font-semibold">{earned.length}/{items.length}</p>
-                <p className="text-xs text-gray-500">{t("已解锁")}</p>
-              </div>
-              <div className="text-center">
-                <p className="font-semibold">{stats.contributed ?? 0}</p>
-                <p className="text-xs text-gray-500">{t("累计贡献")}</p>
-              </div>
-              <div className="text-center">
-                <p className="font-semibold">{stats.points ?? 0}</p>
-                <p className="text-xs text-gray-500">{t("总积分")}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+    <div className="pb-8">
+      <div className="pt-3 text-[17px] font-semibold text-neutral-900">{t("我的成就")}</div>
+      <div className="mt-0.5 text-[12.5px] text-neutral-500">{t("达成条件自动解锁，可以挑一个当自己的称号")}</div>
 
-        {error && <p className="flex items-center gap-2 rounded bg-red-50 px-3 py-2 text-sm text-red-600"><AlertCircle className="h-4 w-4" />{error}</p>}
-
-        {loading ? (
-          <p className="py-10 text-center text-gray-500">{t("加载中...")}</p>
-        ) : (
-          <>
-            <div>
-              <p className="mb-2 text-sm font-medium text-gray-700">{t("已解锁")} ({earned.length})</p>
-              {earned.length === 0 ? (
-                <Card><CardContent className="py-8 text-center text-sm text-gray-500">{t("还没解锁成就，继续努力")}</CardContent></Card>
-              ) : (
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                  {earned.map((a) => (
-                    <Card key={a.id} className="border-amber-200 bg-gradient-to-b from-amber-50 to-white">
-                      <CardContent className="space-y-2 py-4 text-center">
-                        <div className="text-3xl">{a.icon || "🏅"}</div>
-                        <p className="font-semibold">{t(a.name)}</p>
-                        <p className="text-[11px] text-gray-500">{t(a.condition)}</p>
-                        <Button
-                          size="sm"
-                          variant={title === a.name ? "outline" : "default"}
-                          className="w-full"
-                          disabled={busy === a.code}
-                          onClick={() => setAsTitle(a)}
-                        >
-                          {title === a.name ? <><Check className="mr-1.5 h-3.5 w-3.5" />{t("使用中")}</> : t("设为称号")}
-                        </Button>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
+      <div className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
+        <div className="text-[12px] text-neutral-400">{t("我现在的称号")}</div>
+        <div className="mt-0.5 text-[16px] font-semibold text-neutral-900">
+          {title ? `${titleIcon} ${title}` : t("还没设称号")}
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {[
+            { v: `${earned.length}/${items.length}`, l: t("已解锁") },
+            { v: stats.contributed ?? 0, l: t("累计贡献") },
+            { v: stats.points ?? 0, l: t("总积分") },
+          ].map((x) => (
+            <div key={x.l} className="text-center">
+              <div className="text-[15px] font-semibold tabular-nums text-neutral-900">{x.v}</div>
+              <div className="mt-0.5 text-[11px] text-neutral-500">{x.l}</div>
             </div>
-
-            {locked.length > 0 && (
-              <div>
-                <p className="mb-2 text-sm font-medium text-gray-700">{t("还没解锁")} ({locked.length})</p>
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                  {locked.map((a) => (
-                    <Card key={a.id} className="bg-gray-50 opacity-80">
-                      <CardContent className="space-y-1 py-4 text-center">
-                        <div className="text-3xl grayscale">{a.icon || "🏅"}</div>
-                        <p className="font-medium text-gray-600">{t(a.name)}</p>
-                        <p className="text-[11px] text-gray-400">{t(a.condition)}</p>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              </div>
-            )}
-          </>
-        )}
+          ))}
+        </div>
       </div>
-    </PageLayout>
+
+      {error && (
+        <div className="mt-3 flex items-center gap-1.5 rounded-xl bg-red-50 px-3 py-2 text-[12.5px] text-red-600">
+          <AlertCircle className="h-4 w-4" />{error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="mt-4 space-y-3">
+          {[1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-neutral-200/50" />)}
+        </div>
+      ) : (
+        <>
+          <div className="mt-4 text-[13px] font-medium text-neutral-900">{t("已解锁")} ({earned.length})</div>
+          {earned.length === 0 ? (
+            <div className="py-10 text-center text-[13px] text-neutral-400">{t("还没解锁成就，继续努力")}</div>
+          ) : (
+            <div className="mt-2 grid grid-cols-2 gap-2.5">
+              {earned.map((a) => (
+                <div key={a.id} className="rounded-2xl bg-white p-3 text-center ring-1 ring-amber-200/80">
+                  <div className="text-[26px] leading-none">{a.icon || "🏅"}</div>
+                  <div className="mt-1.5 text-[13px] font-medium text-neutral-900">{t(a.name)}</div>
+                  <div className="mt-0.5 text-[10.5px] leading-snug text-neutral-400">{t(a.condition)}</div>
+                  <button
+                    type="button"
+                    disabled={busy === a.code}
+                    onClick={() => setAsTitle(a)}
+                    className={
+                      "mt-2 w-full rounded-full py-1.5 text-[11.5px] font-medium disabled:opacity-50 " +
+                      (title === a.name ? "bg-white text-neutral-700 ring-1 ring-neutral-300" : "bg-neutral-900 text-white")
+                    }
+                  >
+                    {title === a.name ? <span className="inline-flex items-center gap-1"><Check className="h-3 w-3" />{t("使用中")}</span> : t("设为称号")}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {locked.length > 0 && (
+            <>
+              <div className="mt-4 text-[13px] font-medium text-neutral-900">{t("还没解锁")} ({locked.length})</div>
+              <div className="mt-2 grid grid-cols-2 gap-2.5">
+                {locked.map((a) => (
+                  <div key={a.id} className="rounded-2xl bg-white/60 p-3 text-center ring-1 ring-neutral-200/60">
+                    <div className="text-[26px] leading-none opacity-40 grayscale">{a.icon || "🏅"}</div>
+                    <div className="mt-1.5 text-[13px] text-neutral-600">{t(a.name)}</div>
+                    <div className="mt-0.5 text-[10.5px] leading-snug text-neutral-400">{t(a.condition)}</div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
   )
 }

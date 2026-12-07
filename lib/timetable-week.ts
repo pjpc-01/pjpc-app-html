@@ -54,6 +54,22 @@ export function dayKey(raw: string): string {
 }
 
 /**
+ * 同一门课同一时段会在多个中心/多行重复（真实日期那批 + 每周固定模板那批），
+ * 「今天」这种按天筛完必须再去一次重，否则一节课会列七八行（学生端实测 08:30 BM 重复 5 次）。
+ */
+export function uniqueClasses(rows: WeekRow[]): WeekRow[] {
+  const seen = new Set<string>()
+  const out: WeekRow[] = []
+  for (const r of rows) {
+    const k = `${r.course}|${r.start_time}|${r.end_time}|${r.teacher}`
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push(r)
+  }
+  return out
+}
+
+/**
  * 按年级出整周课表
  *
  * month：默认当月（+08）。排课表里同一年级跨了整整一学年（8 月到次年 1 月都有），

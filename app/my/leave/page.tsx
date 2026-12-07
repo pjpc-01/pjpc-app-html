@@ -2,17 +2,11 @@
 import { localDateKey } from '@/lib/date-utils'
 
 import { useState } from "react"
-import PageLayout from "@/components/layouts/PageLayout"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { AlertCircle } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { useStudentHome } from "@/hooks/useStudentHome"
-import { AlertCircle, FileText } from "lucide-react"
 
-/** 请假：在线申请 + 我的记录 */
+/** 请假（2026-12-07 改版：照家长端版式 —— 标题第一行 + 圆角白块表单 + 纯列表） */
 export default function MyLeavePage() {
   const { t } = useLanguage()
   const { data, loading, error, reload } = useStudentHome()
@@ -56,77 +50,109 @@ export default function MyLeavePage() {
     }
   }
 
-  return (
-    <PageLayout title={t("请假")} description={t("在这里提交请假申请")}>
-      <div className="p-4 md:p-6 max-w-4xl space-y-4">
-        {loading ? <p className="text-gray-500 py-10 text-center">{t("加载中...")}</p> : error ? (
-          <Card><CardContent className="py-10 text-center">
-            <p className="text-red-600 flex items-center justify-center gap-2"><AlertCircle className="h-4 w-4" />{error}</p>
-            <button className="mt-3 px-3 py-1.5 border rounded text-sm" onClick={reload}>{t("重新加载")}</button>
-          </CardContent></Card>
-        ) : (
-          <>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-base"><FileText className="h-4 w-4" />{t("申请请假")}</CardTitle>
-                <CardDescription>{t("提交后由老师审批")}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="grid gap-1.5">
-                    <Label>{t("类型")}</Label>
-                    <select className="h-9 rounded-md border px-2 text-sm" value={leaveType} onChange={(e) => setLeaveType(e.target.value)}>
-                      <option value="sick">{t("病假")}</option>
-                      <option value="personal">{t("事假")}</option>
-                      <option value="other">{t("其他")}</option>
-                    </select>
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label>{t("开始日期")}</Label>
-                    <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label>{t("结束日期")}</Label>
-                    <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
-                  </div>
-                </div>
-                <div className="grid gap-1.5">
-                  <Label>{t("原因")}</Label>
-                  <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("简单说明一下")} />
-                </div>
-                <div className="flex items-center gap-3">
-                  <Button onClick={submit} disabled={submitting}>{submitting ? t("提交中…") : t("提交")}</Button>
-                  {msg && <span className="text-sm text-gray-600">{msg}</span>}
-                </div>
-              </CardContent>
-            </Card>
+  const leaves: any[] = data?.leaves || []
 
-            <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-base">{t("我的请假记录")}</CardTitle></CardHeader>
-              <CardContent>
-                {(data?.leaves || []).length === 0 ? <p className="text-sm text-gray-500 py-3">{t("还没有请假记录")}</p> : (
-                  <ul className="divide-y">
-                    {(data?.leaves || []).map((l: any) => (
-                      <li key={l.id} className="py-2.5 flex items-center justify-between text-sm">
-                        <div>
-                          <p>
-                            {t(l.leave_type === "sick" ? "病假" : l.leave_type === "personal" ? "事假" : "其他")}
-                            {" · "}{String(l.start_date || "").slice(0, 10)} → {String(l.end_date || "").slice(0, 10)}
-                          </p>
-                          {l.reason && <p className="text-xs text-gray-500">{l.reason}</p>}
-                        </div>
-                        <Badge variant={l.status === "approved" ? "default" : "secondary"} className="text-[10px]">
-                          {t(l.status === "approved" ? "已批准" : l.status === "rejected" ? "被拒绝" : "待审批")}
-                        </Badge>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-          </>
-        )}
-      </div>
-    </PageLayout>
+  return (
+    <div className="pb-8">
+      <div className="pt-3 text-[17px] font-semibold text-neutral-900">{t("请假")}</div>
+      <div className="mt-0.5 text-[12.5px] text-neutral-500">{t("在这里提交请假申请")}</div>
+
+      {loading ? (
+        <div className="mt-4 space-y-3">
+          {[1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-neutral-200/50" />)}
+        </div>
+      ) : error ? (
+        <div className="mt-6 rounded-2xl bg-white p-4 text-center text-[13px] text-neutral-500 ring-1 ring-neutral-200/70">
+          <p className="flex items-center justify-center gap-1.5"><AlertCircle className="h-4 w-4" />{error}</p>
+          <button type="button" className="mt-3 rounded-full bg-neutral-900 px-4 py-1.5 text-[12.5px] text-white" onClick={reload}>
+            {t("重新加载")}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
+            <div className="text-[13.5px] font-medium text-neutral-900">{t("申请请假")}</div>
+            <div className="mt-0.5 text-[11.5px] text-neutral-400">{t("提交后由老师审批")}</div>
+
+            <div className="mt-3 space-y-2.5">
+              <select
+                className="h-10 w-full rounded-xl bg-neutral-50 px-3 text-[13px] text-neutral-900 ring-1 ring-neutral-200 focus:outline-none"
+                value={leaveType}
+                onChange={(e) => setLeaveType(e.target.value)}
+              >
+                <option value="sick">{t("病假")}</option>
+                <option value="personal">{t("事假")}</option>
+                <option value="other">{t("其他")}</option>
+              </select>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div className="mb-1 text-[11.5px] text-neutral-400">{t("开始日期")}</div>
+                  <input
+                    type="date"
+                    value={start}
+                    onChange={(e) => setStart(e.target.value)}
+                    className="h-10 w-full rounded-xl bg-neutral-50 px-3 text-[13px] tabular-nums text-neutral-900 ring-1 ring-neutral-200 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <div className="mb-1 text-[11.5px] text-neutral-400">{t("结束日期")}</div>
+                  <input
+                    type="date"
+                    value={end}
+                    onChange={(e) => setEnd(e.target.value)}
+                    className="h-10 w-full rounded-xl bg-neutral-50 px-3 text-[13px] tabular-nums text-neutral-900 ring-1 ring-neutral-200 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <input
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder={t("简单说明一下")}
+                className="h-10 w-full rounded-xl bg-neutral-50 px-3 text-[13px] text-neutral-900 ring-1 ring-neutral-200 placeholder:text-neutral-400 focus:outline-none"
+              />
+
+              <div className="flex items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={submit}
+                  disabled={submitting}
+                  className="rounded-full bg-neutral-900 px-4 py-2 text-[12.5px] font-medium text-white disabled:opacity-50"
+                >
+                  {submitting ? t("提交中…") : t("提交")}
+                </button>
+                {msg && <span className="text-[12px] leading-snug text-neutral-500">{msg}</span>}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 text-[13px] font-medium text-neutral-900">{t("我的请假记录")}</div>
+          {leaves.length === 0 ? (
+            <div className="py-10 text-center text-[13px] text-neutral-400">{t("还没有请假记录")}</div>
+          ) : (
+            <div className="mt-1 divide-y divide-neutral-100">
+              {leaves.map((l) => {
+                const st = l.status === "approved" ? t("已批准") : l.status === "rejected" ? t("被拒绝") : t("待审批")
+                const tone = l.status === "approved" ? "text-emerald-600" : l.status === "rejected" ? "text-red-600" : "text-amber-600"
+                return (
+                  <div key={l.id} className="flex items-start justify-between gap-3 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13.5px] text-neutral-900">
+                        {t(l.leave_type === "sick" ? "病假" : l.leave_type === "personal" ? "事假" : "其他")}
+                        <span className="text-neutral-400"> · </span>
+                        {String(l.start_date || "").slice(0, 10)} → {String(l.end_date || "").slice(0, 10)}
+                      </div>
+                      {l.reason && <div className="mt-0.5 truncate text-[11.5px] text-neutral-400">{l.reason}</div>}
+                    </div>
+                    <span className={"shrink-0 text-[11.5px] " + tone}>{st}</span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   )
 }

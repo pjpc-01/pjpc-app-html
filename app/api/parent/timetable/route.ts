@@ -3,7 +3,7 @@ import { requireRoles } from '@/lib/api-auth'
 import { getParentScope } from '@/lib/parent-scope'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { PB_URL } from '@/lib/pb-fetch'
-import { buildWeekSchedule, DAY_ORDER, DAY_ZH, weekdayOf } from '@/lib/timetable-week'
+import { buildWeekSchedule, uniqueClasses, DAY_ORDER, DAY_ZH, weekdayOf } from '@/lib/timetable-week'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -56,9 +56,9 @@ export async function GET(request: NextRequest) {
     const today = todayKeyMY()
     const todayName = weekdayOf(today)
 
-    const todayClasses = week
-      .filter((c) => c.date === today || c.day === todayName)
-      .sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)))
+    const todayClasses = uniqueClasses(
+      week.filter((c) => c.date === today || c.day === todayName)
+    ).sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)))
 
     return NextResponse.json({
       success: true,

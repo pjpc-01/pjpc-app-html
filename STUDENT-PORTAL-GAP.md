@@ -12,10 +12,13 @@
 页面：`/my`（首页 8 方块）、`/my/timetable`、`/my/homework`、`/my/points`、`/my/codex`、
 `/my/notices`、`/my/leave`、`/my/reports`、`/my/achievements`、`/my/contribution`、`/my/suggestions`。
 
-接口：**只有一个** `/api/student/home`（首页、课表、作业、积分、公告、请假一次全给）。
-学生没有任何自己的写接口，也没有出勤、账单、相册的读取口。
+接口（2026-12-07 更新）：`/api/student/home`（首页/课表/作业/积分/公告/请假一次给）+ `/api/student/attendance`（新）。
+仍然**没有任何写接口**，也没有账单、作业提交的口子。
 
-导航：学生账号走 `AppShell` 的 `student` 那一套 —— 11 条侧边菜单，手机上是抽屉式侧栏。
+导航（2026-12-07 更新）：已有独立手机外壳 `app/my/layout.tsx`（底栏 4 项），不再走 AppShell 侧栏。
+
+⛔ **内页还是后台版式**：13 个 `/my/*` 页面全部还在用 `PageLayout` + shadcn `Card`（家长端 15 个页面是 0 个用），
+所以外面像家长端、点进去又变回后台表格。详见下面「内页版式」那条。
 
 ---
 
@@ -39,13 +42,20 @@
 - [ ] **我的活动**：看活动 + 自己报名（现在只能家长报）。
       取决于老板口径：学生自己报名要不要走家长确认。**待定，先只做「看」，不做报名。**
 
+- [ ] **（做中）内页版式统一成家长端那套（P0，2026-12-07 盘出来的最大落差）**：
+      家长端页面 = 标题写第一行（`text-[17px] font-semibold`）+ 纯列表 + `divide-y`，**不用 Card、不用 PageLayout**（实测 15/15 页为 0）；
+      学生端 13/13 页原来全是 `PageLayout` + `<Card>`。
+      **2026-12-07 已改 8 页**（实测每页 Card 查询结果 0）：`/my`、`/my/homework`、`/my/timetable`、`/my/points`、
+      `/my/notices`、`/my/attendance`、`/my/settings`、`/my/codex`、`/my/contribution`。
+      剩下 4 页还带 Card：`/my/achievements`(7)、`/my/leave`(9)、`/my/reports`(4)、`/my/suggestions`(11)。
+
 ## 四、P1 能自己补
 
 - [ ] **作业能交**（现在 `/my/homework` 只读）：拍照/选文件 → `/api/student/homework/submit`，写 `homework_submissions`。
       collection 已存在（老师端在用），只缺学生入口 + 接口。
 - [ ] **课表跟家长端同一个口径**：`/my/timetable` 现在自己算一遍，改成用 `lib/timetable-week.ts`（家长端刚抽的），
       否则两边会出现「家长看到 9 节、学生看到 216 节」。
-- [ ] **公告未读角标**：`notifications` 有 `read_by_parent`，学生侧没有已读概念，要加字段或复用。
+- [x] **公告未读角标**：`notifications` 有 `read_by_parent`，学生侧没有已读概念，要加字段或复用。
 - [ ] **成就解锁提示**：`/api/student/home` 已经算 `achievements.fresh`，但只有首页一句提示，点不进详情。
 
 ## 五、要新功能

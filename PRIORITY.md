@@ -41,9 +41,9 @@
 1. **keystore 离线备份到 D 盘** —— 现在只在 `/home/pjpc/backups/mobile/`，丢了就不能覆盖升级（最急，5 分钟）
 2. 壳里接上 `minNativeVersion` 检查（接口有了，壳还没读，网页大改时旧包不会提示升级）
 3. 正式图标 / 名字（现在是临时「PJPC」+ 临时图标）
-4. iPhone 家长 PWA（manifest + 图标 + service worker，未做）
-5. NFC 打卡原生插件（Web NFC 在壳里不一定可用，要用真的要插件）
-6. 下载入口页 `pjpcapp.com/app`（放不放公开入口，等你说）
+4. ~~iPhone 家长 PWA~~ **已做**（2026-12-07 核实：`public/manifest.webmanifest`、`public/sw.js`、`icon-192/512/maskable`、`apple-touch-icon.png` 都在）
+5. ~~NFC 打卡原生插件~~ **已做**（2026-12-07 核实：`mobile/android/app/src/main/java/com/pjpc/app/PjpcNfcPlugin.java`）
+6. ~~下载入口页~~ **已做**（`app/install/page.tsx`，且 `/install` 在 PUBLIC_PATHS 未登录可看）
 
 ### 🏛 2026-11-23 新方向二：PU1 中学部学生会实验
 

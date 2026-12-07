@@ -8,7 +8,6 @@
  */
 import { useState } from "react"
 import Link from "next/link"
-import PageLayout from "@/components/layouts/PageLayout"
 import { useLanguage } from "@/contexts/language-context"
 import { useStudentHome } from "@/hooks/useStudentHome"
 import { formatGrade } from "@/lib/utils"
@@ -48,10 +47,11 @@ export default function MyPage() {
     } catch { /* 关掉就算了 */ }
   }
 
+  // 2026-12-07：照家长端 —— 不套 PageLayout（外壳已有顶栏），页面自己排
+  // 不能写 mx-auto / max-w-md：外层是 flex-col，auto 左右边距会让这一块缩成内容宽，
+  // 方块从 108px 缩到 79px，图标看起来就比家长端小一号（老板看出来的就是这个）。
   const shell = (inner: React.ReactNode) => (
-    <PageLayout title={t("我的")} description={t("我的资料、积分、报告与考勤")}>
-      <div className="mx-auto max-w-md">{inner}</div>
-    </PageLayout>
+    <div className="w-full pt-3">{inner}</div>
   )
 
   if (loading) return shell(<div className="py-10 text-center text-[13px] text-neutral-400">{t("加载中...")}</div>)
