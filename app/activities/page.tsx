@@ -13,6 +13,14 @@ import { useLanguage } from "@/contexts/language-context"
 import MonthGrid from "@/components/calendar/MonthGrid"
 import { monthCells } from "@/lib/calendar-grid"
 import PageHelpButton from "@/components/help/PageHelpButton"
+import { modeLabel } from "@/lib/activity-days"
+
+/** 报名档位压成一行：全天参加活动 8 · 半天含午餐 1 · 缺席 1（档位定义在 lib/activity-days） */
+function daySummary(days: { date: string; mode: string }[], t: (s: string) => string): string {
+  const counts = new Map<string, number>()
+  for (const d of days) counts.set(d.mode, (counts.get(d.mode) || 0) + 1)
+  return [...counts.entries()].map(([m, n]) => `${t(modeLabel(m))} ${n}`).join(" · ")
+}
 
 const PROXY = "/api/pocketbase-proxy/api/collections/activities/records"
 
@@ -110,7 +118,7 @@ export default function ActivitiesPage() {
   // 活动报名名单（2026-12-06）：一个活动一个弹窗，pending → confirmed（＝回执）
   const [regOpen, setRegOpen] = useState(false)
   const [regAct, setRegAct] = useState<Activity | null>(null)
-  const [regRows, setRegRows] = useState<{ id: string; studentName: string; parentName: string; status: string; note: string; created: string }[]>([])
+  const [regRows, setRegRows] = useState<{ id: string; studentName: string; parentName: string; status: string; note: string; created: string; consent?: boolean; days?: { date: string; mode: string }[] }[]>([])
   const [regBusy, setRegBusy] = useState(false)
   const [regSaving, setRegSaving] = useState("")
 
@@ -888,6 +896,12 @@ export default function ActivitiesPage() {
                       {r.parentName || t("家长")}
                       {r.note ? " · " + r.note : ""}
                     </div>
+                    {!!r.days?.length && (
+                      <div className="mt-0.5 text-[10.5px] text-gray-500">
+                        {t("每天安排")}{t("：")}{daySummary(r.days, t)}
+                        {r.consent ? ` · ${t("已同意")}` : ` · ${t("未勾同意")}`}
+                      </div>
+                    )}
                   </div>
                   <div className="flex flex-shrink-0 items-center gap-1.5">
                     <span
