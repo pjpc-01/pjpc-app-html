@@ -85,7 +85,17 @@ for (const i of invoices) {
 for (const [sid, a] of byStudent) {
   const disc = Number(a.discount || 0)
   if (disc <= 0) continue
+  // 只比「按学生费用设定开出来的那张票」：明细里至少有一项跟费用设定的项目同名。
+  // 假期班 / 一日游这种临时加开的票跟月费折扣无关，拿它来比会天天误报
+  // （2026-12-08：龙泓宇 138 按院长口述 200−50、林倢慧 136 是 200 假期班，都被报成折扣不对）。
+  const feeNames = (Array.isArray(a.fee_items) ? a.fee_items : [])
+    .map(x => String(x?.name || '').trim())
+    .filter(Boolean)
+  if (!feeNames.length) continue
+  const isFeeInvoice = (inv) => (Array.isArray(inv.items) ? inv.items : [])
+    .some(it => feeNames.includes(String(it?.name || '').trim()))
   const list = (invByStudent.get(sid) || []).filter(i => String(i.status) !== 'paid')
+    .filter(isFeeInvoice)
     .sort((x, y) => String(y.period || '').localeCompare(String(x.period || '')))
   if (!list.length) continue
   const inv = list[0]
