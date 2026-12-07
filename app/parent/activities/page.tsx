@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { CalendarDays, Check, Clock, MapPin, X } from "lucide-react"
+import { CalendarDays, Check, Clock, Images, MapPin, X } from "lucide-react"
 import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
@@ -23,6 +23,8 @@ type Activity = {
   center: string
   category: string
   description: string
+  photos?: string[]
+  poster?: string
 }
 
 type Reg = {
@@ -42,6 +44,8 @@ export default function ParentActivitiesPage() {
   const [busy, setBusy] = useState(true)
   const [savingId, setSavingId] = useState("")
   const [msg, setMsg] = useState("")
+  // 相册查看器：点缩略图放大，左右翻
+  const [viewer, setViewer] = useState<{ activityId: string; photos: string[]; index: number } | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -119,6 +123,11 @@ export default function ParentActivitiesPage() {
     return `${Number(m)}/${Number(day)} ${y}`
   }
 
+  // 相册走 PB 代理：和海报同一条路（文件带随机后缀，知道地址才能取）
+  // thumb：PocketBase 现成的缩略图，手机不用先吃 4MB 原图
+  const photoUrl = (id: string, f: string, thumb?: number) =>
+    `/api/pocketbase-proxy/api/files/activities/${id}/${encodeURIComponent(f)}` + (thumb ? `?thumb=${thumb}x${thumb}` : '')
+
   return (
     <div className="pb-8">
       <div className="pt-4 text-[17px] font-semibold text-neutral-900">{t("活动报名")}</div>
@@ -171,6 +180,41 @@ export default function ParentActivitiesPage() {
                   <div className="mt-2 text-[12.5px] leading-relaxed text-neutral-600">{a.description}</div>
                 )}
 
+                {/* 活动相册：老师一次传一批，这里直接看，不用等每日日志 */}
+                {!!a.photos?.length && (
+                  <div className="mt-3">
+                    <div className="mb-1.5 flex items-center justify-between text-[11.5px] text-neutral-400">
+                      <span className="inline-flex items-center gap-1">
+                        <Images className="h-3.5 w-3.5" strokeWidth={1.7} />
+                        {t("活动照片")}
+                      </span>
+                      <span>{a.photos.length} {t("张")}</span>
+                    </div>
+                    <div className="flex gap-1.5 overflow-x-auto pb-1">
+                      {a.photos.slice(0, 8).map((f, i) => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => setViewer({ activityId: a.id, photos: a.photos!, index: i })}
+                          className="relative shrink-0"
+                        >
+                          <img
+                            src={photoUrl(a.id, f, 240)}
+                            alt=""
+                            loading="lazy"
+                            className="h-20 w-20 rounded-xl object-cover ring-1 ring-neutral-200/70"
+                          />
+                          {i === 7 && a.photos!.length > 8 && (
+                            <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/45 text-[12px] font-medium text-white">
+                              +{a.photos!.length - 8}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="mt-3 flex items-center justify-between">
                   {confirmed ? (
                     <span className="inline-flex items-center gap-1 text-[12.5px] font-medium text-emerald-700">
@@ -209,6 +253,48 @@ export default function ParentActivitiesPage() {
               </div>
             )
           })}
+        </div>
+      )}
+
+      {/* 相册放大查看 */}
+      {viewer && (
+        <div
+          className="fixed inset-0 z-[60] flex flex-col bg-black"
+          onClick={() => setViewer(null)}
+        >
+          <div className="flex items-center justify-between px-4 pt-4 text-white/80">
+            <span className="text-[12px]">
+              {viewer.index + 1} / {viewer.photos.length}
+            </span>
+            <button type="button" onClick={() => setViewer(null)} aria-label={t("关闭")} className="p-1">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="flex flex-1 items-center justify-center p-2" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={photoUrl(viewer.activityId, viewer.photos[viewer.index], 1400)}
+              alt=""
+              className="max-h-full max-w-full object-contain"
+            />
+          </div>
+          <div className="flex items-center justify-between px-4 pb-6" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              disabled={viewer.index === 0}
+              onClick={() => setViewer({ ...viewer, index: Math.max(0, viewer.index - 1) })}
+              className="rounded-full bg-white/10 px-4 py-2 text-[13px] text-white disabled:opacity-30"
+            >
+              {t("上一张")}
+            </button>
+            <button
+              type="button"
+              disabled={viewer.index >= viewer.photos.length - 1}
+              onClick={() => setViewer({ ...viewer, index: Math.min(viewer.photos.length - 1, viewer.index + 1) })}
+              className="rounded-full bg-white/10 px-4 py-2 text-[13px] text-white disabled:opacity-30"
+            >
+              {t("下一张")}
+            </button>
+          </div>
         </div>
       )}
     </div>

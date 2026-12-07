@@ -70,6 +70,9 @@ export async function GET(request: NextRequest) {
       center: a.center || '',
       category: a.category || '',
       description: a.description || '',
+      // 相册（老师一次传一批，家长直接看）
+      photos: Array.isArray(a.photos) ? a.photos.filter(Boolean) : (a.photos ? [a.photos] : []),
+      poster: Array.isArray(a.image) ? (a.image[0] || '') : (a.image || ''),
     })),
     registrations: regs.map((r: any) => ({
       id: r.id,

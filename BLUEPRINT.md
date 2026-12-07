@@ -1,7 +1,14 @@
 # PJPC 安亲班管理系统 — 战略蓝图
 
-> 最后更新：2026-11-30（每周体检：抵扣半通·12 月批量开票仍漏抵 10 笔 RM1,268 + 家长门户 117 账号只有 1 次登录）
+> 最后更新：2026-12-07（每周体检：12-04 七张发票被物理删除、删除审计 235/236 无操作人、抵扣仍差 9 笔 RM1,098）
 > 一句话：**一所安亲班的完整操作系统** — 从学生入学到毕业、从收费到出粮、从打卡到家长通知，全流程覆盖
+
+> 🆕 **2026-12-07 每周体检（只读，全站）**：45 页 0 控制台错 · 0 失败请求 · 0 卡「加载中」 · 0 横向溢出；3001+8090 正常。体检途中 09:05:17 有人在营业时间跑 build，服务停约 3 分钟（09:08:11 才回），ux-back-filter 当场 7 个页面连接被拒。
+> 本周新发现 3 类：① **12-04 14:51~16:52 七张发票被物理删除**（`/api/collections/invoices/records/<id>` 现在 404 —— hook 的「只准软删」闸门被绕过，走了硬删后门或 ZZ-TEST 通道），`audit_logs` 无操作人、无 IP、无金额，同期开票总额少 **RM9,626**（281,836.50 → 272,210.50）② 本周删除 **236 笔、235 笔无操作人**（上周 84/79，翻近 3 倍，其中 `delete:users` 53、`delete:point_logs` 43、`delete:notifications` 32）③ 多收抵扣仍有 **9 笔 RM1,098 未抵**（上周 10 笔 RM1,268，一周只用掉 1 笔），12 月 113 张票已按全款开出。
+> 账务：开票 272,210.50 / 实收 238,364.00 / **未收 33,846.50**（58 张未缴清；上周 75,830.25，是 12 月账期回款，不是异常）；逾期 8 张 RM2,893（11-27 是 16 张 RM8,519）；收付不一致 17 → 15 张；12 月薪资未生成（月初，正常）。
+> 死码：孤儿降到 2 个 —— `components/motion/KineticHeadings.tsx`、`components/ui/use-toast.ts`（`KineticHeadline`/`LetterRise`/`ScrambleText`/`FlipCounter` 已清）。工作区干净，26 个排课改动已入库（最新 `aca6e8c6`）。
+> 未动项（沿用）：`monthly_closings`/`debt_payments`/`bank_transactions`/`daily_logs`/`homework_submissions`/`reward_items`/`suggestions`/`student_achievements`/`teacher_performance_evaluation` 仍 0 条；`teacher_salary_records` 无 `centerId` 字段（64 单全空）；银行流水 0、无现金账户；家长 118 个账号仍测不出登录（`users` 没有 `lastLogin` 字段）。
+> 明细见 `PRIORITY.md`「🆕 2026-12-07 每周体检新发现（待处理）」。
 
 > 🆕 **2026-11-30 每周体检（只读，全站）**：45 页 0 控制台错 · 0 失败请求 · 0 卡「加载中」 · 0 横向溢出；3001+8090 正常（BUILD_ID 07:36，进程 07:37 重启）。
 > 本周新发现 5 类：① **多收抵扣半通** —— 11-25 起 3 笔已抵成功（`used`），但 12 月批量开的 113 张票里仍有 10 笔、RM1,268 未抵，票已按全款开出 ② **家长门户 117 个账号 11-27 上线，3 天只有 1 次登录**，`/parent`、`/my` 不在 45 页巡检范围，`users` 也没有 `lastLogin` 字段 ③ 本周 84 笔删除、79 笔没写操作人（含 `delete:invoices` 7 张、`delete:students` 4 个、`delete:point_logs` 4 条）④ **build 期间断站本周累计约 3.5 小时**（11-26 62 分、11-27 61 分、11-28 26 分，多为 1~5 分钟短断）⑤ 排课 `materialize`/`template` 两个新 API + `lib/timetable-month.ts` + PB migration 共 26 个改动还没提交，最后一次提交停在 11-27 15:37。

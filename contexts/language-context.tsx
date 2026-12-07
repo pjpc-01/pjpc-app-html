@@ -71,6 +71,7 @@ const translations: { zh: Record<string, string> } = {
     "nav.parent_notifications": "通知消息",
     "nav.accountant_workspace": "财务工作台",
     "nav.group.students": "学生",
+    "nav.group.parents": "家长",
     "nav.group.teaching": "教学",
     "nav.group.teachers": "教师",
     "nav.group.resources": "资源",

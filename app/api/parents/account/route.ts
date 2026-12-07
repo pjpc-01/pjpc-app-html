@@ -39,7 +39,15 @@ function accountEmailFor(parent: any): string {
 }
 
 async function pb(path: string, token: string, init?: RequestInit) {
-  const res = await pbFetchRaw(`${path}`, { token: token })
+  // init 必须传下去：只传 token 时 POST/PATCH 会被当成 GET（建家长账号/重设密码会静默失效）
+  const res = await pbFetchRaw(path, {
+    token,
+    method: init?.method,
+    body: init?.body,
+    // 调用方传的是 JSON.stringify 过的字符串，pbFetchRaw 对字符串不会自己补 Content-Type，
+    // 不补 PB 会回 400 Unsupported Content-Type
+    headers: { 'Content-Type': 'application/json', ...((init?.headers as Record<string, string>) || {}) },
+  })
   const text = await res.text()
   let json: any = null
   try { json = text ? JSON.parse(text) : null } catch { /* ignore */ }
