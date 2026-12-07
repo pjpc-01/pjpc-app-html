@@ -4,6 +4,7 @@ import React from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
+import ThemeChooser from "@/components/portal/ThemeChooser"
 
 /**
  * 家长端「设置」（2026-12-06）
@@ -34,6 +35,11 @@ export default function ParentSettingsPage() {
             {label}
           </button>
         ))}
+      </div>
+
+      <div className="mt-5 text-[12px] font-medium text-neutral-400">{t("外观")}</div>
+      <div className="mt-2">
+        <ThemeChooser />
       </div>
 
       <div className="mt-5 text-[12px] font-medium text-neutral-400">{t("登录账号")}</div>

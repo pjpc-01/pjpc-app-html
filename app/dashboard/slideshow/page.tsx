@@ -309,7 +309,7 @@ function EventsWidget({ events, onUpdate }: { events: any[]; onUpdate?: (events:
     return (
       <div className="flex h-full w-full flex-col">
         <div className="flex-1 min-h-0 flex items-center justify-center bg-white">
-          <img src={posterUrl} alt={poster.title} className="max-h-full max-w-full object-contain" />
+          <img src={posterUrl} alt={poster.title} className="h-full w-full object-contain" />
         </div>
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-t bg-white">
           <p className="text-sm font-semibold text-gray-800 truncate">{poster.title}</p>
@@ -697,22 +697,22 @@ function SlideshowOverlay({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-gray-900 flex flex-col">
+    <div className="fixed inset-0 z-50 bg-white flex flex-col">
       {/* Top bar */}
       {headerVisible && (
-      <div className="flex items-center justify-between px-4 py-2 bg-gray-800/80 text-white shrink-0">
+      <div className="flex items-center justify-between px-4 py-2 bg-white/95 text-neutral-700 border-b border-neutral-200 shrink-0">
         <div className="flex items-center gap-3">
-          <MonitorPlay className="h-4 w-4 text-blue-400" />
+          <MonitorPlay className="h-4 w-4 text-blue-500" />
           <span className="text-xs font-semibold">{centerName} {t("· 幻灯片模式")}</span>
-          <Badge className="text-[10px] bg-gray-700 text-gray-300">{idx + 1}/{expandedList.length}</Badge>
+          <Badge className="text-[10px] bg-neutral-100 text-neutral-500">{idx + 1}/{expandedList.length}</Badge>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" className="text-white/60 hover:text-white h-8 text-xs gap-1"
+          <Button variant="ghost" size="sm" className="text-neutral-500 hover:text-neutral-900 h-8 text-xs gap-1"
             onClick={() => setPaused(p => !p)}>
             {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
             {paused ? "继续" : "暂停"}
           </Button>
-          <Button variant="ghost" size="sm" className="text-white/40 hover:text-white h-8 w-8"
+          <Button variant="ghost" size="sm" className="text-neutral-400 hover:text-neutral-900 h-8 w-8"
             onClick={onClose}>
             <X className="h-3.5 w-3.5" />
           </Button>
@@ -727,23 +727,23 @@ function SlideshowOverlay({
       <div className="flex-1 flex p-6 min-h-0">
         <div className="w-full flex flex-col min-h-0">
           <div className="text-center mb-4 shrink-0">
-            <h1 className="flex flex-wrap items-center justify-center gap-x-2 text-3xl font-black tracking-tight text-white sm:text-4xl lg:text-5xl">
+            <h1 className="flex flex-wrap items-center justify-center gap-x-2 text-3xl font-black tracking-tight text-neutral-900 sm:text-4xl lg:text-5xl">
               <GlitchTitle
                 trigger={idx}
                 text={`${current.title}${(current as any).pageCount > 1 ? `（第${(current as any).page}页，第${(current as any).page * 30 - 29}-${Math.min((current as any).page * 30, centerStudents.length)}名）` : ''}`}
-                className="text-white [text-shadow:0_0_16px_rgba(34,211,238,0.45),0_0_38px_rgba(217,70,239,0.25)]"
+                className="text-neutral-900"
               />
             </h1>
             <div className="flex justify-center">
               <div className="flex items-center gap-1.5 mt-2">
                 {expandedList.map((_, i) => (
-                  <div key={i} className={`rounded-full transition-all duration-300 ${i === idx ? "h-2 w-8 bg-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.9)]" : "h-2 w-2 bg-white/35"}`} />
+                  <div key={i} className={`rounded-full transition-all duration-300 ${i === idx ? "h-2 w-8 bg-neutral-900" : "h-2 w-2 bg-neutral-300"}`} />
                 ))}
               </div>
             </div>
             <SlideProgress trigger={idx} durationMs={interval} paused={paused} />
           </div>
-          <Card className="relative flex min-h-0 flex-1 flex-col overflow-hidden border-0 shadow-2xl ring-1 ring-white/10">
+          <Card className="relative flex min-h-0 flex-1 flex-col overflow-hidden border-0 bg-white shadow-xl ring-1 ring-neutral-200">
             <GlitchContent trigger={idx} className="flex min-h-0 flex-1 flex-col">
               <CardContent className="p-6 flex-1 overflow-hidden min-h-0">
                 {renderWidget(current)}

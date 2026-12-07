@@ -244,6 +244,32 @@
     ③ 2 门课程标题尾随空格 → 已 trim（`'Form 2 BC '`→`Form 2 BC`、`'STANDARD 3 BC '`→`STANDARD 3 BC`）
 - ✅ 已解决：凭证编号体系、资产负债表简版、26 张发票补账期、票号重复已重编 + 唯一索引
 
+### 🆕 2026-12-07 每周体检新发现（待处理）
+
+**只读全站体检（dev-check + 45 页真浏览器 + Back/筛选 + 智能会计师 + 死代码 + 用法扫描）**
+
+- 🔴 **12-04 七张发票被物理删除，金额和操作人都没留**
+  - `audit_logs`：`delete:invoices` 12-04 14:51:36 / 14:51:50 / 14:55:25 / 14:55:34 / 14:55:43 / 16:52:13，共 7 条，`user_name` 空、`user_id` 空、`ip_address` 空，`description` 只有 `invoices #<id>`（没有删除前值/金额）。
+  - 这 7 个 id 现在 `GET /api/collections/invoices/records/<id>` 全 **404**（不是 `deleted=true`）→ 走的是 `invoice-no-hard-delete.pb.js` 的硬删后门（`x-allow-hard-delete` + `?hard=1`）或 `ZZ-TEST` 测试数据通道。
+  - 同期开票总额 **281,836.50 → 272,210.50（少 RM9,626）**。
+  - 要查：是清测试数据（无害）还是误删真票；`pb_hooks` 里给硬删后门加一条「记录删除前值到 audit_logs」。
+- 🟡 **本周删除 236 笔，235 笔没写操作人（上周 84/79，翻近 3 倍）**
+  - `delete:users` 53 / `_authOrigins` 53 / `delete:point_logs` 43 / `delete:notifications` 32 / `delete:invoices` 7 / `delete:activities` 7 / `delete:messages` 8 / `delete:parent_payments` 5 / `delete:message_sessions` 5。
+  - 结论没变但更严重：`pb_hooks/audit_logs` 的删除分支没写操作人，删谁、删什么、删多少都追不到。删 53 个账号这种动作同样不留人。
+- 🟡 **多收抵扣仍差 9 笔 RM1,098**
+  - `student_credits` 15 笔，`used` 6 笔，剩 9 笔未抵；12 月 113 张票已按全款开出（上周 10 笔 RM1,268，一周只用掉 1 笔）。
+  - 建议不变：批量开票前跑 `credits/apply`，或发票页加「重算抵扣」按钮。
+- 🟡 **营业时间 build 又断站一次（今天 09:05~09:08）**
+  - `systemd` 直接起的 `bash scripts/build-and-restart.sh`（不是 cron 里的体检任务），09:05:17 停服、09:08:11 恢复；ux-back-filter 当场 7 个页面 `ERR_CONNECTION_REFUSED`。
+  - 老建议：独立 `distDir` + 原子切换，或 09:00~18:00 不 build。
+- ✅ **本轮其余全绿 / 好转**
+  - 45 页 0 控制台错 · 0 失败请求 · 0 stuckLoading · 0 横向溢出；3001+8090 正常。
+  - 未收 **75,830.25 → 33,846.50**（58 张未缴清）；逾期 **16 张 RM8,519 → 8 张 RM2,893**；收付不一致 17 → 15 张。
+  - 死码孤儿 4 → 2（`components/motion/KineticHeadings.tsx`、`components/ui/use-toast.ts`）。
+  - 排课 26 个改动已入库、工作区干净（最新提交 `aca6e8c6`）。
+  - Back/筛选：唯一报警仍是 `/finance/expenses` 的 about:blank，属脚本点到凭证图片的假阳性；跳页/弹窗后 filter 0 次被清空。
+- ℹ️ 家长门户 118 个账号仍无法判断有没有登录 —— `users` 表没有 `lastLogin` 字段（老师/学生账号同样 0），上周的建议（登录写 `lastLogin`）还没做。
+
 ### 🆕 2026-11-30 每周体检新发现（待处理）
 
 **只读全站体检（dev-check + 45 页真浏览器 + Back/筛选 + 智能会计师 + 死代码 + 用法扫描）**

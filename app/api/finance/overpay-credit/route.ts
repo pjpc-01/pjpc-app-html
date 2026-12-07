@@ -14,7 +14,16 @@ import { getAdminToken } from '@/lib/pb-admin-token'
  */
 
 async function pb(path: string, token: string, init?: RequestInit) {
-  const res = await pbFetchRaw(`${path}`, { token: token })
+  // ⚠️ init 必须传下去：以前这里只写了 { token }，于是 PATCH / POST 全被当成 GET，
+  // 多收转抵扣「算得出来、一条记录都写不进去」，返回体还挺像成功（creditId 空）。
+  const res = await pbFetchRaw(path, {
+    token,
+    method: init?.method,
+    body: init?.body,
+    // 调用方传的是 JSON.stringify 过的字符串，pbFetchRaw 对字符串不会自己补 Content-Type，
+    // 不补 PB 会回 400 Unsupported Content-Type
+    headers: { 'Content-Type': 'application/json', ...((init?.headers as Record<string, string>) || {}) },
+  })
   const text = await res.text()
   let data: any = null
   try { data = text ? JSON.parse(text) : null } catch { data = null }

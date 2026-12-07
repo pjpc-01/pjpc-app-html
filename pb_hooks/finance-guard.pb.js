@@ -110,9 +110,29 @@ onRecordUpdateRequest((e) => {
     const nextStatus = String(e.record.getString("status") || "");
     const isDraft = prevStatus === "draft" || prevStatus === "";
 
-    // 1. 票号：非 draft 一律不许改
-    if (String(orig.getString("invoiceNumber") || "") !== String(e.record.getString("invoiceNumber") || "")) {
-      if (!isDraft) { changed = "invoiceNumber"; reason = "cancelled"; }
+    // 0. 防洗白（2026-12-06 补）：已发 / 已收钱的票不许退回 draft。
+    //    12-05 助手就是走 issued → draft → 改票号 → 再 issued 绕过票号锁的，
+    //    那一翻就把「非草稿不许改号」这条规则整个绕开了。
+    let hasMoney = false;
+    try {
+      const prows0 = app.findRecordsByFilter(
+        "payments",
+        'invoiceId = "' + e.record.id + '" && deleted != true && status != "failed"',
+        "", 1, 0);
+      hasMoney = !!(prows0 && prows0.length);
+    } catch (xP0) {}
+    const wasSentOrig = String(orig.get("sent")) === "true" || String(orig.get("sent_at") || "") !== "";
+    const frozenOrig = hasMoney || wasSentOrig;
+
+    if (nextStatus === "draft" && prevStatus !== "draft" && frozenOrig) {
+      block = true;
+      changed = "status→draft";
+      reason = "cancel-draft";
+    }
+
+    // 1. 票号：非 draft 一律不许改；就算是 draft，只要收过钱 / 发出去过也不许改
+    if (!block && String(orig.getString("invoiceNumber") || "") !== String(e.record.getString("invoiceNumber") || "")) {
+      if (!isDraft || frozenOrig) { changed = "invoiceNumber"; reason = frozenOrig ? "frozen" : "cancelled"; }
     }
 
     // 2. 金额类字段：已发 / 已收钱 / 已付款才锁
@@ -165,6 +185,11 @@ onRecordUpdateRequest((e) => {
     block = changed !== "";
   } catch (x1) { block = false; }
   if (block) {
+    if (reason === "cancel-draft") {
+      throw new ForbiddenError(
+        "这张票已经发出去 / 已经收过钱，不能退回草稿。" +
+        "退回草稿再改号等于绕过财务锁（12-05 就是这么绕的）。真要动，先处理掉对应的收款（退款或转下期抵扣）。");
+    }
     if (reason === "cancelled") {
       throw new ForbiddenError(
         "票号不能改：这张票已经开出去了（状态 " + "非草稿" + "），改号会让家长手里那张 PDF 变成废纸。" +

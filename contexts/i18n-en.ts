@@ -139,6 +139,7 @@ export const EN: Record<string, string> = {
     "nav.parent_notifications": "Notifications",
     "nav.accountant_workspace": "Finance Desk",
     "nav.group.students": "Students",
+    "nav.group.parents": "Parents",
     "nav.group.teaching": "Teaching",
     "nav.group.teachers": "Teachers",
     "nav.group.resources": "Resources",

@@ -92,3 +92,14 @@
 - `daily_logs` 0 条 → 家长端日志永远空
 - `students.class_name` 空 → 账单详情显示不出班级
 - `activities` 只有 2 条且分类都是「其他」→ 家长端公告永远空（过滤规则见 skill）
+
+## 成绩与报告（2026-12-06 加，老板要求「成绩 + 报告」）
+
+- [x] **成绩合并两类**：`/parent/grades` 两个 tab —— **学校成绩**（`grades`）+ **安亲班月测**（`monthly_test_scores`）。
+      新增 `GET /api/parent/academic?studentId=`（服务端代取、`getParentScope` 校验，别人的孩子 403）。
+      实测：凯文 学校 4 条（华文 9F / 历史 7F / 地理 13F / 国文 20）、月测 3 条（2026-10 华文 3/100、马来文 5/100、2026-09 英文 64/100）。
+- [x] **报告页**：`/parent/reports` —— 列出 `student_reports`（学期 / 年份 / 日期 / 平均分 / 名次 / 老师评语）+ 「下载 PDF」。
+      接口：`GET /api/parent/reports?studentId=`、`GET /api/parent/report/pdf?id=`（内部转发 `/api/report/render`，**不另写模板**）。
+      实测：三个孩子各 1–2 份报告；PDF 200、1,283,811 字节、`%PDF-` 开头。
+      首页方块加了「报告」入口。
+- 注意：`student_reports` **没有 `deleted` 字段**，filter 里带 `deleted!=true` 会 400（已踩，改成只按 studentId 过滤）。

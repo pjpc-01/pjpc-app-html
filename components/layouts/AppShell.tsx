@@ -128,6 +128,7 @@ const NAV_LABEL_MAP: Record<string, string> = {
   "报告详情": "breadcrumb.report_detail",
   "未知": "breadcrumb.unknown",
   "学生": "nav.group.students",
+  "家长": "nav.group.parents",
   "教学": "nav.group.teaching",
   "教师": "nav.group.teachers",
   "资源": "nav.group.resources",
@@ -148,16 +149,21 @@ const OVERVIEW_NAV: NavItem[] = [
   { label: "考试目标", href: "/exam-targets", icon: Target },
 ]
 
+// 分类原则（2026-12-07 老板要求）：学生的事归「学生」，家长的事归「家长」，
+// 上课/作业/成绩/校历归「教学」，老师的归「教师」。新增页面按这条摆，别再混着塞。
 const EDU_STUDENTS_GROUP: NavItem[] = [
   { label: "学生列表", href: "/student-management", icon: Users },
   { label: "学生报告", href: "/student-reports", icon: FileText },
   { label: "学生图鉴", href: "/student-codex", icon: Target },
+  { label: "学生请假", href: "/student-leave", icon: CalendarCheck },
+  { label: "每日日志", href: "/daily-logs", icon: FileEdit },
+]
+
+// 家长相关：家长档案、跟家长对话、家长来接孩子
+const EDU_PARENTS_GROUP: NavItem[] = [
   { label: "家长管理", href: "/parent-management", icon: Users },
   { label: "家长沟通", href: "/parent-messages", icon: MessageSquare },
   { label: "接送管理", href: "/pickup", icon: Truck },
-  { label: "学生请假", href: "/student-leave", icon: CalendarCheck },
-  { label: "每日日志", href: "/daily-logs", icon: FileEdit },
-  { label: "假期与停课", href: "/holidays", icon: CalendarCheck },
 ]
 
 const EDU_TEACHING_GROUP: NavItem[] = [
@@ -166,6 +172,7 @@ const EDU_TEACHING_GROUP: NavItem[] = [
   { label: "成绩管理", href: "/grades", icon: GraduationCap },
   { label: "安亲班月测", href: "/monthly-tests", icon: ClipboardCheck },
   { label: "活动管理", href: "/activities", icon: CalendarCheck },
+  { label: "假期与停课", href: "/holidays", icon: CalendarCheck },
 ]
 
 const EDU_TEACHERS_GROUP: NavItem[] = [
@@ -184,6 +191,7 @@ const EDU_RESOURCES_GROUP: NavItem[] = [
 const EDU_FULL_CHILDREN: NavItem[] = [
   { label: "教育概览", href: "/education", icon: GraduationCap },
   { label: "学生", icon: Users, children: EDU_STUDENTS_GROUP },
+  { label: "家长", icon: UserRound, children: EDU_PARENTS_GROUP },
   { label: "教学", icon: BookOpen, children: EDU_TEACHING_GROUP },
   { label: "教师", icon: UserCog, children: EDU_TEACHERS_GROUP },
   { label: "资源", icon: Package, children: EDU_RESOURCES_GROUP },
@@ -193,6 +201,7 @@ const EDU_FULL_CHILDREN: NavItem[] = [
 const EDU_OFFICE_CHILDREN: NavItem[] = [
   { label: "教育概览", href: "/education", icon: GraduationCap },
   { label: "学生", icon: Users, children: EDU_STUDENTS_GROUP },
+  { label: "家长", icon: UserRound, children: EDU_PARENTS_GROUP },
   { label: "教学", icon: BookOpen, children: EDU_TEACHING_GROUP },
   { label: "教师", icon: UserCog, children: EDU_TEACHERS_GROUP },
 ]
@@ -322,16 +331,28 @@ const ROLE_CONFIGS: Record<string, RoleConfig> = {
         href: "/education",
         icon: GraduationCap,
         children: [
-          { label: "学生列表", href: "/student-management", icon: Users },
-          { label: "学生报告", href: "/student-reports", icon: FileText },
-          { label: "每日日志", href: "/daily-logs", icon: FileEdit },
-          { label: "作业管理", href: "/homework", icon: FileEdit },
-          { label: "成绩管理", href: "/grades", icon: GraduationCap },
-          { label: "安亲班月测", href: "/monthly-tests", icon: ClipboardCheck },
-          { label: "课程管理", href: "/course-management", icon: BookOpen },
-          { label: "教学评估", href: "/teacher-teaching-report", icon: ClipboardCheck },
-          { label: "学生请假", href: "/student-leave", icon: CalendarCheck },
-          { label: "假期与停课", href: "/holidays", icon: CalendarCheck },
+          {
+            label: "学生",
+            icon: Users,
+            children: [
+              { label: "学生列表", href: "/student-management", icon: Users },
+              { label: "学生报告", href: "/student-reports", icon: FileText },
+              { label: "学生请假", href: "/student-leave", icon: CalendarCheck },
+              { label: "每日日志", href: "/daily-logs", icon: FileEdit },
+            ],
+          },
+          {
+            label: "教学",
+            icon: BookOpen,
+            children: [
+              { label: "课程管理", href: "/course-management", icon: BookOpen },
+              { label: "作业管理", href: "/homework", icon: FileEdit },
+              { label: "成绩管理", href: "/grades", icon: GraduationCap },
+              { label: "安亲班月测", href: "/monthly-tests", icon: ClipboardCheck },
+              { label: "教学评估", href: "/teacher-teaching-report", icon: ClipboardCheck },
+              { label: "假期与停课", href: "/holidays", icon: CalendarCheck },
+            ],
+          },
           { label: "建议箱", href: "/suggestions", icon: MessageSquarePlus },
         ],
       },
@@ -342,6 +363,7 @@ const ROLE_CONFIGS: Record<string, RoleConfig> = {
     navItems: [
       { label: "我的首页", href: "/my", icon: UserRound },
       { label: "我的课表", href: "/my/timetable", icon: Calendar },
+      { label: "我的出勤", href: "/my/attendance", icon: CalendarCheck },
       { label: "我的作业", href: "/my/homework", icon: BookOpen },
       { label: "我的积分", href: "/my/points", icon: Trophy },
       { label: "我的学情", href: "/my/codex", icon: Target },
@@ -351,6 +373,7 @@ const ROLE_CONFIGS: Record<string, RoleConfig> = {
       { label: "请假", href: "/my/leave", icon: CalendarCheck },
       { label: "我的报告", href: "/my/reports", icon: FileText },
       { label: "我的建议", href: "/my/suggestions", icon: MessageSquarePlus },
+      { label: "设置", href: "/my/settings", icon: Settings },
     ],
   },
   // 家长：没有后台菜单可给，只留家长门户入口 + 自己的账号

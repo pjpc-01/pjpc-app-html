@@ -97,9 +97,11 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   const active = (href: string) => pathname === href || pathname.startsWith(href + "/")
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-[#faf9f6]">
+    // 主题：家长门户原来写死 #faf9f6 / neutral-*，换主题一点变化都没有（等于假开关）。
+    // 外壳这几处改成读 CSS 变量，换主题至少底色、底栏选中色会跟着走。
+    <div className="flex h-[100dvh] flex-col overflow-hidden" style={{ background: "hsl(var(--background))" }}>
       {/* 顶栏：只有头像，点开抽屉 */}
-      <header className="shrink-0 bg-[#faf9f6]">
+      <header className="shrink-0" style={{ background: "hsl(var(--background))" }}>
         <div className="relative mx-auto flex h-14 max-w-md items-center justify-between px-5">
           <Link href="/parent/dashboard" className="flex items-center gap-2">
             <img src="/logo-house.png" alt="" className="h-8 w-8 object-contain" />
@@ -136,8 +138,8 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
 
       {/* 底部 3 项 */}
       <nav
-        className="shrink-0 border-t border-neutral-200/70 bg-white"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        className="shrink-0 border-t border-neutral-200/70"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)", background: "hsl(var(--card))" }}
       >
         <div className="mx-auto grid max-w-md grid-cols-2">
           {TABS.map((tab) => {
@@ -148,8 +150,9 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
               <span
                 className={
                   "flex flex-col items-center justify-center gap-1 pb-2 pt-2 text-[11px] " +
-                  (on ? "font-semibold text-neutral-900" : "text-neutral-400")
+                  (on ? "font-semibold" : "text-neutral-400")
                 }
+                style={on ? { color: "hsl(var(--primary))" } : undefined}
               >
                 <span className="relative">
                   <Icon className="h-5 w-5" />

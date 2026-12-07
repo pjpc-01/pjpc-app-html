@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/contexts/language-context"
 import {
   Zap, ClipboardCheck, FileText, BookOpen, Star, UserCheck, CalendarCheck, MessageSquarePlus, Wallet,
+  FileEdit, Images, MessageSquare,
 } from "lucide-react"
 
 /**
@@ -22,6 +23,10 @@ const ACTIONS = [
   { href: "/teacher-workspace/leave", key: "请假", icon: CalendarCheck },
   { href: "/teacher-workspace/claim", key: "报销单", icon: Wallet },
   { href: "/suggestions", key: "建议箱", icon: MessageSquarePlus },
+  // 2026-12-06：老师天天要写日志、传活动照片、回家长消息，入口要在他手边
+  { href: "/daily-logs", key: "每日日志", icon: FileEdit },
+  { href: "/activities", key: "活动照片", icon: Images },
+  { href: "/parent-messages", key: "家长消息", icon: MessageSquare },
 ]
 
 export default function TeacherQuickActions() {

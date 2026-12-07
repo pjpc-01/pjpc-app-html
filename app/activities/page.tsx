@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Calendar, ChevronLeft, ChevronRight, Plus, Trash2, X, Users, Check, Pencil } from "lucide-react"
+import { Calendar, ChevronLeft, ChevronRight, Plus, Trash2, X, Users, Check, Pencil, Images, Upload } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import MonthGrid from "@/components/calendar/MonthGrid"
 import { monthCells } from "@/lib/calendar-grid"
@@ -29,6 +29,7 @@ interface Activity {
   end_time?: string
   image?: string
   images?: string[]
+  photos?: string[]
 }
 
 const CATEGORIES = ["假期营", "教学", "活动", "假期", "比赛", "其他"]
@@ -97,6 +98,13 @@ export default function ActivitiesPage() {
   const [editImages, setEditImages] = useState<string[]>([])
   const [form, setForm] = useState({ title: "", center: "all", category: "假期营", description: "", startTime: "", endTime: "", endDate: "", startDate: "" })
   const [posters, setPosters] = useState<File[]>([])
+
+  // 活动相册（2026-12-07）：一条活动一批照片，不用逐个学生传每日日志
+  const [albumOpen, setAlbumOpen] = useState(false)
+  const [albumAct, setAlbumAct] = useState<Activity | null>(null)
+  const [albumPhotos, setAlbumPhotos] = useState<string[]>([])
+  const [albumBusy, setAlbumBusy] = useState(false)
+  const [albumMsg, setAlbumMsg] = useState("")
   const [saving, setSaving] = useState(false)
 
   // 活动报名名单（2026-12-06）：一个活动一个弹窗，pending → confirmed（＝回执）
@@ -138,6 +146,7 @@ export default function ActivitiesPage() {
         end_time: a.end_time || "",
         image: Array.isArray(a.image) ? (a.image[0] || "") : (a.image || ""),
         images: Array.isArray(a.image) ? a.image.filter(Boolean) : (a.image ? [a.image] : []),
+        photos: Array.isArray(a.photos) ? a.photos.filter(Boolean) : (a.photos ? [a.photos] : []),
       })))
       setError("")
     } catch (e) {
@@ -398,6 +407,55 @@ export default function ActivitiesPage() {
     }
   }
 
+  /** 打开某条活动的相册 */
+  const openAlbum = (a: Activity) => {
+    setAlbumAct(a)
+    setAlbumPhotos(a.photos || [])
+    setAlbumMsg("")
+    setAlbumOpen(true)
+  }
+
+  /** 一次选几十张，追加到这条活动（不用逐个学生传） */
+  const uploadPhotos = async (files: FileList | null) => {
+    if (!albumAct || !files?.length) return
+    const list = Array.from(files)
+    if (albumPhotos.length + list.length > 100) {
+      setAlbumMsg(t("一个活动最多 100 张照片"))
+      return
+    }
+    setAlbumBusy(true)
+    setAlbumMsg("")
+    try {
+      const fd = new FormData()
+      fd.set("id", albumAct.id)
+      for (const f of list) fd.append("file", f, f.name)
+      const res = await fetch("/api/activities/photos", { method: "POST", body: fd })
+      const d = await res.json().catch(() => null)
+      if (!res.ok || !d?.success) { setAlbumMsg(d?.error || t("上传失败")); return }
+      setAlbumPhotos(d.photos || [])
+      setActivities(prev => prev.map(x => x.id === albumAct.id ? { ...x, photos: d.photos || [] } : x))
+      setAlbumMsg(t("已上传") + " " + list.length + " " + t("张"))
+    } catch {
+      setAlbumMsg(t("上传失败"))
+    } finally {
+      setAlbumBusy(false)
+    }
+  }
+
+  const removePhoto = async (f: string) => {
+    if (!albumAct) return
+    setAlbumBusy(true)
+    try {
+      const res = await fetch(`/api/activities/photos?id=${encodeURIComponent(albumAct.id)}&f=${encodeURIComponent(f)}`, { method: "DELETE" })
+      const d = await res.json().catch(() => null)
+      if (!res.ok || !d?.success) { setAlbumMsg(d?.error || t("删除失败")); return }
+      setAlbumPhotos(d.photos || [])
+      setActivities(prev => prev.map(x => x.id === albumAct.id ? { ...x, photos: d.photos || [] } : x))
+    } finally {
+      setAlbumBusy(false)
+    }
+  }
+
   const deleteActivity = async (id: string) => {
     try {
       await fetch(`${PROXY}/${id}`, { method: "DELETE" })
@@ -588,6 +646,13 @@ export default function ActivitiesPage() {
                           </div>
                           <div className="flex items-center gap-1 flex-shrink-0">
                             <button
+                              onClick={() => openAlbum(a)}
+                              className="inline-flex items-center gap-0.5 rounded-md border border-gray-200 px-1.5 py-0.5 text-[10px] text-gray-600 hover:border-primary hover:text-primary"
+                            >
+                              <Images className="h-3 w-3" />
+                              {t("相册")}{a.photos?.length ? ` ${a.photos.length}` : ""}
+                            </button>
+                            <button
                               onClick={() => openRegs(a)}
                               className="inline-flex items-center gap-0.5 rounded-md border border-gray-200 px-1.5 py-0.5 text-[10px] text-gray-600 hover:border-primary hover:text-primary"
                             >
@@ -729,6 +794,71 @@ export default function ActivitiesPage() {
               {editing ? <Check className="h-3 w-3 mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
               {saving ? t("保存中...") : editing ? t("保存") : t("添加")}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 活动相册：老师一次传一批，家长在家长端看同一批（不用逐个学生传每日日志） */}
+      <Dialog open={albumOpen} onOpenChange={setAlbumOpen}>
+        <DialogContent className="max-w-2xl" key={albumAct?.id || "album"}>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Images className="h-4 w-4" />
+              {t("活动相册")}
+              {albumAct && <span className="text-sm font-normal text-gray-500">· {albumAct.title}</span>}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-3 py-1">
+            <label
+              className={
+                "flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-3 text-xs " +
+                (albumBusy ? "pointer-events-none opacity-60" : "border-gray-300 text-gray-500 hover:border-primary hover:text-primary")
+              }
+            >
+              <Upload className="h-4 w-4" />
+              {albumBusy ? t("处理中...") : t("选择照片（可多选，一次几十张都行）")}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => { uploadPhotos(e.target.files); e.currentTarget.value = "" }}
+              />
+            </label>
+
+            {albumPhotos.length === 0 ? (
+              <p className="py-6 text-center text-xs text-gray-400">{t("还没有照片")}</p>
+            ) : (
+              <div className="grid max-h-[52vh] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
+                {albumPhotos.map((f) => (
+                  <div key={f} className="relative">
+                    <img
+                      src={`/api/pocketbase-proxy/api/files/activities/${albumAct?.id}/${encodeURIComponent(f)}?thumb=240x240`}
+                      alt=""
+                      className="h-24 w-full rounded-lg border object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(f)}
+                      aria-label={t("删除")}
+                      className="absolute -right-1.5 -top-1.5 rounded-full bg-slate-800 p-0.5 text-white"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between text-[11px] text-gray-400">
+              <span>{albumPhotos.length} / 100</span>
+              {albumMsg && <span className="text-gray-500">{albumMsg}</span>}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAlbumOpen(false)}>{t("关闭")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
