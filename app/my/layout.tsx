@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import {
   Home, CalendarDays, BookOpen, Trophy, X, LogOut, Bell, ChevronRight, Settings,
-  Target, Award, Star, Megaphone, CalendarCheck, FileText, MessageSquarePlus,
+  Target, Award, Star, Megaphone, CalendarCheck, FileText, MessageSquarePlus, Receipt,
 } from "lucide-react"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
@@ -34,6 +34,7 @@ const DRAWER_LINKS = [
   { href: "/my/notices", label: "公告", icon: Megaphone },
   { href: "/my/leave", label: "请假", icon: CalendarCheck },
   { href: "/my/reports", label: "我的报告", icon: FileText },
+  { href: "/my/billing", label: "我的账单", icon: Receipt },
   { href: "/my/suggestions", label: "我的建议", icon: MessageSquarePlus },
 ]
 

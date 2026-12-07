@@ -4228,4 +4228,12 @@ export const ZH_TO_EN: Record<string, string> = {
   "例如：半天只到午餐后，全天含活动与午餐": "e.g. half day ends after lunch; full day includes programme and lunch",
   "报名截止": "Registration closes",
   "这个活动的报名已经截止了": "Registration for this activity has closed",
+  "我的账单": "My bills",
+  "学费单、已付与还欠，收据可下载": "Invoices, paid and outstanding, receipts downloadable",
+  "张未付": "unpaid",
+  "张逾期": "overdue",
+  "已付清": "Paid",
+  "已作废": "Void",
+  "已逾期": "Overdue",
+  "未付": "Unpaid",
 }

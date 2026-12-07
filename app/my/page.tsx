@@ -11,7 +11,7 @@ import Link from "next/link"
 import { useLanguage } from "@/contexts/language-context"
 import { useStudentHome } from "@/hooks/useStudentHome"
 import { formatGrade } from "@/lib/utils"
-import { Calendar, BookOpen, Trophy, Target, Megaphone, CalendarCheck, FileText, Award, AlertCircle, Settings } from "lucide-react"
+import { Calendar, BookOpen, Trophy, Target, Megaphone, CalendarCheck, FileText, Award, AlertCircle, Settings, Receipt } from "lucide-react"
 
 const TILES = [
   { href: "/my/attendance", label: "出勤", icon: CalendarCheck },
@@ -19,6 +19,7 @@ const TILES = [
   { href: "/my/notices", label: "公告", icon: Megaphone },
   { href: "/my/leave", label: "请假", icon: CalendarCheck },
   { href: "/my/reports", label: "报告", icon: FileText },
+  { href: "/my/billing", label: "账单", icon: Receipt },
   { href: "/my/achievements", label: "成就", icon: Award },
   { href: "/my/settings", label: "设置", icon: Settings },
 ]
