@@ -2,6 +2,7 @@
 
 import PageLayout from "@/components/layouts/PageLayout"
 import TeacherScheduleSection from "@/app/components/attendance/TeacherScheduleSection"
+import StaffShiftDialog from "@/app/components/attendance/StaffShiftDialog"
 import TeacherLeaveManagement from "@/components/teacher/TeacherLeaveManagement"
 import { useLanguage } from "@/contexts/language-context"
 
@@ -25,7 +26,10 @@ export default function TeacherAttendanceReportsPage() {
       <div className="space-y-6">
         {/* 排班管理（月视图 + 工时面板） */}
         <section>
-          <h2 className="text-lg font-semibold mb-3">{t("教师排班管理")}</h2>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">{t("教师排班管理")}</h2>
+            <StaffShiftDialog />
+          </div>
           <TeacherScheduleSection />
         </section>
 
