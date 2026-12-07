@@ -48,8 +48,10 @@ export default function MyPage() {
   }
 
   // 2026-12-07：照家长端 —— 不套 PageLayout（外壳已有顶栏），页面自己排
+  // 不能写 mx-auto / max-w-md：外层是 flex-col，auto 左右边距会让这一块缩成内容宽，
+  // 方块从 108px 缩到 79px，图标看起来就比家长端小一号（老板看出来的就是这个）。
   const shell = (inner: React.ReactNode) => (
-    <div className="mx-auto max-w-md pt-3">{inner}</div>
+    <div className="w-full pt-3">{inner}</div>
   )
 
   if (loading) return shell(<div className="py-10 text-center text-[13px] text-neutral-400">{t("加载中...")}</div>)
