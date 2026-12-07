@@ -3,7 +3,7 @@ import { requireRoles } from '@/lib/api-auth'
 import { getParentScope } from '@/lib/parent-scope'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { PB_URL } from '@/lib/pb-fetch'
-import { activityDays, MODE_KEYS } from '@/lib/activity-days'
+import { activityDays, MODE_KEYS, optionsFor, registrationOpen } from '@/lib/activity-days'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -29,7 +29,7 @@ function today() {
 }
 
 /** 家长交上来的按天档位：日期必须在活动范围内、档位必须是 5 个之一、一天不能漏 */
-function normalizeDays(raw: any, allowed: string[]): { ok: true; days: { date: string; mode: string }[] } | { ok: false; error: string } {
+function normalizeDays(raw: any, allowed: string[], allowedModes: string[] = MODE_KEYS): { ok: true; days: { date: string; mode: string }[] } | { ok: false; error: string } {
   if (!Array.isArray(raw)) return { ok: false, error: '要按天选档' }
   const out: { date: string; mode: string }[] = []
   const seen = new Set<string>()
@@ -37,7 +37,7 @@ function normalizeDays(raw: any, allowed: string[]): { ok: true; days: { date: s
     const date = String(x?.date || '').slice(0, 10)
     const mode = String(x?.mode || '')
     if (!allowed.includes(date)) return { ok: false, error: `日期不在活动范围内：${date}` }
-    if (!MODE_KEYS.includes(mode)) return { ok: false, error: `档位不对：${mode}` }
+    if (!allowedModes.includes(mode)) return { ok: false, error: `这个活动没有这一档：${mode}` }
     if (seen.has(date)) continue
     seen.add(date)
     out.push({ date, mode })
@@ -101,6 +101,13 @@ export async function GET(request: NextRequest) {
       poster: Array.isArray(a.image) ? (a.image[0] || '') : (a.image || ''),
       // 要选档的每一天（跨天活动跳过周末，跟假期营名单口径一致）
       dayList: activityDays(a.date, a.end_date),
+      // 老板建活动时勾的档位/截止日/说明（不勾就默认 5 档全开）
+      regEnabled: a.reg_enabled !== false,
+      regOptions: optionsFor(a),
+      regDeadline: String(a.reg_deadline || '').slice(0, 10),
+      regOpen: registrationOpen(a, t),
+      regInstructions: a.reg_instructions || '',
+      regCountsHint: '',
     })),
     registrations: regs.map((r: any) => ({
       id: r.id,
@@ -147,8 +154,11 @@ export async function POST(request: NextRequest) {
   if (String(act?.date || '').slice(0, 10) < today()) {
     return NextResponse.json({ success: false, error: '活动已经过了' }, { status: 400 })
   }
+  if (!registrationOpen(act, today())) {
+    return NextResponse.json({ success: false, error: '这个活动的报名已经截止了' }, { status: 400 })
+  }
   const allowed = activityDays(act?.date, act?.end_date)
-  const parsed = normalizeDays(body.days, allowed)
+  const parsed = normalizeDays(body.days, allowed, optionsFor(act))
   if (!parsed.ok) return NextResponse.json({ success: false, error: parsed.error }, { status: 400 })
 
   // 已经报过（待确认或已确认）就不重复建

@@ -4219,4 +4219,13 @@ export const ZH_TO_EN: Record<string, string> = {
   "每天安排": "Daily plan",
   "已同意": "consented",
   "未勾同意": "no consent",
+  "开放家长报名": "Open parent registration",
+  "开放": "Open",
+  "不开放": "Closed",
+  "家长报名时每天可选的档位（至少勾一个，不勾=全部）": "Options parents can pick per day (tick at least one; none = all)",
+  "报名截止（可选）": "Registration deadline (optional)",
+  "给家长的报名说明（可选）": "Note for parents (optional)",
+  "例如：半天只到午餐后，全天含活动与午餐": "e.g. half day ends after lunch; full day includes programme and lunch",
+  "报名截止": "Registration closes",
+  "这个活动的报名已经截止了": "Registration for this activity has closed",
 }

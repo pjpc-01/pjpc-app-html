@@ -66,6 +66,25 @@ export function activityDays(dateRaw: string, endDateRaw?: string, includeWeeken
   return out
 }
 
+/**
+ * 这个活动开放哪几档 —— 老板建活动时自己在后台勾，不勾就默认 5 档全开。
+ * 存在 `activities.reg_options`（json 数组，值就是上面的 key），老数据没有这个字段也不影响。
+ */
+export function optionsFor(act: { reg_options?: any } | null | undefined): string[] {
+  const raw = act?.reg_options
+  const arr = Array.isArray(raw) ? raw.map(String) : (typeof raw === 'string' ? (() => { try { const v = JSON.parse(raw); return Array.isArray(v) ? v.map(String) : [] } catch { return [] } })() : [])
+  const picked = arr.filter((k) => MODE_KEYS.includes(k))
+  return picked.length ? picked : [...MODE_KEYS]
+}
+
+/** 报名还开不开：活动没关报名、也没过截止日（截止日当天 23:59 前都算开） */
+export function registrationOpen(act: { reg_enabled?: boolean; reg_deadline?: string } | null | undefined, todayYmd: string): boolean {
+  if (act?.reg_enabled === false) return false
+  const dl = String(act?.reg_deadline || '').slice(0, 10)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dl) && todayYmd > dl) return false
+  return true
+}
+
 /** 这一档算不算「来中心」（缺席不算） */
 export function modeCounts(mode: string): boolean {
   return mode !== 'absent'

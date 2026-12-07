@@ -13,7 +13,7 @@ import { useLanguage } from "@/contexts/language-context"
 import MonthGrid from "@/components/calendar/MonthGrid"
 import { monthCells } from "@/lib/calendar-grid"
 import PageHelpButton from "@/components/help/PageHelpButton"
-import { modeLabel } from "@/lib/activity-days"
+import { modeLabel, optionsFor, DAY_MODES } from "@/lib/activity-days"
 
 /** 报名档位压成一行：全天参加活动 8 · 半天含午餐 1 · 缺席 1（档位定义在 lib/activity-days） */
 function daySummary(days: { date: string; mode: string }[], t: (s: string) => string): string {
@@ -38,6 +38,10 @@ interface Activity {
   image?: string
   images?: string[]
   photos?: string[]
+  reg_enabled?: boolean
+  reg_options?: string[]
+  reg_deadline?: string
+  reg_instructions?: string
 }
 
 const CATEGORIES = ["假期营", "教学", "活动", "假期", "比赛", "其他"]
@@ -105,6 +109,11 @@ export default function ActivitiesPage() {
   const [editing, setEditing] = useState<Activity | null>(null)
   const [editImages, setEditImages] = useState<string[]>([])
   const [form, setForm] = useState({ title: "", center: "all", category: "假期营", description: "", startTime: "", endTime: "", endDate: "", startDate: "" })
+  // 报名设置（2026-12-07）：老板建活动时自己勾开放哪几档、要不要截止、给家长的说明
+  const [regEnabled, setRegEnabled] = useState(true)
+  const [regOptions, setRegOptions] = useState<string[]>(DAY_MODES.map((m) => m.key))
+  const [regDeadline, setRegDeadline] = useState("")
+  const [regInstructions, setRegInstructions] = useState("")
   const [posters, setPosters] = useState<File[]>([])
 
   // 活动相册（2026-12-07）：一条活动一批照片，不用逐个学生传每日日志
@@ -118,6 +127,8 @@ export default function ActivitiesPage() {
   // 活动报名名单（2026-12-06）：一个活动一个弹窗，pending → confirmed（＝回执）
   const [regOpen, setRegOpen] = useState(false)
   const [regAct, setRegAct] = useState<Activity | null>(null)
+  // 每个活动有多少条报名（一次拉回来算，卡片上直接看到 N）
+  const [regCounts, setRegCounts] = useState<Record<string, number>>({})
   const [regRows, setRegRows] = useState<{ id: string; studentName: string; parentName: string; status: string; note: string; created: string; consent?: boolean; days?: { date: string; mode: string }[] }[]>([])
   const [regBusy, setRegBusy] = useState(false)
   const [regSaving, setRegSaving] = useState("")
@@ -155,7 +166,24 @@ export default function ActivitiesPage() {
         image: Array.isArray(a.image) ? (a.image[0] || "") : (a.image || ""),
         images: Array.isArray(a.image) ? a.image.filter(Boolean) : (a.image ? [a.image] : []),
         photos: Array.isArray(a.photos) ? a.photos.filter(Boolean) : (a.photos ? [a.photos] : []),
+        reg_enabled: a.reg_enabled !== false,
+        reg_options: a.reg_options,
+        reg_deadline: a.reg_deadline ? String(a.reg_deadline).slice(0, 10) : "",
+        reg_instructions: a.reg_instructions || "",
       })))
+
+      // 报名数：一次拉回来按 activity_id 数，卡片上显示「报名名单 N」
+      try {
+        const rc = await fetch(`/api/pocketbase-proxy/api/collections/activity_registrations/records?perPage=500&filter=${encodeURIComponent('status != "cancelled"')}&fields=activity_id`)
+        const rd = await rc.json()
+        const counts: Record<string, number> = {}
+        for (const r of (rd?.items || [])) {
+          const k = String(r.activity_id || "")
+          if (k) counts[k] = (counts[k] || 0) + 1
+        }
+        setRegCounts(counts)
+      } catch { /* 数不出来不影响日历 */ }
+
       setError("")
     } catch (e) {
       setError(t("加载活动失败"))
@@ -282,6 +310,10 @@ export default function ActivitiesPage() {
     setPosters([])
     setError("")
     setForm({ title: "", center: "all", category: "假期营", description: "", startTime: "", endTime: "", endDate: "", startDate: selectedDate || today })
+    setRegEnabled(true)
+    setRegOptions(DAY_MODES.map((m) => m.key))
+    setRegDeadline("")
+    setRegInstructions("")
     setDialogOpen(true)
   }
 
@@ -301,6 +333,10 @@ export default function ActivitiesPage() {
       endDate: a.end_date || "",
       startDate: a.date || selectedDate || today,
     })
+    setRegEnabled(a.reg_enabled !== false)
+    setRegOptions(optionsFor(a))
+    setRegDeadline(String(a.reg_deadline || "").slice(0, 10))
+    setRegInstructions(a.reg_instructions || "")
     setDialogOpen(true)
   }
 
@@ -323,9 +359,11 @@ export default function ActivitiesPage() {
 
     const endDate = form.endDate && form.endDate >= day ? form.endDate : day
 
-    // 假期营/活动期间不能跨到公假或停课那天（学校学期假照常可以）
+    // 单日活动：撞公假/停课就拦。
+    // 跨天活动（假期营）：公假落在里面是正常的 —— 那天不排活动而已（12/7–18 里 12/11 雪兰莪苏丹诞辰，
+    // 家长名单那天照样有人来）。这里不拦，否则这条跨天活动永远存不进去。
     const blocked: string[] = []
-    {
+    if (endDate === day) {
       const cur = new Date(day + "T00:00:00Z")
       const end = new Date(endDate + "T00:00:00Z")
       let guard = 0
@@ -371,6 +409,10 @@ export default function ActivitiesPage() {
         center: form.center,
         category: form.category,
         description: form.description,
+        reg_enabled: regEnabled,
+        reg_options: regOptions,
+        reg_deadline: regDeadline ? `${regDeadline} 00:00:00.000Z` : "",
+        reg_instructions: regInstructions,
       }
 
       // 编辑 = PATCH 同一条记录；新增 = POST
@@ -665,7 +707,7 @@ export default function ActivitiesPage() {
                               className="inline-flex items-center gap-0.5 rounded-md border border-gray-200 px-1.5 py-0.5 text-[10px] text-gray-600 hover:border-primary hover:text-primary"
                             >
                               <Users className="h-3 w-3" />
-                              {t("报名名单")}
+                              {t("报名名单")}{regCounts[a.id] ? ` ${regCounts[a.id]}` : ""}
                             </button>
                             <button onClick={() => openEdit(a)} className="text-gray-300 hover:text-primary" aria-label={t("编辑")}>
                               <Pencil className="h-3.5 w-3.5" />
@@ -794,6 +836,49 @@ export default function ActivitiesPage() {
             <div>
               <Label className="text-xs">{t("备注（可选）")}</Label>
               <Input value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder={t("补充说明")} className="mt-1" />
+            </div>
+            {/* 报名设置：家长端要不要报名、开放哪几档、截止日、给家长的说明 */}
+            <div className="rounded-md border border-gray-200 p-3">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-medium">{t("开放家长报名")}</Label>
+                <label className="flex items-center gap-1.5 text-[11px] text-gray-500">
+                  <input type="checkbox" checked={regEnabled} onChange={e => setRegEnabled(e.target.checked)} className="h-3.5 w-3.5" />
+                  {regEnabled ? t("开放") : t("不开放")}
+                </label>
+              </div>
+
+              {regEnabled && (
+                <>
+                  <div className="mt-2 text-[11px] text-gray-500">{t("家长报名时每天可选的档位（至少勾一个，不勾=全部）")}</div>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {DAY_MODES.map(m => {
+                      const on = regOptions.includes(m.key)
+                      return (
+                        <button
+                          key={m.key}
+                          type="button"
+                          onClick={() => setRegOptions(prev => on ? prev.filter(x => x !== m.key) : [...prev, m.key])}
+                          className={"rounded-full px-2.5 py-1 text-[11px] " + (on ? "bg-primary text-primary-foreground" : "border text-gray-600")}
+                        >
+                          {t(m.zh)}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <div>
+                      <Label className="text-[11px]">{t("报名截止（可选）")}</Label>
+                      <Input type="date" value={regDeadline} onChange={e => setRegDeadline(e.target.value)} className="mt-1 h-8 text-xs" />
+                    </div>
+                  </div>
+
+                  <div className="mt-2">
+                    <Label className="text-[11px]">{t("给家长的报名说明（可选）")}</Label>
+                    <Input value={regInstructions} onChange={e => setRegInstructions(e.target.value)} placeholder={t("例如：半天只到午餐后，全天含活动与午餐")} className="mt-1 h-8 text-xs" />
+                  </div>
+                </>
+              )}
             </div>
           </div>
           <DialogFooter>

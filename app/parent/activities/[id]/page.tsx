@@ -30,6 +30,11 @@ type Activity = {
   photos?: string[]
   posters?: string[]
   dayList?: string[]
+  regEnabled?: boolean
+  regOptions?: string[]
+  regDeadline?: string
+  regOpen?: boolean
+  regInstructions?: string
 }
 
 type Reg = {
@@ -110,10 +115,11 @@ export default function ParentActivityDetailPage() {
   // 打开页面 / 换孩子：把表单预填成当前那条报名（没有就全默认「全天参加活动」）
   useEffect(() => {
     if (!act) return
+    const opts = act.regOptions?.length ? act.regOptions : DAY_MODES.map((m) => m.key)
     const base: Record<string, string> = {}
     for (const d of dayList) {
       const hit = mine?.days?.find((x) => x.date === d)
-      base[d] = hit?.mode || "full_programme"
+      base[d] = hit?.mode || opts[0]
     }
     setModes(base)
     setParentName(mine?.parentName || "")
@@ -135,7 +141,7 @@ export default function ParentActivityDetailPage() {
         body: JSON.stringify({
           activityId: act.id,
           studentId: kid.id,
-          days: dayList.map((d) => ({ date: d, mode: modes[d] || "full_programme" })),
+          days: dayList.map((d) => ({ date: d, mode: modes[d] || (act.regOptions?.[0] || "full_programme") })),
           consent,
           parentName,
           parentPhone,
@@ -267,6 +273,12 @@ export default function ParentActivityDetailPage() {
 
       {/* 报名 */}
       <div className="mt-5 text-[15px] font-semibold text-neutral-900">{t("报名")}</div>
+      {act.regInstructions && (
+        <div className="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-neutral-500">{act.regInstructions}</div>
+      )}
+      {act.regDeadline && (
+        <div className="mt-1 text-[11.5px] text-neutral-400">{t("报名截止")}{t("：")}{act.regDeadline}</div>
+      )}
       {multi && kids.length > 1 && (
         <div className="mt-1 text-[11.5px] text-neutral-400">
           {t("正在为")} {kid?.name || "—"} {t("报名")}{t("（")}{t("换孩子在顶部「我的」里切换")}{t("）")}
@@ -294,6 +306,10 @@ export default function ParentActivityDetailPage() {
             </button>
           </div>
         </div>
+      ) : showForm && act.regOpen === false ? (
+        <div className="mt-2 rounded-2xl bg-white p-4 text-[13px] text-neutral-500 ring-1 ring-neutral-200/70">
+          {t("这个活动的报名已经截止了")}
+        </div>
       ) : showForm ? (
         <div className="mt-2 rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
           <div className="text-[12.5px] text-neutral-500">{t("每天选一档")}</div>
@@ -307,8 +323,8 @@ export default function ParentActivityDetailPage() {
                   </span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {DAY_MODES.map((m) => {
-                    const on = (modes[d] || "full_programme") === m.key
+                  {DAY_MODES.filter((m) => !act.regOptions?.length || act.regOptions.includes(m.key)).map((m) => {
+                    const on = (modes[d] || (act.regOptions?.[0] || "full_programme")) === m.key
                     return (
                       <button
                         key={m.key}
