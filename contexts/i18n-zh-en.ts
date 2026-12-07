@@ -4197,4 +4197,5 @@ export const ZH_TO_EN: Record<string, string> = {
   "报告": "Reports",
   "生成中": "Generating…",
   "名次": "Rank",
+  "每周固定课表": "Weekly timetable",
 }
