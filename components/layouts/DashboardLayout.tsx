@@ -80,6 +80,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const isParentPortal = p === "/parent" || p.startsWith("/parent/")
   // 学生端同样有自己的手机外壳（底栏 4 项），不要再包后台侧边栏与带 transform 的转场动画
   const isStudentPortal = p === "/my" || p.startsWith("/my/")
+  // 幻灯片（全屏覆盖层）不能包 ThemeRouteTransition：那层 transform 会给 position:fixed
+  // 造新包含块，覆盖层于是按整页高度（实测 2870px）而不是 1080 视口计算，
+  // 海报被推到屏幕外，看起来就是「一片灰」。
+  const isFullscreenRoute = p === "/dashboard/slideshow"
   const isPublic = PUBLIC_PATHS.some((x) => p === x || p.startsWith(x + "/"))
 
   // 未登录 → 回登录页（免登录页除外）。不加这段，67 个页面不登录也能看遍后台骨架。
@@ -119,7 +123,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           children
         ) : (
           <AppShellWrapper role={role} name={name}>
-            <ThemeRouteTransition>{children}</ThemeRouteTransition>
+            {isFullscreenRoute ? children : <ThemeRouteTransition>{children}</ThemeRouteTransition>}
           </AppShellWrapper>
         )}
       </Suspense>
