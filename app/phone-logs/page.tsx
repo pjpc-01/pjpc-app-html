@@ -361,12 +361,12 @@ export default function PhoneLogsPage() {
             {notIn.length === 0 ? (
               <div className="py-4 text-center text-[12px] text-neutral-400">{t("全部交齐了")}</div>
             ) : (
-              <div className="mt-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
                 {notIn.map((s) => (
-                  <div key={s.id} className="flex items-center justify-between gap-2 rounded-lg bg-neutral-50 px-2.5 py-1.5">
+                  <div key={s.id} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-neutral-50 px-2.5 py-1.5">
                     <div className="min-w-0">
                       <div className="truncate text-[12.5px] text-neutral-900">{s.name}</div>
-                      <div className="text-[10.5px] text-neutral-400">{s.grade || ""} {s.center || ""}</div>
+                      <div className="truncate text-[10.5px] text-neutral-400">{s.grade || ""} {s.center || ""}</div>
                     </div>
                     <button
                       type="button"
