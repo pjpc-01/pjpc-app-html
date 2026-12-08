@@ -28,6 +28,20 @@ const TZ = 'Asia/Kuala_Lumpur'
  * 坑：new Date('2026-12-08T00:00:00+08:00').toISOString() 是 2026-12-07T16:00Z，
  * 再加 24 小时 slice(0,10) 还是 '2026-12-08' → 范围变成 0 条（2026-12-08 踩过）。
  */
+/** 时长：两个 HH:MM → 分钟（跨零点按次日算），给纸本的 Duration 栏用 */
+function durationMin(inTime?: string, outTime?: string): number | null {
+  if (!inTime || !outTime) return null
+  const toMin = (t: string) => {
+    const [h, m] = String(t).split(':').map(Number)
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null
+  }
+  const a = toMin(inTime), b = toMin(outTime)
+  if (a === null || b === null) return null
+  return b >= a ? b - a : 24 * 60 - a + b
+}
+
+const PURPOSE_VALUES = ['play', 'internet', 'go_home', 'homework', 'research']
+
 function addDays(dateStr: string, n: number) {
   const [y, m, d] = dateStr.split('-').map(Number)
   return new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + n)).toISOString().slice(0, 10)
@@ -66,11 +80,28 @@ export async function GET(request: NextRequest) {
         `phone_logs/records?perPage=30&sort=-log_date&filter=${encodeURIComponent(`studentId="${pbEsc(sid)}"`)}`
       )
       const today = localNow().date
+      const withDur = (rows.items || []).map((r: any) => ({ ...r, duration_min: durationMin(r.in_time, r.out_time) }))
       return NextResponse.json({
         success: true,
         today,
-        rows: rows.items || [],
-        today_row: (rows.items || []).find((r: any) => String(r.log_date || '').slice(0, 10) === today) || null,
+        rows: withDur,
+        today_row: withDur.find((r: any) => String(r.log_date || '').slice(0, 10) === today && !r.out_time)
+          || withDur.find((r: any) => String(r.log_date || '').slice(0, 10) === today) || null,
+      })
+    }
+
+    // 老师/柜台：单个学生一张表（纸本一人一张，20 行）
+    const targetId = String(searchParams.get('studentId') || '').trim()
+    if (targetId) {
+      const rows = await get(
+        `phone_logs/records?perPage=50&sort=-log_date,-created&filter=${encodeURIComponent(
+          `studentId="${pbEsc(targetId)}"`
+        )}`
+      )
+      return NextResponse.json({
+        success: true,
+        studentId: targetId,
+        rows: (rows.items || []).map((r: any) => ({ ...r, duration_min: durationMin(r.in_time, r.out_time) })),
       })
     }
 
@@ -91,7 +122,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       date,
-      rows: rows.items || [],
+      rows: (rows.items || []).map((r: any) => ({ ...r, duration_min: durationMin(r.in_time, r.out_time) })),
       students: students.items || [],
     })
   } catch (e) {
@@ -129,6 +160,9 @@ export async function POST(request: NextRequest) {
       const patch: any = {}
       for (const k of ['in_time', 'out_time', 'remark', 'in_sign', 'out_sign']) {
         if (body[k] !== undefined) patch[k] = String(body[k] ?? '').slice(0, 500)
+      }
+      if (body.purpose !== undefined) {
+        patch.purpose = PURPOSE_VALUES.includes(String(body.purpose)) ? String(body.purpose) : ''
       }
       if (Object.keys(patch).length === 0) return NextResponse.json({ success: false, error: '没有要改的东西' }, { status: 400 })
       patch.recorded_by = `手改：${(gate.session as any).name || (gate.session as any).email || role} ${hm}`
@@ -187,6 +221,9 @@ export async function POST(request: NextRequest) {
       if (!row) payload.remark = String(body.remark || '没记录交手机时间，只记领回')
       payload.out_time = hm
       payload.out_sign = who
+    }
+    if (body.purpose !== undefined) {
+      payload.purpose = PURPOSE_VALUES.includes(String(body.purpose)) ? String(body.purpose) : ''
     }
     if (body.remark) payload.remark = String(body.remark).slice(0, 500)
 

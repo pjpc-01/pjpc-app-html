@@ -5,13 +5,23 @@ import { AlertCircle, Smartphone, Check, Clock } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 
 /**
- * 学生端「手机签到簿」（2026-12-08）
+ * 学生端「学生手机使用记录表 / Student Mobile Usage Log」（2026-12-08）
  *
- * 纸本一栏两个时间两个签名：
- *   Date | Time | Sign | Time | Sign | Remark
- * → 这里按同一个记录结构：交手机（in）、领回（out），签名自动用登录身份，不用手写。
- * 数据走 /api/phone-log，学生只能记自己（服务端用登录学生 id，不看前端传的值）。
+ * 纸本格式（老板给的）：
+ *   No | 日期 Date | 领取时间 Taken At | 归还时间 Returned At | 使用时长 Duration | 使用目的 Purpose(✓) | 备注 Remarks
+ * Purpose 五个：玩 Play / 上网 Internet / 回家 Go Home / 功课 Homework / 找资料 Research
+ *
+ * 学生自己点：交手机（Taken At）→ 领回（Returned At），签名用账号名，
+ * 时长由两个时间算出来，不让人填。数据走 /api/phone-log，学生只能记自己。
  */
+
+const PURPOSE: Array<{ key: string; zh: string; en: string }> = [
+  { key: "play", zh: "玩", en: "Play" },
+  { key: "internet", zh: "上网", en: "Internet" },
+  { key: "go_home", zh: "回家", en: "Go Home" },
+  { key: "homework", zh: "功课", en: "Homework" },
+  { key: "research", zh: "找资料", en: "Research" },
+]
 
 type Row = {
   id: string
@@ -21,6 +31,14 @@ type Row = {
   in_sign?: string
   out_sign?: string
   remark?: string
+  purpose?: string
+  duration_min?: number | null
+}
+
+function dur(min?: number | null) {
+  if (min === null || min === undefined) return "—"
+  const h = Math.floor(min / 60), m = min % 60
+  return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`
 }
 
 export default function MyPhonePage() {
@@ -31,6 +49,7 @@ export default function MyPhonePage() {
   const [busy, setBusy] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  const [purpose, setPurpose] = useState("")
   const [remark, setRemark] = useState("")
   const [flash, setFlash] = useState("")
 
@@ -53,13 +72,20 @@ export default function MyPhonePage() {
 
   useEffect(() => { void load() }, [])
 
+  // 已经选过用途就回填，别让学生重复选
+  useEffect(() => {
+    if (todayRow?.purpose && !purpose) setPurpose(String(todayRow.purpose))
+    if (todayRow?.remark && !remark) setRemark(String(todayRow.remark))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayRow])
+
   async function act(action: "in" | "out") {
     setSaving(true); setFlash(""); setError("")
     try {
       const r = await fetch("/api/phone-log", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, remark: remark || undefined }),
+        body: JSON.stringify({ action, purpose: purpose || undefined, remark: remark || undefined }),
       })
       const d = await r.json()
       if (!d?.success) { setError(String(d?.error || t("没记上，再试一次"))); return }
@@ -77,12 +103,16 @@ export default function MyPhonePage() {
   const inTime = todayRow?.in_time || ""
   const outTime = todayRow?.out_time || ""
   const state: "none" | "in" | "done" = outTime ? "done" : inTime ? "in" : "none"
+  const purposeLabel = (k?: string) => {
+    const p = PURPOSE.find((x) => x.key === String(k || ""))
+    return p ? `${p.zh} ${p.en}` : ""
+  }
 
   return (
     <div className="pb-6">
-      <div className="pt-3 text-[17px] font-semibold text-neutral-900">{t("手机签到簿")}</div>
+      <div className="pt-3 text-[17px] font-semibold text-neutral-900">{t("手机使用记录")}</div>
       <div className="mt-0.5 text-[12px] text-neutral-400">
-        {today || ""} · {t("交手机和领回手机都按这里，签名用你的账号名")}
+        {today || ""} · {t("交手机、领回各点一次，时长自动算")}
       </div>
 
       {error && (
@@ -101,38 +131,47 @@ export default function MyPhonePage() {
         </div>
 
         {state !== "none" && (
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-3 grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-neutral-50 p-2.5">
-              <div className="text-[10.5px] text-neutral-400">{t("交手机")}</div>
-              <div className="mt-0.5 text-[16px] font-semibold tabular-nums text-neutral-900">{inTime || "—"}</div>
-              <div className="text-[10.5px] text-neutral-400">{todayRow?.in_sign || ""}</div>
+              <div className="text-[10.5px] text-neutral-400">{t("领取时间")}</div>
+              <div className="mt-0.5 text-[15px] font-semibold tabular-nums text-neutral-900">{inTime || "—"}</div>
             </div>
             <div className="rounded-xl bg-neutral-50 p-2.5">
-              <div className="text-[10.5px] text-neutral-400">{t("领回")}</div>
-              <div className="mt-0.5 text-[16px] font-semibold tabular-nums text-neutral-900">{outTime || "—"}</div>
-              <div className="text-[10.5px] text-neutral-400">{todayRow?.out_sign || ""}</div>
+              <div className="text-[10.5px] text-neutral-400">{t("归还时间")}</div>
+              <div className="mt-0.5 text-[15px] font-semibold tabular-nums text-neutral-900">{outTime || "—"}</div>
+            </div>
+            <div className="rounded-xl bg-neutral-50 p-2.5">
+              <div className="text-[10.5px] text-neutral-400">{t("使用时长")}</div>
+              <div className="mt-0.5 text-[15px] font-semibold tabular-nums text-neutral-900">
+                {outTime ? dur(todayRow?.duration_min) : "—"}
+              </div>
             </div>
           </div>
         )}
 
         {state !== "done" && (
           <>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {["回家", "没带手机", "要早走"].map((x) => (
+            <div className="mt-3 text-[11.5px] text-neutral-500">{t("使用目的（选一个）")}</div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {PURPOSE.map((p) => (
                 <button
-                  key={x}
+                  key={p.key}
                   type="button"
-                  onClick={() => setRemark(x)}
-                  className={"rounded-full px-2.5 py-1 text-[11.5px] " + (remark === x ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600")}
+                  onClick={() => setPurpose(p.key)}
+                  className={
+                    "rounded-full px-2.5 py-1 text-[11.5px] " +
+                    (purpose === p.key ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600")
+                  }
                 >
-                  {t(x)}
+                  {p.zh} · {p.en}
                 </button>
               ))}
             </div>
+
             <input
               value={remark}
               onChange={(e) => setRemark(e.target.value)}
-              placeholder={t("备注（选填）：放哪一格、手机型号")}
+              placeholder={t("备注 Remarks（选填）")}
               className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-[12.5px] outline-none focus:border-neutral-900"
             />
             <button
@@ -147,10 +186,16 @@ export default function MyPhonePage() {
         )}
 
         {state === "done" && (
-          <div className="mt-3 flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] text-emerald-800">
-            <Check className="h-4 w-4" />
-            {t("交和领都记好了，明天再交时重新点")}
-          </div>
+          <>
+            <div className="mt-3 text-[11.5px] text-neutral-500">
+              {t("使用目的")}{t("：")}{purposeLabel(todayRow?.purpose) || "—"}
+              {todayRow?.remark ? ` · ${todayRow.remark}` : ""}
+            </div>
+            <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] text-emerald-800">
+              <Check className="h-4 w-4" />
+              {t("交和领都记好了，明天再交时重新点")}
+            </div>
+          </>
         )}
 
         {flash && <div className="mt-2 text-center text-[11.5px] text-neutral-500">{flash}</div>}
@@ -167,16 +212,24 @@ export default function MyPhonePage() {
       ) : (
         <div className="mt-1 divide-y divide-neutral-100">
           {rows.map((r) => (
-            <div key={r.id} className="flex items-center gap-3 py-2.5">
-              <div className="w-[70px] shrink-0 text-[11.5px] tabular-nums text-neutral-400">{String(r.log_date || "").slice(0, 10)}</div>
-              <div className="min-w-0 flex-1 text-[12.5px] text-neutral-800">
-                <span className="inline-flex items-center gap-1 tabular-nums">
-                  <Clock className="h-3 w-3 text-neutral-300" />{r.in_time || "—"}
-                </span>
-                <span className="mx-1.5 text-neutral-300">→</span>
-                <span className="tabular-nums">{r.out_time || "—"}</span>
-                {r.remark ? <span className="ml-2 text-[11px] text-neutral-400">{r.remark}</span> : null}
+            <div key={r.id} className="py-2.5">
+              <div className="flex items-center gap-2">
+                <div className="w-[70px] shrink-0 text-[11.5px] tabular-nums text-neutral-400">{String(r.log_date || "").slice(0, 10)}</div>
+                <div className="min-w-0 flex-1 text-[12.5px] text-neutral-800">
+                  <span className="inline-flex items-center gap-1 tabular-nums">
+                    <Clock className="h-3 w-3 text-neutral-300" />{r.in_time || "—"}
+                  </span>
+                  <span className="mx-1.5 text-neutral-300">→</span>
+                  <span className="tabular-nums">{r.out_time || "—"}</span>
+                  {r.out_time ? <span className="ml-1.5 text-[11px] text-neutral-400">{dur(r.duration_min)}</span> : null}
+                </div>
               </div>
+              {(r.purpose || r.remark) && (
+                <div className="mt-0.5 pl-[78px] text-[11px] text-neutral-400">
+                  {purposeLabel(r.purpose)}
+                  {r.remark ? ` · ${r.remark}` : ""}
+                </div>
+              )}
             </div>
           ))}
         </div>
