@@ -165,7 +165,7 @@ export default function PhoneLogsPage() {
   return (
     <PageLayout
       title={t("学生手机使用记录表")}
-      description={t("Student Mobile Usage Log · 领取/归还时间、时长、用途")}
+      description={t("Student Mobile Usage Log")}
       actions={
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => window.print()}>
@@ -254,9 +254,9 @@ export default function PhoneLogsPage() {
             </div>
           </div>
 
-          {/* 表格（跟纸本同列） */}
-          <div className="overflow-x-auto rounded-xl bg-white ring-1 ring-neutral-200/70">
-            <div className="hidden min-w-[860px] grid-cols-[40px_1fr_90px_90px_80px_150px_1fr] gap-2 border-b bg-neutral-50 px-3 py-2 text-[11px] font-medium text-neutral-500 md:grid">
+          {/* 手机：一行一张卡；电脑：纸本表格（2026-12-08 改，手机上不再横向挤七栏） */}
+          <div className="rounded-xl bg-white ring-1 ring-neutral-200/70">
+            <div className="hidden grid-cols-[40px_1fr_90px_90px_80px_150px_1fr] gap-2 border-b bg-neutral-50 px-3 py-2 text-[11px] font-medium text-neutral-500 md:grid">
               <div>No</div>
               <div>{t("学生")}</div>
               <div>{t("领取时间")}</div>
@@ -274,42 +274,79 @@ export default function PhoneLogsPage() {
               <div className="py-10 text-center text-[12.5px] text-neutral-400">{t("这一天还没有人交手机")}</div>
             ) : (
               rows.map((r, i) => (
-                <div
-                  key={r.id}
-                  className="grid min-w-[860px] grid-cols-[30px_1fr] gap-2 border-b px-3 py-2 text-[12.5px] last:border-0 md:grid-cols-[40px_1fr_90px_90px_80px_150px_1fr] md:items-center"
-                >
-                  <div className="text-neutral-400">{i + 1}</div>
-                  <div className="min-w-0">
-                    <div className="truncate font-medium text-neutral-900">{r.student_name || "—"}</div>
-                    <div className="text-[10.5px] text-neutral-400">{String(r.log_date || "").slice(0, 10)} · {r.center || ""}</div>
-                  </div>
-                  <div className="tabular-nums text-neutral-800">{r.in_time || "—"}</div>
-                  <div className="tabular-nums text-neutral-800">{r.out_time || "—"}</div>
-                  <div className="tabular-nums text-neutral-600">{dur(r.duration_min)}</div>
-                  <div className="text-[11.5px] text-neutral-700">{purposeLabel(r.purpose)}</div>
-                  <div className="truncate text-[11.5px] text-neutral-500">{r.remark || ""}</div>
-
-                  {canFix && (
-                    <div className="col-span-2 mt-1 flex flex-wrap items-center gap-1.5 md:col-span-7">
-                      {!r.out_time && (
-                        <Button size="sm" variant="outline" disabled={busyId === r.id + "out_time"} onClick={() => void fix(r.id, "out_time", nowHM())}>
-                          <Check className="mr-1 h-3.5 w-3.5" />{t("记归还")}
-                        </Button>
-                      )}
-                      <input defaultValue={r.in_time || ""} placeholder="HH:MM" onBlur={(e) => { if (e.target.value !== (r.in_time || "")) void fix(r.id, "in_time", e.target.value.trim()) }} className="w-[70px] rounded border px-1.5 py-0.5 text-[11.5px] tabular-nums" />
-                      <input defaultValue={r.out_time || ""} placeholder="HH:MM" onBlur={(e) => { if (e.target.value !== (r.out_time || "")) void fix(r.id, "out_time", e.target.value.trim()) }} className="w-[70px] rounded border px-1.5 py-0.5 text-[11.5px] tabular-nums" />
-                      <select
-                        defaultValue={r.purpose || ""}
-                        onChange={(e) => void fix(r.id, "purpose", e.target.value)}
-                        className="rounded border px-1 py-0.5 text-[11px]"
-                      >
-                        <option value="">{t("使用目的")}</option>
-                        {PURPOSE.map((p) => <option key={p.key} value={p.key}>{p.zh} / {p.en}</option>)}
-                      </select>
-                      <input defaultValue={r.remark || ""} placeholder={t("备注")} onBlur={(e) => { if (e.target.value !== (r.remark || "")) void fix(r.id, "remark", e.target.value.trim()) }} className="min-w-[110px] flex-1 rounded border px-1.5 py-0.5 text-[11.5px]" />
-                      {r.recorded_by ? <span className="text-[10.5px] text-neutral-400">{r.recorded_by}</span> : null}
+                <div key={r.id} className="border-b px-3 py-2.5 last:border-0">
+                  {/* 手机版 */}
+                  <div className="md:hidden">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-[13.5px] font-medium text-neutral-900">{r.student_name || "—"}</div>
+                        <div className="mt-0.5 text-[11px] text-neutral-400">
+                          {dur(r.duration_min)} · {purposeLabel(r.purpose)}
+                        </div>
+                        {r.remark ? <div className="mt-0.5 text-[11px] text-neutral-500">{r.remark}</div> : null}
+                      </div>
+                      <div className="shrink-0 text-right text-[12.5px] tabular-nums text-neutral-800">
+                        <div>{r.in_time || "—"}</div>
+                        <div className="text-neutral-400">→ {r.out_time || "—"}</div>
+                      </div>
                     </div>
-                  )}
+                    {canFix && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {!r.out_time && (
+                          <Button size="sm" variant="outline" disabled={busyId === r.id + "out_time"} onClick={() => void fix(r.id, "out_time", nowHM())}>
+                            <Check className="mr-1 h-3.5 w-3.5" />{t("记归还")}
+                          </Button>
+                        )}
+                        <input defaultValue={r.in_time || ""} placeholder="HH:MM" onBlur={(e) => { if (e.target.value !== (r.in_time || "")) void fix(r.id, "in_time", e.target.value.trim()) }} className="w-[70px] rounded border px-1.5 py-0.5 text-[11.5px] tabular-nums" />
+                        <input defaultValue={r.out_time || ""} placeholder="HH:MM" onBlur={(e) => { if (e.target.value !== (r.out_time || "")) void fix(r.id, "out_time", e.target.value.trim()) }} className="w-[70px] rounded border px-1.5 py-0.5 text-[11.5px] tabular-nums" />
+                        <select
+                          defaultValue={r.purpose || ""}
+                          onChange={(e) => void fix(r.id, "purpose", e.target.value)}
+                          className="rounded border px-1 py-0.5 text-[11px]"
+                        >
+                          <option value="">{t("使用目的")}</option>
+                          {PURPOSE.map((p) => <option key={p.key} value={p.key}>{p.zh} / {p.en}</option>)}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 电脑版：跟纸本同列 */}
+                  <div className="hidden md:block">
+                    <div className="grid grid-cols-[40px_1fr_90px_90px_80px_150px_1fr] items-center gap-2 text-[12.5px]">
+                      <div className="text-neutral-400">{i + 1}</div>
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-neutral-900">{r.student_name || "—"}</div>
+                        <div className="text-[10.5px] text-neutral-400">{String(r.log_date || "").slice(0, 10)} · {r.center || ""}</div>
+                      </div>
+                      <div className="tabular-nums text-neutral-800">{r.in_time || "—"}</div>
+                      <div className="tabular-nums text-neutral-800">{r.out_time || "—"}</div>
+                      <div className="tabular-nums text-neutral-600">{dur(r.duration_min)}</div>
+                      <div className="text-[11.5px] text-neutral-700">{purposeLabel(r.purpose)}</div>
+                      <div className="truncate text-[11.5px] text-neutral-500">{r.remark || ""}</div>
+                    </div>
+                    {canFix && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {!r.out_time && (
+                          <Button size="sm" variant="outline" disabled={busyId === r.id + "out_time"} onClick={() => void fix(r.id, "out_time", nowHM())}>
+                            <Check className="mr-1 h-3.5 w-3.5" />{t("记归还")}
+                          </Button>
+                        )}
+                        <input defaultValue={r.in_time || ""} placeholder="HH:MM" onBlur={(e) => { if (e.target.value !== (r.in_time || "")) void fix(r.id, "in_time", e.target.value.trim()) }} className="w-[70px] rounded border px-1.5 py-0.5 text-[11.5px] tabular-nums" />
+                        <input defaultValue={r.out_time || ""} placeholder="HH:MM" onBlur={(e) => { if (e.target.value !== (r.out_time || "")) void fix(r.id, "out_time", e.target.value.trim()) }} className="w-[70px] rounded border px-1.5 py-0.5 text-[11.5px] tabular-nums" />
+                        <select
+                          defaultValue={r.purpose || ""}
+                          onChange={(e) => void fix(r.id, "purpose", e.target.value)}
+                          className="rounded border px-1 py-0.5 text-[11px]"
+                        >
+                          <option value="">{t("使用目的")}</option>
+                          {PURPOSE.map((p) => <option key={p.key} value={p.key}>{p.zh} / {p.en}</option>)}
+                        </select>
+                        <input defaultValue={r.remark || ""} placeholder={t("备注")} onBlur={(e) => { if (e.target.value !== (r.remark || "")) void fix(r.id, "remark", e.target.value.trim()) }} className="min-w-[110px] flex-1 rounded border px-1.5 py-0.5 text-[11.5px]" />
+                        {r.recorded_by ? <span className="text-[10.5px] text-neutral-400">{r.recorded_by}</span> : null}
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))
             )}

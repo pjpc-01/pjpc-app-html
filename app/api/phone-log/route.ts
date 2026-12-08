@@ -3,7 +3,7 @@ import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { pbEsc } from '@/lib/pb-filter'
-import { isAttendable, isCourseOnly } from '@/lib/enrollment'
+import { isCourseOnly } from '@/lib/enrollment'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
         success: true,
         today,
         // 只上拳课（MMA）的同学不用交手机 —— 学生端据此把按钮藏掉
-        course_only: isCourseOnly(stu) || !isAttendable(stu),
+        course_only: isCourseOnly(stu),
         student_name: String(stu?.name || ''),
         rows: withDur,
         today_row: withDur.find((r: any) => String(r.log_date || '').slice(0, 10) === today && !r.out_time)
@@ -120,12 +120,12 @@ export async function GET(request: NextRequest) {
       )}`
     )
     const students = await get(
-      `students/records?perPage=300&sort=name&fields=id,name,grade,center&filter=${encodeURIComponent(
+      `students/records?perPage=300&sort=name&fields=id,name,student_id,grade,center&filter=${encodeURIComponent(
         `status!="inactive"${center ? ` && center="${pbEsc(center)}"` : ''}`
       )}`
     )
-    // 名单只留在读学生：MMA 拳课班（不用交手机）、明年新生、停课的都去掉
-    const attendable = (students.items || []).filter(isAttendable)
+    // 名单只剔 MMA 拳课班（不用交手机）；「明年新生」会来上假期营/试读，保留
+    const attendable = (students.items || []).filter((s: any) => !isCourseOnly(s))
     return NextResponse.json({
       success: true,
       date,

@@ -12,7 +12,7 @@ import { useLanguage } from "@/contexts/language-context"
 import { useStudentHome } from "@/hooks/useStudentHome"
 import { useMemo } from "react"
 import { formatGrade } from "@/lib/utils"
-import { isAttendable } from "@/lib/enrollment"
+import { isCourseOnly } from "@/lib/enrollment"
 import { Calendar, CalendarDays, BookOpen, Trophy, Target, Megaphone, CalendarCheck, FileText, Award, AlertCircle, Settings, Receipt, Smartphone } from "lucide-react"
 
 const TILES = [
@@ -41,7 +41,7 @@ export default function MyPage() {
   const { data, loading, error, reload } = useStudentHome()
   const [bannerClosed, setBannerClosed] = useState(false)
   // 只上拳课（MMA）的同学不用交手机 → 首页不放「交手机」这一格
-  const tiles = useMemo(() => TILES.filter((x) => x.href !== "/my/phone" || isAttendable(data?.student)), [data?.student])
+  const tiles = useMemo(() => TILES.filter((x) => x.href !== "/my/phone" || !isCourseOnly(data?.student)), [data?.student])
 
   const dismissBanner = async () => {
     setBannerClosed(true)
