@@ -34,7 +34,7 @@ export const CHILD_PERM: Record<string, string> = {
   '/student-reports': 'education.reports', '/student-codex': 'education.codex', '/parent-management': 'education.parents', '/parent-messages': 'education.parent_chat',
   '/homework': 'education.homework', '/grades': 'education.grades',
   '/monthly-tests': 'education.monthly_tests',
-  '/pickup': 'education.pickup', '/daily-logs': 'education.logs',
+  '/pickup': 'education.pickup', '/daily-logs': 'education.logs', '/phone-logs': 'education.phone_logs',
   '/student-leave': 'education.student_leave', // 请假审批独立开关（原来跟学生管理共用，导致有学生列表就能批请假）
   '/teacher-management': 'education.teachers', '/teacher-attendance-reports': 'education.teacher_attendance',
   '/activities': 'education.activities',
