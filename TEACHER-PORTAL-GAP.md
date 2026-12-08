@@ -66,3 +66,16 @@
    **不要**再套带 `transform` 的动画容器 —— 家长端为这个 bug 修了三次。
 2. 所有跨角色读数据都走服务端代取（PB 规则只开给管理员），前端不直连集合。
 3. 一个功能只允许一个出口：PDF 走 `lib/invoice-pdf.ts`，课表走 `lib/timetable-week.ts`，日历走 `lib/calendar-grid.ts`。
+
+## 上班时段排班（助教 / 值班老师）—— 2026-12-07 加
+
+- 问题：排课管理只能排「课程」，assistant 没教书 → 永远排不进 `schedules` → 时薪工时算不出来
+  （`/api/salary/auto-generate` 就是 `hourly_rate × schedules 累计工时`）。
+- 现在：教师排班页右上角多一个「加上班时段」，选老师 + 起止日期 + 每天时段 + 排哪几天 + 跳过公假，
+  批量写没有 `course_id` 的 `schedules` 行（`schedule_type=regular`，备注「上班时段（助教/值班）」）。
+  已存在的「同一天同一时段」会跳过，不会重复插。
+- 接口 `POST /api/schedule/staff-shift`（admin/office_admin）。也支持直接给 `dates: []` 补历史某几天。
+- 实测：THIVIYA 11 月排了 17 天（3/11 08:30–18:30，其余 16 天 12:30–18:30），合计 **106 h**；
+  教师排班页「教师本月教学工时（2026 年 11 月）」第一行就是 THIVIYA 106 h。
+- 还缺一步（要老板给数）：她没有 `teacher_salary_structures` 记录，时薪空白 → 薪资还是算不出来。
+  建一条 `salary_type=hourly` + `hourly_rate` 就能跑。

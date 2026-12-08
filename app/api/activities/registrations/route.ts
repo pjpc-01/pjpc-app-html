@@ -47,6 +47,9 @@ export async function GET(request: NextRequest) {
     parentEmail: r.parent_email || '',
     status: r.status || '',
     note: r.note || '',
+    consent: !!r.consent,
+    parentPhone: r.parent_phone || '',
+    days: Array.isArray(r.days) ? r.days : [],
     created: r.created || '',
     reviewedBy: r.reviewed_by || '',
   }))

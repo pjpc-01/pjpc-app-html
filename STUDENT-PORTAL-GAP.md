@@ -38,25 +38,33 @@
 - [x] **我的出勤**（2026-12-06 已做）：`/my/attendance` + `/api/student/attendance`（学生只能看自己，老师/管理员可带 studentId）。
       按月切换（近 6 个月），显示 In/Out（UTC+8）、缺勤、备注；首页方块与侧栏都加了入口。
       实测：admin 代查有数据的学生 2026-12 → 4 条、present 4；学生账号进页面正常渲染（无记录时走空状态）。
-- [ ] **我的账单（只读）**：学费单、已付、还欠、收据 PDF 下载。复用 `lib/invoice-pdf.ts` 单一出票口（家长端已统一，别再另写一套）。
-- [ ] **我的活动**：看活动 + 自己报名（现在只能家长报）。
-      取决于老板口径：学生自己报名要不要走家长确认。**待定，先只做「看」，不做报名。**
+- [x] **我的账单（只读）**（2026-12-07 已做）：`/my/billing` + `/api/student/billing` + `/api/student/invoice/pdf`。
+      显示还欠总额 / 未付与逾期张数 / 每张票的期数、到期日、总额、已付、状态；点「收据」直接下 PDF。
+      PDF 走 `lib/invoice-pdf.ts` 的 `renderInvoicePdf()` —— 跟后台发票管理、家长端同一个出票口（实测 200、%PDF 327KB）。
+      首页方块与抽屉都加了「账单」入口；`role_permissions` 给 student 补了 `my.billing`。
+      坑：`payments` 表**没有 studentId 字段**，只能按 invoiceId 反查，按学生查会 PB 400。
+- [x] **我的活动**（2026-12-07 已做，只做「看」）：`/my/activities` + `/api/student/activities`。
+      列表显示海报缩略图、日期区间、星期、天数、时间、分类；点开显示完整 description + 相册九宫格。
+      **不做学生自己报名** —— 报名要家长同意签名，走家长端 `/parent/activities/[id]`，两边不各报一条。
 
-- [ ] **（做中）内页版式统一成家长端那套（P0，2026-12-07 盘出来的最大落差）**：
+- [x] **内页版式统一成家长端那套（2026-12-07 做完 13/13）**：
       家长端页面 = 标题写第一行（`text-[17px] font-semibold`）+ 纯列表 + `divide-y`，**不用 Card、不用 PageLayout**（实测 15/15 页为 0）；
       学生端 13/13 页原来全是 `PageLayout` + `<Card>`。
-      **2026-12-07 已改 8 页**（实测每页 Card 查询结果 0）：`/my`、`/my/homework`、`/my/timetable`、`/my/points`、
+      实测每页 Card 查询结果 0：`/my`、`/my/homework`、`/my/timetable`、`/my/points`、
       `/my/notices`、`/my/attendance`、`/my/settings`、`/my/codex`、`/my/contribution`。
-      剩下 4 页还带 Card：`/my/achievements`(7)、`/my/leave`(9)、`/my/reports`(4)、`/my/suggestions`(11)。
 
 ## 四、P1 能自己补
 
-- [ ] **作业能交**（现在 `/my/homework` 只读）：拍照/选文件 → `/api/student/homework/submit`，写 `homework_submissions`。
-      collection 已存在（老师端在用），只缺学生入口 + 接口。
-- [ ] **课表跟家长端同一个口径**：`/my/timetable` 现在自己算一遍，改成用 `lib/timetable-week.ts`（家长端刚抽的），
-      否则两边会出现「家长看到 9 节、学生看到 216 节」。
+- [x] **作业能交**（2026-12-07 已做）：`/api/student/homework/submit`（multipart）+ `/my/homework` 底部面板。
+      文字说明 + 最多 3 个附件（单文件 ≤10MB），写 `homework_submissions`。
+      已交未批可「重交」（同一条 PATCH 覆盖）；老师批了（graded）不许改。
+      实测：交作业 200、附件入库；跨年级作业 403「这份作业不是你们年级的」。测试数据已删。
+      坑：`homework.teacherId` 是必填 relation，脚本建测试作业不带就会 400。
+- [x] **课表跟家长端同一个口径**（2026-12-07 已做）：新 `/api/student/timetable` 复用 `buildWeekSchedule()`，
+      并给 `lib/timetable-week.ts` 加了 `uniqueClasses()`（家长端 route 一起修）。实测两边都是 9 节。
 - [x] **公告未读角标**：`notifications` 有 `read_by_parent`，学生侧没有已读概念，要加字段或复用。
-- [ ] **成就解锁提示**：`/api/student/home` 已经算 `achievements.fresh`，但只有首页一句提示，点不进详情。
+- [x] **成就解锁提示**（2026-12-07 核实已完成）：首页横幅本来就带「去设称号」按钮跳 `/my/achievements`，
+      之前清单写「点不进详情」是错的。
 
 ## 五、要新功能
 
