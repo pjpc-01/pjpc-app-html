@@ -4272,4 +4272,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "今天缺勤": "Absent today",
   "下一节": "Next",
   "常用": "Quick actions",
+  "这个账号还没有绑定教师档案": "This account is not linked to a teacher record",
+  "所以看不到课表、学生和考勤。请管理员到「用户管理 → 绑定档案」给你选一位教师；绑定后刷新即可。": "So timetable, students and attendance are hidden. Ask an admin to link your teacher record under User management → Bind profile, then refresh.",
+  "欢迎回来": "Welcome back",
 }

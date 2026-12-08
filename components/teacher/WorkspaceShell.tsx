@@ -4,14 +4,14 @@ import Link from "next/link"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useCurrentTeacher } from "@/hooks/useCurrentTeacher"
 import { useLanguage } from "@/contexts/language-context"
-import PageLayout from "@/components/layouts/PageLayout"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Info, Users, FileEdit, ClipboardCheck, BookOpen, Calendar } from "lucide-react"
 
 /**
  * 教师各页共用的外壳：处理登录态、教师档案、没绑档案的兜底。
- * 子页面只管写内容，不用每页重复写一遍加载/兜底。
+ *
+ * 2026-12-08 改：不再套 PageLayout（后台味的标题栏 + 卡片），
+ * 因为 /teacher-workspace/* 现在有手机外壳（顶栏 + 底栏），再套一层 PageLayout 就是双层标题。
+ * 版式照家长端：标题写第一行（text-[17px] font-semibold）+ 说明一行，内容直接铺开。
  */
 export default function WorkspaceShell({
   title,
@@ -28,14 +28,13 @@ export default function WorkspaceShell({
 
   if (loading) {
     return (
-      <PageLayout title={title} description={description} userRole="teacher" background="bg-gray-50" backUrl="/teacher-workspace">
-        <div className="flex items-center justify-center py-20">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p className="text-gray-600">{t("加载中...")}</p>
-          </div>
+      <div className="pt-4 space-y-3">
+        <div className="h-7 w-36 animate-pulse rounded-lg bg-neutral-200/60" />
+        <div className="h-4 w-52 animate-pulse rounded bg-neutral-200/40" />
+        <div className="mt-2 space-y-2">
+          {[1, 2, 3].map((i) => <div key={i} className="h-14 animate-pulse rounded-2xl bg-neutral-200/40" />)}
         </div>
-      </PageLayout>
+      </div>
     )
   }
 
@@ -48,56 +47,43 @@ export default function WorkspaceShell({
       { href: "/student-leave", label: t("学生请假"), icon: Calendar },
     ]
     return (
-      <PageLayout title={title} description={description} userRole="teacher" status={t("待绑定档案")} background="bg-gray-50" backUrl="/teacher-workspace">
-        <div className="space-y-6">
-          <Alert>
-            <Info className="h-4 w-4" />
-            <AlertDescription>
-              {t("这个账号还没有绑定教师档案，所以看不到课表、学生和考勤。")}
-              <br />
-              {t("请管理员到「用户管理 → 绑定档案」给你选一位教师；绑定后刷新即可。")}
-              {error ? <span className="block text-xs text-gray-500 mt-1">{error}</span> : null}
-            </AlertDescription>
-          </Alert>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base">{t("我的账号")}</CardTitle>
-              <CardDescription>{user?.email || ""}</CardDescription>
-            </CardHeader>
-            <CardContent className="text-sm space-y-1">
-              <p><span className="text-gray-500">{t("姓名")}: </span>{user?.name || "-"}</p>
-              <p><span className="text-gray-500">{t("角色")}: </span>{t("教师")}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base">{t("可以先用的页面")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                {links.map((l) => (
-                  <Link key={l.href} href={l.href} className="flex items-center gap-2 rounded-lg border p-3 text-sm hover:bg-gray-50">
-                    <l.icon className="h-4 w-4 text-gray-500" />{l.label}
-                  </Link>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+      <div className="pt-3">
+        <div className="text-[17px] font-semibold text-neutral-900">{title}</div>
+        <div className="mt-2 rounded-2xl bg-amber-50 p-3 text-[12.5px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
+          <p className="flex items-center gap-1.5 font-medium"><Info className="h-4 w-4" />{t("这个账号还没有绑定教师档案")}</p>
+          <p className="mt-1 text-amber-800">
+            {t("所以看不到课表、学生和考勤。请管理员到「用户管理 → 绑定档案」给你选一位教师；绑定后刷新即可。")}
+          </p>
+          {error ? <p className="mt-1 text-[11px] text-amber-700">{error}</p> : null}
         </div>
-      </PageLayout>
+
+        <div className="mt-3 text-[13px] font-semibold text-neutral-900">{t("我的账号")}</div>
+        <div className="mt-1 divide-y divide-neutral-100 text-[12.5px]">
+          <div className="flex justify-between py-2"><span className="text-neutral-400">{t("姓名")}</span><span>{user?.name || "-"}</span></div>
+          <div className="flex justify-between py-2"><span className="text-neutral-400">{t("邮箱")}</span><span className="truncate pl-3">{user?.email || "-"}</span></div>
+          <div className="flex justify-between py-2"><span className="text-neutral-400">{t("角色")}</span><span>{t("教师")}</span></div>
+        </div>
+
+        <div className="mt-3 text-[13px] font-semibold text-neutral-900">{t("可以先用的页面")}</div>
+        <div className="mt-1 divide-y divide-neutral-100">
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} className="flex items-center gap-2 py-2.5 text-[13px] text-neutral-800">
+              <l.icon className="h-4 w-4 text-neutral-400" strokeWidth={1.8} />
+              {l.label}
+            </Link>
+          ))}
+        </div>
+      </div>
     )
   }
 
   return (
-    <PageLayout
-      title={title}
-      description={description || `欢迎回来，${teacher.name || ""}`}
-      userRole="teacher"
-      backUrl="/teacher-workspace"
-      status="系统正常"
-      background="bg-gray-50"
-    >
-      {children(teacher)}
-    </PageLayout>
+    <div className="pt-3 pb-4">
+      <div className="text-[17px] font-semibold text-neutral-900">{title}</div>
+      <div className="mt-0.5 text-[12px] text-neutral-400">
+        {description || `${t("欢迎回来")}，${teacher.name || ""}`}
+      </div>
+      <div className="mt-2">{children(teacher)}</div>
+    </div>
   )
 }
