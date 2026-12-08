@@ -52,6 +52,7 @@ export default function MyPhonePage() {
   const [purpose, setPurpose] = useState("")
   const [remark, setRemark] = useState("")
   const [flash, setFlash] = useState("")
+  const [courseOnly, setCourseOnly] = useState(false)
 
   const load = async () => {
     setBusy(true)
@@ -60,6 +61,7 @@ export default function MyPhonePage() {
       const d = await r.json()
       if (!d?.success) { setError(String(d?.error || t("加载失败"))); return }
       setToday(String(d.today || ""))
+      setCourseOnly(Boolean(d.course_only))
       setTodayRow(d.today_row || null)
       setRows(Array.isArray(d.rows) ? d.rows : [])
       setError("")
@@ -121,6 +123,13 @@ export default function MyPhonePage() {
         </div>
       )}
 
+      {/* 只上拳课（MMA）的同学不用交手机 */}
+      {courseOnly ? (
+        <div className="mt-3 rounded-2xl bg-white p-4 text-[12.5px] leading-relaxed text-neutral-600 ring-1 ring-neutral-200/70">
+          {t("你只上拳课（MMA），不用交手机，这一页不用管。")}
+        </div>
+      ) : (
+      <>
       {/* 今天 */}
       <div className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
         <div className="flex items-center gap-2">
@@ -233,6 +242,8 @@ export default function MyPhonePage() {
             </div>
           ))}
         </div>
+      )}
+      </>
       )}
     </div>
   )

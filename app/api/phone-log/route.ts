@@ -3,6 +3,7 @@ import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { pbEsc } from '@/lib/pb-filter'
+import { isAttendable, isCourseOnly } from '@/lib/enrollment'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -76,6 +77,7 @@ export async function GET(request: NextRequest) {
     if (role === 'student') {
       const sid = String((gate.session as any).studentId || '')
       if (!sid) return NextResponse.json({ success: false, error: '这个账号还没绑定学生资料' }, { status: 403 })
+      const stu = await get(`students/records/${encodeURIComponent(sid)}`)
       const rows = await get(
         `phone_logs/records?perPage=30&sort=-log_date&filter=${encodeURIComponent(`studentId="${pbEsc(sid)}"`)}`
       )
@@ -84,6 +86,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         success: true,
         today,
+        // 只上拳课（MMA）的同学不用交手机 —— 学生端据此把按钮藏掉
+        course_only: isCourseOnly(stu) || !isAttendable(stu),
+        student_name: String(stu?.name || ''),
         rows: withDur,
         today_row: withDur.find((r: any) => String(r.log_date || '').slice(0, 10) === today && !r.out_time)
           || withDur.find((r: any) => String(r.log_date || '').slice(0, 10) === today) || null,
@@ -119,11 +124,14 @@ export async function GET(request: NextRequest) {
         `status!="inactive"${center ? ` && center="${pbEsc(center)}"` : ''}`
       )}`
     )
+    // 名单只留在读学生：MMA 拳课班（不用交手机）、明年新生、停课的都去掉
+    const attendable = (students.items || []).filter(isAttendable)
     return NextResponse.json({
       success: true,
       date,
       rows: (rows.items || []).map((r: any) => ({ ...r, duration_min: durationMin(r.in_time, r.out_time) })),
-      students: students.items || [],
+      students: attendable,
+      skipped: (students.items || []).length - attendable.length,
     })
   } catch (e) {
     return NextResponse.json({ success: false, error: e instanceof Error ? e.message : '查询失败' }, { status: 500 })

@@ -4342,4 +4342,5 @@ export const ZH_TO_EN: Record<string, string> = {
   "选一个学生看他的记录": "Pick a student to see their log",
   "这个学生还没有记录": "This student has no records yet",
   "先切到有记录的日期，再点「今天」回到今天": "Use the date arrows to browse; press Today to come back",
+  "你只上拳课（MMA），不用交手机，这一页不用管。": "You only take the boxing (MMA) class — no phone to hand in, you can ignore this page.",
 }
