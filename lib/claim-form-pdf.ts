@@ -7,6 +7,7 @@ export const CLAIM_STATUS_TEXT: Record<string, string> = {
   submitted: '待审批 Submitted',
   supervisor_approved: '主管已批（待财务）',
   finance_approved: '已批可发 Approved',
+  paid: '已发 Disbursed',
   rejected: '已驳回 Rejected',
 }
 

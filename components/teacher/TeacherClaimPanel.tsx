@@ -24,6 +24,7 @@ const STATUS_LABEL: Record<string, string> = {
   submitted: "待审批",
   supervisor_approved: "已批准",
   finance_approved: "已批准",
+  paid: "已发",
   rejected: "已驳回",
 }
 
@@ -32,6 +33,7 @@ const STATUS_STYLE: Record<string, string> = {
   submitted: "bg-amber-100 text-amber-700",
   supervisor_approved: "bg-green-100 text-green-700",
   finance_approved: "bg-green-100 text-green-700",
+  paid: "bg-emerald-200 text-emerald-900",
   rejected: "bg-red-100 text-red-700",
 }
 
