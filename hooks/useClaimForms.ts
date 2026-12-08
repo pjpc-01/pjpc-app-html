@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { fetchSecureData, createRecord, updateRecord, deleteRecord } from '@/lib/secure-api-client'
 
-export type ClaimStatus = 'draft' | 'submitted' | 'supervisor_approved' | 'finance_approved' | 'rejected'
+export type ClaimStatus = 'draft' | 'submitted' | 'supervisor_approved' | 'finance_approved' | 'paid' | 'rejected'
 
 export interface ClaimItem {
   no?: string
@@ -40,6 +40,7 @@ export const CLAIM_STATUS_LABEL: Record<ClaimStatus, string> = {
   submitted: '待审批（已提交）',
   supervisor_approved: '主管已批（待财务）',
   finance_approved: '已批可发',
+  paid: '已发',
   rejected: '已驳回',
 }
 

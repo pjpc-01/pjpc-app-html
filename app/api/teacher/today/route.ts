@@ -87,7 +87,17 @@ export async function GET(request: NextRequest) {
       }))
       .sort((a: any, b: any) => a.start_time.localeCompare(b.start_time))
 
-    const nextClass = todayClasses.find((c: any) => c.end_time > nowHM) || null
+    // 同课同时段会同时来自「每周模板行」和「真实日期行」→ 老师手机上看到一节重复两次。
+    // 按 课程|开始|结束|教室 去重（跟学生端 timetable 的 uniqueClasses 同一口径）。
+    const todaySeen = new Set<string>()
+    const dedupToday = todayClasses.filter((c: any) => {
+      const k = `${c.course}|${c.start_time}|${c.end_time}|${c.room}`
+      if (todaySeen.has(k)) return false
+      todaySeen.add(k)
+      return true
+    })
+
+    const nextClass = dedupToday.find((c: any) => c.end_time > nowHM) || null
 
     // 3) 待批作业
     const pendingSubs = (subs.items || []).filter((x: any) => x.status === 'submitted')
@@ -112,7 +122,7 @@ export async function GET(request: NextRequest) {
         date: today,
         weekday: dayName,
         weekday_zh: DAY_ZH[dayName] || '',
-        classes: todayClasses,
+        classes: dedupToday,
         next: nextClass,
         total_start: todayClasses[0]?.start_time || '',
       },

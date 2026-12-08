@@ -23,6 +23,7 @@ const STATUS_COLOR: Record<string, string> = {
   submitted: "bg-amber-100 text-amber-700",
   supervisor_approved: "bg-blue-100 text-blue-700",
   finance_approved: "bg-green-100 text-green-700",
+  paid: "bg-emerald-200 text-emerald-900",
   rejected: "bg-red-100 text-red-700",
 }
 
@@ -148,6 +149,14 @@ export default function ClaimFormPage() {
     w.document.close()
     w.focus()
     setTimeout(() => w.print(), 300)
+  }
+  /** 已发：只改状态，不覆盖财务批注 */
+  const doMarkPaid = async () => {
+    if (!view) return
+    try {
+      const rec: any = await update(view.id, { status: "paid" } as any)
+      setView({ ...(rec || view), status: "paid" })
+    } catch (e: any) { alert(t("操作失败") + ": " + (e?.message || e)) }
   }
   const doApprove = async (status: ClaimStatus, role2: "supervisor" | "finance") => {
     if (!view) return
@@ -368,6 +377,7 @@ export default function ClaimFormPage() {
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" className="text-blue-700" onClick={() => doApprove("supervisor_approved", "supervisor")}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />{t("主管批准")}</Button>
                 <Button size="sm" variant="outline" className="text-green-700" onClick={() => doApprove("finance_approved", "finance")}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />{t("财务批准")}</Button>
+                <Button size="sm" variant="outline" className="text-emerald-700" onClick={doMarkPaid}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />{t("标记已发")}</Button>
                 <Button size="sm" variant="outline" className="text-red-600" onClick={() => doApprove("rejected", view.status === "submitted" ? "supervisor" : "finance")}><XCircle className="h-3.5 w-3.5 mr-1" />{t("驳回")}</Button>
               </div>
             </div>

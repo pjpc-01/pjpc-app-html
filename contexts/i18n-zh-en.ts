@@ -3955,6 +3955,8 @@ export const ZH_TO_EN: Record<string, string> = {
   "收据照片 / PDF（最多 10 个，单个 ≤50MB）": "Receipt photos / PDF (max 10, 50MB each)",
   "上传中…": "Uploading…",
   "PDF 转图中…": "Converting PDF…",
+  "标记已发": "Mark as disbursed",
+  "已发": "Disbursed",
   "接送日期": "Pickup Date",
   "接送时间": "Pickup Time",
   "接送日历": "Pickup Calendar",
@@ -4265,4 +4267,9 @@ export const ZH_TO_EN: Record<string, string> = {
   "已排过的同一天同一时段会跳过": "Existing shifts on the same day and time are skipped",
   "排班中": "Saving",
   "生成排班": "Create shifts",
+  "工作台": "Workbench",
+  "今天课": "Classes today",
+  "今天缺勤": "Absent today",
+  "下一节": "Next",
+  "常用": "Quick actions",
 }

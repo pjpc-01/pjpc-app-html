@@ -25,20 +25,27 @@
 
 ## 二、P0 手机壳（最影响日常使用）
 
-- [ ] **老师端独立外壳 + 底栏**：工作台 / 学生 / 日志 / 积分，四项常驻（跟家长端同一套 flex 外壳，别用 transform/fixed 混搭）。
-- [ ] **顶栏**：LOGO + 铃铛（今天有没有课、积分待审）+ 头像开侧栏。
-- [ ] **`/teacher-workspace` 概览改成大卡片**：今天几节课、几个学生、待写日志、待审积分。
-      现在是十几个小组件堆在一起，手机上要滑很久。
+- [x] **老师端独立外壳 + 底栏**（2026-12-08 已做）：`app/teacher-workspace/layout.tsx`。
+      `h-[100dvh] flex-col`、header/main/nav 三段 shrink-0、底栏四项（工作台 / 学生 / 日志 / 积分），
+      `DashboardLayout` 加 `isTeacherPortal` 让 `/teacher-workspace*` 不套后台侧栏（家长端、学生端同一处理）。
+      实测 390×844：底栏 bottom = 844 = innerHeight，无横向溢出。
+- [x] **顶栏**（2026-12-08 已做）：PJPC + 温馨小屋、铃铛（待批作业数作为角标）、头像开抽屉
+      （抽屉：我的出勤 / 请假 / 活动照片 / 家长消息 / 报销单 / 设置 / 退出登录）。
+- [x] **`/teacher-workspace` 概览改成大卡片**（2026-12-08 已做）：三块数字（今天课 / 待批作业 / 今天缺勤）
+      + 下一节黑条 + 今天课表 + 六个快捷入口 + 我的学生 + 公告，一屏看完；数据仍走 `/api/teacher/today`。
+      顺带修「同课同时段显示两次」（每周模板行 + 真实日期行）：在接口里按 课程|开始|结束|教室 去重。
 
 ## 三、P0 缺的入口（功能都在，入口不在老师手边）
 
 - [x] **教师工作台快速操作加了三个入口**（2026-12-06）：每日日志 `/daily-logs`、活动照片 `/activities`、家长消息 `/parent-messages`。
       仍待做的是「概览里显示今天日志写了没」那块（点了才知道今天空着）。
-- [ ] ⛔ **三个入口现在是死链（2026-12-07 查出来，最该先修）**：`role_permissions` 里 teacher 只有 25 个权限，
+- [x] ⛔→✅ **三个入口死链已修（2026-12-08）**：给 teacher 补了 `education.logs`、`education.activities`、
+      `education.parent_chat`（22 → 25 个权限）。实测老师账号点「每日日志」`/daily-logs`、活动照片、家长消息都能进。
+      原记录：`role_permissions` 里 teacher 只有 25 个权限，
       **没有 `education.logs`（每日日志）、`education.activities`（活动照片）、`education.parent_chat`（家长消息）**，
       而 `lib/perm-keys.ts` 正是按这三个 key 白名单控页 → 老师点进去会被隐藏/挡回。
       要么给 teacher 补这三个权限，要么把这三个入口撤掉；不能留着点不动。
-- [ ] **活动相册上传**：`/activities` 已有「相册」（一次几十张），入口在（见上），但权限缺 `education.activities`，先补权限才算通。
+- [x] **活动相册上传**（2026-12-08）：权限 `education.activities` 已补，老师现在能进 `/activities` 传相册。
 - [ ] **家长沟通**：`teachers.parentChatEnabled` 是逐人开关，页面 `/parent-messages` 是后台桌面版；
       老师手机上还缺一个会话页（要等老师端外壳先做，否则又是一套侧栏）。
 - [ ] **我的学生**卡片要有「今天没来 / 没写日志 / 积分异常」三个快捷筛选。

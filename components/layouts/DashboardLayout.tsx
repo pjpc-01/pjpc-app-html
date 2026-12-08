@@ -83,6 +83,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   // 幻灯片（全屏覆盖层）不能包 ThemeRouteTransition：那层 transform 会给 position:fixed
   // 造新包含块，覆盖层于是按整页高度（实测 2870px）而不是 1080 视口计算，
   // 海报被推到屏幕外，看起来就是「一片灰」。
+  // 老师端也有自己的手机外壳（2026-12-08）：底栏四项 + 顶栏，不能再套后台侧边栏
+  const isTeacherPortal = p === "/teacher-workspace" || p.startsWith("/teacher-workspace/")
   const isFullscreenRoute = p === "/dashboard/slideshow"
   const isPublic = PUBLIC_PATHS.some((x) => p === x || p.startsWith(x + "/"))
 
@@ -116,7 +118,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           children
         ) : !sessionReady ? (
           <LoadingShell />
-        ) : isParentPortal || isStudentPortal ? (
+        ) : isParentPortal || isStudentPortal || isTeacherPortal ? (
           // 家长门户不要包 ThemeRouteTransition：
           // 那层动画带 transform（translateY + scale），会给 fixed/100dvh 造出新的包含块，
           // 底栏因此被顶下去 6-8px，要滑一下才看得到（2026-12-07 老板为这事骂过三次）。
