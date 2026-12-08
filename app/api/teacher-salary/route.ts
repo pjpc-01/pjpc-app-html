@@ -247,6 +247,11 @@ export async function POST(request: NextRequest) {
 
       // 创建薪资记录
       const grossSalary = data.gross_salary || 0
+      // 时薪/佣金、或勾了「不缴法定」→ 雇主缴纳一律 0。
+      // 前端本来就按这个规则算好传过来（时薪是 0），这里别再拿 13% 盖掉它。
+      const isHourly = data.salary_type === 'hourly' || data.salary_type === 'commission'
+      const statEmployer = !isHourly && !data.no_statutory
+      const pick = (sent: any, fallback: number) => (statEmployer ? (typeof sent === 'number' ? sent : fallback) : 0)
       const salaryRecord: any = {
         teacher_id: data.teacher_id,
         salary_period: data.salary_period,
@@ -269,9 +274,10 @@ export async function POST(request: NextRequest) {
         net_salary: data.net_salary,
         bonus: data.bonus || 0,
         commission: data.commission || 0,
-        epf_employer: grossSalary * (data.epf_employer_rate || 0.13),
-        socso_employer: getSocsoEmployer(grossSalary),
-        eis_employer: getEisContribution(grossSalary),
+        salary_type: data.salary_type || 'monthly',
+        epf_employer: pick(data.epf_employer, grossSalary * (data.epf_employer_rate || 0.13)),
+        socso_employer: pick(data.socso_employer, getSocsoEmployer(grossSalary)),
+        eis_employer: pick(data.eis_employer, getEisContribution(grossSalary)),
         bank_reference: payslipNo,
         status: 'paid',
         notes: data.notes,

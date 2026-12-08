@@ -31,7 +31,7 @@ async function pbGet(auth: string, collection: string, query: Record<string, str
   return res.json()
 }
 
-async function renderPdf(recordId: string, teacherId: string, year: number, month: number): Promise<{ pdf: Buffer; name: string }> {
+async function renderPdf(recordId: string, teacherId: string, year: number, month: number): Promise<{ pdf: Buffer; name: string; html: string }> {
   const raw = await getAdminToken()
   // pbFetchRaw 自己会加 Bearer 前缀，只传裸 token
   const auth = raw
@@ -85,7 +85,7 @@ async function renderPdf(recordId: string, teacherId: string, year: number, mont
 
   const who = String(teacher.name || record.teacher_id || record.id).replace(/[^\w\u4e00-\u9fa5-]+/g, '_')
   const pdfBuffer = await renderHtmlToPdf(html, { settleMs: 250 })
-  return { pdf: pdfBuffer, name: `Payslip_${who}_${record.year}-${String(record.month).padStart(2, '0')}.pdf` }
+  return { pdf: pdfBuffer, name: `Payslip_${who}_${record.year}-${String(record.month).padStart(2, '0')}.pdf`, html }
 }
 
 function isAgent(req: NextRequest): boolean {
@@ -107,7 +107,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'recordId 或 teacherId 必填' }, { status: 400 })
   }
   try {
-    return pdfResponseFrom(await renderPdf(recordId, teacherId, year, month))
+    const out = await renderPdf(recordId, teacherId, year, month)
+    // ?format=html 给脚本/验收用：看的就是出 PDF 的同一份排版
+    if (sp.get('format') === 'html') {
+      return new NextResponse(out.html, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+    }
+    return pdfResponseFrom(out)
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }
