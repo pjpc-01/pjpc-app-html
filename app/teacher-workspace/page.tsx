@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   AlertCircle, BookOpen, CalendarCheck, ChevronRight, FileEdit, Megaphone,
-  MessageSquare, Users, Wallet, Clock,
+  MessageSquare, Users, Wallet, Clock, Trophy, BookMarked,
 } from "lucide-react"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
@@ -31,10 +31,12 @@ type Today = {
 
 const QUICK = [
   { href: "/daily-logs", label: "每日日志", icon: FileEdit },
+  { href: "/teacher-workspace/grades", label: "月测成绩", icon: Trophy },
+  { href: "/homework", label: "作业", icon: BookOpen },
   { href: "/activities", label: "活动照片", icon: Megaphone },
   { href: "/parent-messages", label: "家长消息", icon: MessageSquare },
   { href: "/teacher-workspace/attendance", label: "我的出勤", icon: CalendarCheck },
-  { href: "/teacher-workspace/leave", label: "请假", icon: BookOpen },
+  { href: "/teacher-workspace/leave", label: "请假", icon: BookMarked },
   { href: "/teacher-workspace/claim", label: "报销单", icon: Wallet },
 ]
 
@@ -162,7 +164,7 @@ export default function TeacherWorkspaceHome() {
 
       {/* 快捷入口 */}
       <div className="mt-4 text-[13.5px] font-semibold text-neutral-900">{t("常用")}</div>
-      <div className="mt-1.5 grid grid-cols-3 gap-2">
+      <div className="mt-1.5 grid grid-cols-4 gap-2">
         {QUICK.map((q) => {
           const Icon = q.icon
           return (

@@ -10,13 +10,16 @@ import { useState } from "react"
 import Link from "next/link"
 import { useLanguage } from "@/contexts/language-context"
 import { useStudentHome } from "@/hooks/useStudentHome"
+import { useMemo } from "react"
 import { formatGrade } from "@/lib/utils"
-import { Calendar, CalendarDays, BookOpen, Trophy, Target, Megaphone, CalendarCheck, FileText, Award, AlertCircle, Settings, Receipt } from "lucide-react"
+import { isCourseOnly } from "@/lib/enrollment"
+import { Calendar, CalendarDays, BookOpen, Trophy, Target, Megaphone, CalendarCheck, FileText, Award, AlertCircle, Settings, Receipt, Smartphone } from "lucide-react"
 
 const TILES = [
   { href: "/my/attendance", label: "出勤", icon: CalendarCheck },
   { href: "/my/codex", label: "学情", icon: Target },
   { href: "/my/notices", label: "公告", icon: Megaphone },
+  { href: "/my/phone", label: "交手机", icon: Smartphone },
   { href: "/my/leave", label: "请假", icon: CalendarCheck },
   { href: "/my/reports", label: "报告", icon: FileText },
   { href: "/my/billing", label: "账单", icon: Receipt },
@@ -37,6 +40,8 @@ export default function MyPage() {
   const { t } = useLanguage()
   const { data, loading, error, reload } = useStudentHome()
   const [bannerClosed, setBannerClosed] = useState(false)
+  // 只上拳课（MMA）的同学不用交手机 → 首页不放「交手机」这一格
+  const tiles = useMemo(() => TILES.filter((x) => x.href !== "/my/phone" || !isCourseOnly(data?.student)), [data?.student])
 
   const dismissBanner = async () => {
     setBannerClosed(true)
@@ -119,7 +124,7 @@ export default function MyPage() {
       </div>
 
       <div className="mt-4 grid grid-cols-3 gap-2.5">
-        {TILES.map((x) => {
+        {tiles.map((x) => {
           const Icon = x.icon
           return (
             <Link

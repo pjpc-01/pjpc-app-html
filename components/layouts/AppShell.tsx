@@ -46,6 +46,7 @@ import {
   Target,
   UserRound,
   MessageSquarePlus,
+  Smartphone,
 } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
@@ -156,6 +157,7 @@ const EDU_STUDENTS_GROUP: NavItem[] = [
   { label: "学生报告", href: "/student-reports", icon: FileText },
   { label: "学生图鉴", href: "/student-codex", icon: Target },
   { label: "学生请假", href: "/student-leave", icon: CalendarCheck },
+  { label: "手机签到簿", href: "/phone-logs", icon: Smartphone },
   { label: "每日日志", href: "/daily-logs", icon: FileEdit },
 ]
 
@@ -338,6 +340,7 @@ const ROLE_CONFIGS: Record<string, RoleConfig> = {
               { label: "学生列表", href: "/student-management", icon: Users },
               { label: "学生报告", href: "/student-reports", icon: FileText },
               { label: "学生请假", href: "/student-leave", icon: CalendarCheck },
+              { label: "手机签到簿", href: "/phone-logs", icon: Smartphone },
               { label: "每日日志", href: "/daily-logs", icon: FileEdit },
             ],
           },
@@ -853,6 +856,7 @@ export default function AppShell({
     "/student-codex": { label: t("学生图鉴"), parent: t("教务") },
     "/student-report": { label: t("报告详情"), parent: t("教务") },
     "/daily-logs": { label: t("每日日志"), parent: t("教务") },
+    "/phone-logs": { label: t("手机签到簿"), parent: t("学生") },
     "/grades": { label: t("成绩管理"), parent: t("教务") },
     "/pickup": { label: t("接送管理"), parent: t("教务") },
     "/student-leave": { label: t("学生请假"), parent: t("教务") },
