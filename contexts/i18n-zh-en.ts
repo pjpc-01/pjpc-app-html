@@ -4347,4 +4347,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "今天没课，看最近一天": "No classes today — showing the next teaching day",
   "接下来两周还没有排课": "No classes scheduled in the next two weeks",
   "跟课程管理里的各年级课表同一份": "Same table as Course Management › Grade timetable",
+  "显示哪一份：": "Show which:",
+  "小学 Standard 1–6": "Primary Standard 1–6",
+  "中学 Form 1–3": "Secondary Form 1–3",
 }

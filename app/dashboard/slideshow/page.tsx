@@ -96,33 +96,20 @@ function normalizeWidgets(list: WidgetConfig[]): WidgetConfig[] {
 /** 课堂时间表（2026-12-09）
  *  直接放「课程管理 → 各年级课表」那张海报版式的表（同一份组件，改一次两边都改），
  *  不再自己排一份今日清单 —— 老板要的就是那张图。 */
-function ClassTimetableWidget() {
+/** 课堂时间表：小学（Standard 1-6）或中学（Form 1-3）二选一，在设置里开关。
+ *  两张一起放会被缩到看不清，所以不做轮播，按 w.settings.group 定死一版。 */
+function ClassTimetableWidget({ group = "primary" }: { group?: "primary" | "secondary" }) {
   const { t } = useLanguage()
-  // 小学（Standard 1-6）和中学（Form 1-3）分开两张海报，大屏上轮流放，
-  // 各占一屏 —— 合在一起九张表会被缩到看不清。
-  const [phase, setPhase] = useState<0 | 1>(0)
-  useEffect(() => {
-    const id = setInterval(() => setPhase(p => (p === 0 ? 1 : 0)), 12000)
-    return () => clearInterval(id)
-  }, [])
-  const tab = (active: boolean) =>
-    `rounded-md px-2.5 py-1 text-[12px] font-medium ${active ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-500"}`
   return (
     <div className="flex h-full w-full flex-col">
       <div className="mb-2 flex items-center justify-between px-1">
         <p className="text-lg font-bold text-gray-800">{t("课堂时间表")}</p>
-        <div className="flex items-center gap-1.5">
-          <span className={tab(phase === 0)}>{t("小学")} Standard 1–6</span>
-          <span className={tab(phase === 1)}>{t("中学")} Form 1–3</span>
-        </div>
+        <span className="rounded-md bg-neutral-100 px-2.5 py-1 text-[12px] font-medium text-neutral-600">
+          {group === "secondary" ? `${t("中学")} Form 1–3` : `${t("小学")} Standard 1–6`}
+        </span>
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div className={`absolute inset-0 flex flex-col ${phase === 0 ? "" : "invisible"}`}>
-          <GradeTimetableGrid bare group="primary" />
-        </div>
-        <div className={`absolute inset-0 flex flex-col ${phase === 1 ? "" : "invisible"}`}>
-          <GradeTimetableGrid bare group="secondary" />
-        </div>
+        <GradeTimetableGrid bare group={group} />
       </div>
     </div>
   )
@@ -727,7 +714,7 @@ function SlideshowOverlay({
           />
         )
       case "activityCalendar": return <ActivityCalendarWidget />
-      case "classTimetable": return <ClassTimetableWidget />
+      case "classTimetable": return <ClassTimetableWidget group={w.settings.group === "secondary" ? "secondary" : "primary"} />
       case "birthdays": return <BirthdayWidget students={centerStudents} />
       case "events": return <EventsWidget
         events={events.length > 0 ? events : (eventsByWidget[w.id] || w.settings.events || [])} />
@@ -839,16 +826,33 @@ function DashboardContent() {
         // 于是 PU1/BATU14 里开着的「本月活动与假期」「课堂时间表」在全部模式就消失。
         // 现在把两个分行的存档并起来（按第一份的顺序，缺的类型补在后面）。
         if (key === "all") {
+          // 这个集合没有 created/updated 字段（sort=-updated 会 400），按返回顺序取
           const res = await fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records?perPage=20`)
           const data = await res.json()
           const recs = (data?.items || []).filter((r: any) => Array.isArray(r.widgets) && r.widgets.length > 0)
+          // 「全部」自己也有存档（在里面点过开关就会生成），有就用它，没有才并分行
+          const own = (data?.items || []).find((r: any) => String(r.center || "").toLowerCase() === "all" && Array.isArray(r.widgets) && r.widgets.length > 0)
+          if (own) {
+            setWidgets(normalizeWidgets(own.widgets))
+            setEventsByWidget(own.events || {})
+            setAnnouncementsByWidget(own.announcements || {})
+            setWidgetRecordId(own.id)
+            return
+          }
           if (recs.length > 0) {
             const merged: WidgetConfig[] = []
             for (const r of recs) {
+              // 这条记录自己有没有这个组件（normalize 会给缺的补一份，
+              // 补出来的没有设置，别拿它盖掉别人真设置过的「小学/中学」）
+              const rawTypes = new Set((r.widgets || []).map((x: any) => x.type))
               for (const w of normalizeWidgets(r.widgets)) {
                 const dup = merged.find(x => x.type === w.type)
                 if (!dup) merged.push({ ...w, settings: { ...(w.settings || {}) } })
-                else if (w.enabled) dup.enabled = true
+                else if (rawTypes.has(w.type)) {
+                  // 最近改过的那条（sort=-updated）优先
+                  if (w.enabled) dup.enabled = true
+                  dup.settings = { ...(w.settings || {}) }
+                }
               }
             }
             setWidgets(merged)
@@ -859,7 +863,9 @@ function DashboardContent() {
           }
         }
         // try fetch existing per-center record
-        const res = await fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records?filter=${encodeURIComponent(`center="${pbEsc(key)}"`)}&perPage=5&sort=-updated`)
+        // 这个集合没有 created/updated 字段，带 sort=-updated 会 400 →
+        // data.items 空的 → 悄悄掉进 localStorage 老存档，把「小学/中学」这类设置全丢了
+        const res = await fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records?filter=${encodeURIComponent(`center="${pbEsc(key)}"`)}&perPage=5`)
         const data = await res.json()
         // 空 widgets 的存档当没有（曾经留下一条 center 空、widgets 空的记录，会把整盘打回默认）
         const rec = (data?.items || []).find((r: any) => Array.isArray(r.widgets) && r.widgets.length > 0)
@@ -905,24 +911,27 @@ function DashboardContent() {
     setWidgets(w)
     setEventsByWidget(e)
     setAnnouncementsByWidget(a)
-    // 同步到 PocketBase
+    // 同步到 PocketBase：先按 center 找现有那条再 PATCH。
+    // 以前只认 state 里的 widgetRecordId，刷新后拿不到就一路 POST，
+    // 结果同一个分行攒出三四条记录（「全部」模式还会把它们并起来）。
     const payload = JSON.stringify({ center: key, widgets: w, events: e, announcements: a })
-    if (widgetRecordId) {
-      fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records/${widgetRecordId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-      }).catch(err => console.error('保存 widget 失败', err))
-    } else {
-      fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-      })
-        .then(r => r.json())
-        .then(d => { if (d?.id) setWidgetRecordId(d.id) })
-        .catch(err => console.error('创建 widget 失败', err))
-    }
+    ;(async () => {
+      try {
+        const base = `/api/pocketbase-proxy/api/collections/dashboard_widgets/records`
+        const found = await fetch(`${base}?filter=${encodeURIComponent(`center="${key}"`)}&perPage=1`)
+          .then(r => r.json()).catch(() => null)
+        const existingId = found?.items?.[0]?.id || widgetRecordId
+        if (existingId) {
+          await fetch(`${base}/${existingId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: payload })
+          setWidgetRecordId(existingId)
+        } else {
+          const created = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }).then(r => r.json())
+          if (created?.id) setWidgetRecordId(created.id)
+        }
+      } catch (err) {
+        console.error('保存 widget 失败', err)
+      }
+    })()
   }, [selectedCenter, widgetRecordId])
 
   // Fetch centers
@@ -1077,7 +1086,7 @@ function DashboardContent() {
       case "activityCalendar":
         return <ActivityCalendarWidget />
       case "classTimetable":
-        return <ClassTimetableWidget />
+        return <ClassTimetableWidget group={w.settings.group === "secondary" ? "secondary" : "primary"} />
       case "birthdays":
         return <BirthdayWidget students={centerStudents} />
       case "events":
@@ -1225,6 +1234,18 @@ function DashboardContent() {
                   </div>
                   {/* Widget content */}
                   <CardContent className="p-4">
+                    {editMode && w.type === "classTimetable" && (
+                      <div className="flex items-center gap-2 mb-3">
+                        <span className="text-[10px] text-gray-400">{t("显示哪一份：")}</span>
+                        {([["primary", "小学 Standard 1–6"], ["secondary", "中学 Form 1–3"]] as const).map(([v, label]) => (
+                          <button key={v}
+                            onClick={() => updateWidgetSetting(w.id, "group", v)}
+                            className={`text-[10px] px-2 py-0.5 rounded ${(w.settings.group || "primary") === v ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-500"}`}>
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {editMode && w.type === "leaderboard" && (
                       <div className="flex items-center gap-2 mb-3">
                         <span className="text-[10px] text-gray-400">{t("显示数量：")}</span>

@@ -268,13 +268,18 @@ export default function GradeTimetableGrid({ bare = false, group: groupProp }: {
   // 大屏：只留海报表，平均分配到两栏（不按早上/下午分 —— 全部课都在上午时
   // 一栏塞六张、另一栏空着，整版会被缩到看不清），再自动放大铺满整屏。
   if (bare) {
-    const perCol = Math.ceil(grades.length / 2)
-    const columns = [grades.slice(0, perCol), grades.slice(perCol)]
+    // 三张以内竖排一栏（中学就三张，竖排才放大得起来），
+    // 六张才分两栏；再按可用高度自动放大铺满。
+    const cols = grades.length <= 3 ? 1 : 2
+    // 单栏时表拉宽（466 太窄，右边会留一大条白）
+    const colW = cols === 1 ? 900 : 466
+    const perCol = Math.ceil(grades.length / cols)
+    const columns = Array.from({ length: cols }, (_, i) => grades.slice(i * perCol, (i + 1) * perCol))
     return (
       <AutoFit>
-        <div className="flex gap-4" style={{ width: 948 }}>
+        <div className="flex gap-4" style={{ width: cols * colW + (cols - 1) * 16 }}>
           {columns.map((list, ci) => (
-            <div key={ci} className="flex flex-col gap-2" style={{ width: 466 }}>
+            <div key={ci} className="flex flex-col gap-2" style={{ width: colW }}>
               {list.map(g => renderGrade(g))}
             </div>
           ))}
