@@ -84,14 +84,14 @@ function shortTeacher(name: string): string {
  * bare：放进大屏幻灯片用 —— 去掉 Card 外壳和工具栏（分组/月份/打印），
  * 只留海报版式的两张表，并自动缩放铺满整屏。
  */
-export default function GradeTimetableGrid({ bare = false }: { bare?: boolean }) {
+export default function GradeTimetableGrid({ bare = false, group: groupProp }: { bare?: boolean; group?: "primary" | "secondary" | "all" }) {
   const { t } = useLanguage()
   const [slots, setSlots] = useState<Slot[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   // 默认只看小学（Standard 1-6）—— 纸质海报就是这六张；中学另有一份
   // 大屏跟纸质海报一样：一屏放小学那六张（中学那份太长，塞进去字会缩到看不清）
-  const [group, setGroup] = useState<"primary" | "secondary" | "all">("primary")
+  const [group, setGroup] = useState<"primary" | "secondary" | "all">(groupProp || "primary")
   // 月份：每个月一份课表；该月没改过就自动沿用上个月
   const [month, setMonth] = useState<string>(() => {
     const d = new Date()

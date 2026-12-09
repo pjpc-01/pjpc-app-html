@@ -98,14 +98,31 @@ function normalizeWidgets(list: WidgetConfig[]): WidgetConfig[] {
  *  不再自己排一份今日清单 —— 老板要的就是那张图。 */
 function ClassTimetableWidget() {
   const { t } = useLanguage()
+  // 小学（Standard 1-6）和中学（Form 1-3）分开两张海报，大屏上轮流放，
+  // 各占一屏 —— 合在一起九张表会被缩到看不清。
+  const [phase, setPhase] = useState<0 | 1>(0)
+  useEffect(() => {
+    const id = setInterval(() => setPhase(p => (p === 0 ? 1 : 0)), 12000)
+    return () => clearInterval(id)
+  }, [])
+  const tab = (active: boolean) =>
+    `rounded-md px-2.5 py-1 text-[12px] font-medium ${active ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-500"}`
   return (
     <div className="flex h-full w-full flex-col">
       <div className="mb-2 flex items-center justify-between px-1">
         <p className="text-lg font-bold text-gray-800">{t("课堂时间表")}</p>
-        <span className="text-xs text-gray-500">{t("跟课程管理里的各年级课表同一份")}</span>
+        <div className="flex items-center gap-1.5">
+          <span className={tab(phase === 0)}>{t("小学")} Standard 1–6</span>
+          <span className={tab(phase === 1)}>{t("中学")} Form 1–3</span>
+        </div>
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <GradeTimetableGrid bare />
+        <div className={`absolute inset-0 flex flex-col ${phase === 0 ? "" : "invisible"}`}>
+          <GradeTimetableGrid bare group="primary" />
+        </div>
+        <div className={`absolute inset-0 flex flex-col ${phase === 1 ? "" : "invisible"}`}>
+          <GradeTimetableGrid bare group="secondary" />
+        </div>
       </div>
     </div>
   )
