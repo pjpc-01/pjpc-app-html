@@ -1640,6 +1640,14 @@ export const generatePayslipHTML = (
             <td>基本薪资 Base Salary</td>
             <td>${(record.base_salary || 0).toFixed(2)}</td>
           </tr>
+          ${(() => {
+            // 时薪制：底薪是 0，薪资单上只有 1060 看不出怎么算的 —— 把工时×时薪写出来
+            const hrs = Number((record as any).hours_worked) || 0
+            const base = Number(record.base_salary) || 0
+            if (!(hrs > 0) || base > 0) return ''
+            const rate = (Number(record.gross_salary) || 0) / hrs
+            return `<tr><td>工时 × 时薪 Hours × Rate</td><td>${hrs} h × RM ${rate.toFixed(2)}</td></tr>`
+          })()}
           ${renderItems(
             '津贴 Allowances',
             ((record as any).allowance_items || []).filter((a: any) => a.taxable !== false),
@@ -1664,11 +1672,12 @@ export const generatePayslipHTML = (
         ${(() => {
           const showEmp = settings.showEmployerEPF
           const gross = record.gross_salary || 0
-          const empEPF = record.epf_employer || gross * 0.13
-          const empSOCSO = (record as any).socso_employer || getSocsoEmployer(gross)
-          const empEIS = (record as any).eis_employer || getEisContribution(gross)
+          // 雇主缴纳照记录里的数字，不拿 13% 兜底 —— 时薪的雇主缴纳就是 0
+          const empEPF = Number(record.epf_employer) || 0
+          const empSOCSO = Number((record as any).socso_employer) || 0
+          const empEIS = Number((record as any).eis_employer) || 0
           const empTotal = empEPF + empSOCSO + empEIS
-          const empHtml = showEmp
+          const empHtml = showEmp && empTotal > 0
             ? '<div style="flex:1;">' +
               '<div class="section-title" style="color:#059669;border-bottom-color:#05966930;">🏢 雇主缴纳 Employer</div>' +
               '<table class="items-table" style="width:100%;"><tbody>' +
@@ -1681,10 +1690,10 @@ export const generatePayslipHTML = (
           const dedHtml = '<div style="flex:1;">' +
             '<div class="section-title" style="color:#dc2626;border-bottom-color:#dc262630;">📋 扣款 Deductions</div>' +
             '<table class="deductions-table" style="width:100%;"><tbody>' +
-            '<tr><td>EPF 雇员 (Employee)</td><td>' + (record.epf_deduction || 0).toFixed(2) + '</td></tr>' +
-            '<tr><td>SOCSO 社会保险</td><td>' + (record.socso_deduction || 0).toFixed(2) + '</td></tr>' +
-            '<tr><td>EIS 就业保险</td><td>' + (record.eis_deduction || 0).toFixed(2) + '</td></tr>' +
-            '<tr><td>PCB 预扣税 Tax</td><td>' + (record.tax_deduction || 0).toFixed(2) + '</td></tr>' +
+            ((record.epf_deduction || 0) > 0 ? '<tr><td>EPF 雇员 (Employee)</td><td>' + (record.epf_deduction || 0).toFixed(2) + '</td></tr>' : '') +
+            ((record.socso_deduction || 0) > 0 ? '<tr><td>SOCSO 社会保险</td><td>' + (record.socso_deduction || 0).toFixed(2) + '</td></tr>' : '') +
+            ((record.eis_deduction || 0) > 0 ? '<tr><td>EIS 就业保险</td><td>' + (record.eis_deduction || 0).toFixed(2) + '</td></tr>' : '') +
+            ((record.tax_deduction || 0) > 0 ? '<tr><td>PCB 预扣税 Tax</td><td>' + (record.tax_deduction || 0).toFixed(2) + '</td></tr>' : '') +
             (record.other_deductions ? '<tr><td>其他扣款 Other</td><td>' + (record.other_deductions || 0).toFixed(2) + '</td></tr>' : '') +
             '<tr class="deductions-total"><td>扣款总计 Total Deductions</td><td>' + totalDeductions.toFixed(2) + '</td></tr>' +
             '</tbody></table></div>'

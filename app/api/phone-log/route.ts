@@ -43,6 +43,51 @@ function durationMin(inTime?: string, outTime?: string): number | null {
 
 const PURPOSE_VALUES = ['play', 'internet', 'go_home', 'homework', 'research']
 
+/**
+ * 一行 = 一次「保管」（交手机 → 领回）。
+ *   保管时长 = 领回 − 交手机     ← 手机放在柜台的时间
+ *   使用时长 = 下一次交手机 − 这一次领回   ← 学生真正拿着手机的时间
+ * 老板 2026-12-09：以前把「保管时长」当成「使用时长」标，数字是反的；
+ * 而且领回之后就不让学生再交，一天只能记一次。
+ * 最后一次领回后如果还没交回来，使用时长留空（表示还在用）。
+ */
+function attachDurations<T extends Record<string, any>>(rows: T[]): (T & { custody_min: number | null; usage_min: number | null; seq: number })[] {
+  const groups = new Map<string, T[]>()
+  for (const r of rows) {
+    const k = `${r.studentId || ''}|${String(r.log_date || '').slice(0, 10)}`
+    if (!groups.has(k)) groups.set(k, [])
+    groups.get(k)!.push(r)
+  }
+  const computed = new Map<string, { custody_min: number | null; usage_min: number | null; seq: number }>()
+  for (const list of groups.values()) {
+    list.sort((a, b) =>
+      String(a.in_time || '99:99').localeCompare(String(b.in_time || '99:99')) ||
+      String(a.created || '').localeCompare(String(b.created || '')),
+    )
+    const toMin = (t?: string) => {
+      if (!t) return null
+      const [h, m] = String(t).split(':').map(Number)
+      return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null
+    }
+    list.forEach((r, i) => {
+      const next = list[i + 1]
+      const out = toMin(r.out_time)
+      const back = toMin(next?.in_time)
+      // 只认「领回之后才交回」的间隔；时间录反了（下一个交手机早于这次领回）就别硬算隔夜
+      const usage = out !== null && back !== null && back >= out ? back - out : null
+      computed.set(String(r.id), {
+        custody_min: durationMin(r.in_time, r.out_time),
+        usage_min: usage,
+        seq: i + 1,
+      })
+    })
+  }
+  return rows.map(r => ({
+    ...r,
+    ...(computed.get(String(r.id)) || { custody_min: durationMin(r.in_time, r.out_time), usage_min: null, seq: 1 }),
+  }))
+}
+
 function addDays(dateStr: string, n: number) {
   const [y, m, d] = dateStr.split('-').map(Number)
   return new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + n)).toISOString().slice(0, 10)
@@ -55,6 +100,14 @@ function localNow() {
   }).formatToParts(new Date())
   const get = (t: string) => parts.find((p) => p.type === t)?.value || ''
   return { date: `${get('year')}-${get('month')}-${get('day')}`, hm: `${get('hour')}:${get('minute')}` }
+}
+
+/** 显示顺序：日期新的在上面；同一天按交手机时间从早到晚（第 1 轮、第 2 轮…） */
+function sortRows<T extends Record<string, any>>(rows: T[]): T[] {
+  return [...rows].sort((a, b) =>
+    String(b.log_date || '').slice(0, 10).localeCompare(String(a.log_date || '').slice(0, 10)) ||
+    String(a.in_time || '99:99').localeCompare(String(b.in_time || '99:99')),
+  )
 }
 
 export async function GET(request: NextRequest) {
@@ -82,7 +135,13 @@ export async function GET(request: NextRequest) {
         `phone_logs/records?perPage=30&sort=-log_date&filter=${encodeURIComponent(`studentId="${pbEsc(sid)}"`)}`
       )
       const today = localNow().date
-      const withDur = (rows.items || []).map((r: any) => ({ ...r, duration_min: durationMin(r.in_time, r.out_time) }))
+      const withDur = sortRows(attachDurations(rows.items || []))
+      // 今天最后一条：没领回 = 手机在柜台；已领回 = 学生正拿着用
+      const todays = withDur.filter((r: any) => String(r.log_date || '').slice(0, 10) === today)
+      const last = todays.length
+        ? todays.reduce((a: any, b: any) => (String(b.in_time || '').localeCompare(String(a.in_time || '')) >= 0 ? b : a))
+        : null
+      const state = !last ? 'none' : !last.out_time ? 'custody' : 'using'
       return NextResponse.json({
         success: true,
         today,
@@ -90,8 +149,9 @@ export async function GET(request: NextRequest) {
         course_only: isCourseOnly(stu),
         student_name: String(stu?.name || ''),
         rows: withDur,
-        today_row: withDur.find((r: any) => String(r.log_date || '').slice(0, 10) === today && !r.out_time)
-          || withDur.find((r: any) => String(r.log_date || '').slice(0, 10) === today) || null,
+        today_rows: todays,
+        state,
+        today_row: last,
       })
     }
 
@@ -106,7 +166,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         success: true,
         studentId: targetId,
-        rows: (rows.items || []).map((r: any) => ({ ...r, duration_min: durationMin(r.in_time, r.out_time) })),
+        rows: sortRows(attachDurations(rows.items || [])),
       })
     }
 
@@ -129,7 +189,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       date,
-      rows: (rows.items || []).map((r: any) => ({ ...r, duration_min: durationMin(r.in_time, r.out_time) })),
+      rows: sortRows(attachDurations(rows.items || [])),
       students: attendable,
       skipped: (students.items || []).length - attendable.length,
     })

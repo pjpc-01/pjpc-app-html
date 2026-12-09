@@ -11,7 +11,7 @@
  *
  * 数据只取时间表模板（day_of_week 有值），不碰月度生成的真实排班记录。
  */
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef, useLayoutEffect } from "react"
 import type { CSSProperties } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -80,13 +80,18 @@ function shortTeacher(name: string): string {
   return TEACHER_SHORT[up] || up
 }
 
-export default function GradeTimetableGrid() {
+/**
+ * bare：放进大屏幻灯片用 —— 去掉 Card 外壳和工具栏（分组/月份/打印），
+ * 只留海报版式的两张表，并自动缩放铺满整屏。
+ */
+export default function GradeTimetableGrid({ bare = false, group: groupProp }: { bare?: boolean; group?: "primary" | "secondary" | "all" }) {
   const { t } = useLanguage()
   const [slots, setSlots] = useState<Slot[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   // 默认只看小学（Standard 1-6）—— 纸质海报就是这六张；中学另有一份
-  const [group, setGroup] = useState<"primary" | "secondary" | "all">("primary")
+  // 大屏跟纸质海报一样：一屏放小学那六张（中学那份太长，塞进去字会缩到看不清）
+  const [group, setGroup] = useState<"primary" | "secondary" | "all">(groupProp || "primary")
   // 月份：每个月一份课表；该月没改过就自动沿用上个月
   const [month, setMonth] = useState<string>(() => {
     const d = new Date()
@@ -141,6 +146,7 @@ export default function GradeTimetableGrid() {
       <Loader2 className="mr-2 h-4 w-4 animate-spin" />{t("加载中...")}
     </div>
   }
+
   if (error) {
     return <Card className="border-red-200 bg-red-50"><CardContent className="flex items-center gap-3 p-4 text-red-700">
       <AlertCircle className="h-5 w-5" />{error}
@@ -159,6 +165,7 @@ export default function GradeTimetableGrid() {
     .filter(g => group === "all" ? true : group === "secondary" ? isSecondary(g) : !isSecondary(g))
     .sort((a, b) => gradeRank(a) - gradeRank(b))
   if (!grades.length) {
+    if (bare) return <div className="flex h-full items-center justify-center text-sm text-gray-400">{t("还没有排课")}</div>
     return <Card><CardContent className="p-6 text-center text-gray-500">{t("还没有排课")}</CardContent></Card>
   }
 
@@ -258,6 +265,29 @@ export default function GradeTimetableGrid() {
     </div>
   )
 
+  // 大屏：只留海报表，平均分配到两栏（不按早上/下午分 —— 全部课都在上午时
+  // 一栏塞六张、另一栏空着，整版会被缩到看不清），再自动放大铺满整屏。
+  if (bare) {
+    // 三张以内竖排一栏（中学就三张，竖排才放大得起来），
+    // 六张才分两栏；再按可用高度自动放大铺满。
+    const cols = grades.length <= 3 ? 1 : 2
+    // 单栏时表拉宽（466 太窄，右边会留一大条白）
+    const colW = cols === 1 ? 900 : 466
+    const perCol = Math.ceil(grades.length / cols)
+    const columns = Array.from({ length: cols }, (_, i) => grades.slice(i * perCol, (i + 1) * perCol))
+    return (
+      <AutoFit>
+        <div className="flex gap-4" style={{ width: cols * colW + (cols - 1) * 16 }}>
+          {columns.map((list, ci) => (
+            <div key={ci} className="flex flex-col gap-2" style={{ width: colW }}>
+              {list.map(g => renderGrade(g))}
+            </div>
+          ))}
+        </div>
+      </AutoFit>
+    )
+  }
+
   return (
     <Card>
       <CardHeader className="pb-3">
@@ -304,6 +334,41 @@ export default function GradeTimetableGrid() {
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+/** 缩放套子：内容按自然尺寸排版，再等比缩到刚好铺满外层框（大屏固定 1920×1080）。 */
+function AutoFit({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(0)
+
+  useLayoutEffect(() => {
+    const fit = () => {
+      if (!box.current || !inner.current) return
+      const bw = box.current.clientWidth
+      const bh = box.current.clientHeight
+      const cw = inner.current.scrollWidth
+      const ch = inner.current.scrollHeight
+      if (!bw || !bh || !cw || !ch) return
+      setScale(Math.min(bw / cw, bh / ch))
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    if (box.current) ro.observe(box.current)
+    if (inner.current) ro.observe(inner.current)
+    return () => ro.disconnect()
+  }, [])
+
+  return (
+    <div ref={box} className="relative min-h-0 flex-1 overflow-hidden">
+      <div
+        ref={inner}
+        style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: "max-content" }}
+      >
+        {children}
+      </div>
+    </div>
   )
 }
 

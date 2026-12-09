@@ -8,11 +8,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Loader2, Plus, Trash2, GripVertical, Play, Pause, Settings2, ChevronLeft, ChevronRight, LayoutGrid, MonitorPlay, Trophy, Cake, Calendar, Megaphone, X, MoveUp, MoveDown, Palette, Eye, EyeOff, Target, Gift, CalendarDays } from "lucide-react"
+import { Loader2, Plus, Trash2, GripVertical, Play, Pause, Settings2, ChevronLeft, ChevronRight, LayoutGrid, MonitorPlay, Trophy, Cake, Calendar, Megaphone, X, MoveUp, MoveDown, Palette, Eye, EyeOff, Target, Gift, CalendarDays, Clock } from "lucide-react"
 import { LeaderboardList, type LeaderboardStudent } from "@/components/shared/LeaderboardList"
 import MonthGrid from "@/components/calendar/MonthGrid"
 import { monthCells, todayKey } from "@/lib/calendar-grid"
 import ExamTargetsWidget from "@/components/dashboard/ExamTargetsWidget"
+import GradeTimetableGrid from "@/components/courses/GradeTimetableGrid"
 import { useLanguage } from "@/contexts/language-context"
 import { withThumb } from "@/lib/utils"
 import { GlitchTitle, GlitchTransition, GlitchContent, SlideProgress } from "@/components/motion/SlideGlitch"
@@ -26,7 +27,7 @@ interface Student {
 
 interface WidgetConfig {
   id: string
-  type: "leaderboard" | "birthdays" | "events" | "announcement" | "examTargetsRotate" | "examTargetsOverview" | "contribution" | "activityCalendar"
+  type: "leaderboard" | "birthdays" | "events" | "announcement" | "examTargetsRotate" | "examTargetsOverview" | "contribution" | "activityCalendar" | "classTimetable"
   title: string
   settings: Record<string, any>
   enabled: boolean
@@ -50,6 +51,7 @@ const WIDGET_TYPES: WidgetTypeInfo[] = [
   { type: "examTargetsRotate", label: "考试目标（轮播）", icon: <Target className="h-4 w-4" />, defaultTitle: "考试目标", defaultSettings: { mode: "rotate", interval: 7 } },
   { type: "examTargetsOverview", label: "考试目标（总览）", icon: <Target className="h-4 w-4" />, defaultTitle: "考试目标 · 全班", defaultSettings: { mode: "overview" } },
   { type: "activityCalendar", label: "本月活动与假期", icon: <CalendarDays className="h-4 w-4" />, defaultTitle: "本月活动与假期", defaultSettings: {} },
+  { type: "classTimetable", label: "课堂时间表", icon: <Clock className="h-4 w-4" />, defaultTitle: "课堂时间表", defaultSettings: {} },
   { type: "contribution", label: "贡献物品", icon: <Gift className="h-4 w-4" />, defaultTitle: "贡献物品 · 谁贡献了多少", defaultSettings: {} },
 ]
 
@@ -62,6 +64,8 @@ const DEFAULT_WIDGETS: WidgetConfig[] = [
   { id: "w2", type: "birthdays", title: "本月寿星", settings: { showAge: false }, enabled: true },
   { id: "w3", type: "events", title: "活动预告", settings: { events: [] }, enabled: true },
   { id: "w4", type: "contribution", title: "贡献物品 · 谁贡献了多少", settings: {}, enabled: true },
+  { id: "w5", type: "activityCalendar", title: "本月活动与假期", settings: {}, enabled: true },
+  { id: "w6", type: "classTimetable", title: "课堂时间表", settings: {}, enabled: true },
 ]
 
 /** 载入存档时整理一次：
@@ -80,7 +84,35 @@ function normalizeWidgets(list: WidgetConfig[]): WidgetConfig[] {
   if (!out.some(w => w.type === "contribution")) {
     out.push({ id: "w_contrib", type: "contribution", title: "贡献物品 · 谁贡献了多少", settings: {}, enabled: true })
   }
+  // 老存档没有「课堂时间表」就补上（跟贡献物品一样），不然大屏永远看不到这一屏
+  if (!out.some(w => w.type === "classTimetable")) {
+    out.push({ id: "w_timetable", type: "classTimetable", title: "课堂时间表", settings: {}, enabled: true })
+  }
   return out
+}
+
+
+// ─── Class Timetable Widget ─────────────────────────────────────────
+/** 课堂时间表（2026-12-09）
+ *  直接放「课程管理 → 各年级课表」那张海报版式的表（同一份组件，改一次两边都改），
+ *  不再自己排一份今日清单 —— 老板要的就是那张图。 */
+/** 课堂时间表：小学（Standard 1-6）或中学（Form 1-3）二选一，在设置里开关。
+ *  两张一起放会被缩到看不清，所以不做轮播，按 w.settings.group 定死一版。 */
+function ClassTimetableWidget({ group = "primary" }: { group?: "primary" | "secondary" }) {
+  const { t } = useLanguage()
+  return (
+    <div className="flex h-full w-full flex-col">
+      <div className="mb-2 flex items-center justify-between px-1">
+        <p className="text-lg font-bold text-gray-800">{t("课堂时间表")}</p>
+        <span className="rounded-md bg-neutral-100 px-2.5 py-1 text-[12px] font-medium text-neutral-600">
+          {group === "secondary" ? `${t("中学")} Form 1–3` : `${t("小学")} Standard 1–6`}
+        </span>
+      </div>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <GradeTimetableGrid bare group={group} />
+      </div>
+    </div>
+  )
 }
 
 // ─── Main Page ──────────────────────────────────────────────────────
@@ -301,7 +333,7 @@ function EventsWidget({ events, onUpdate }: { events: any[]; onUpdate?: (events:
   // 有海报的活动优先放大图（假期营那种时间表/宣传图，大屏才有意义）
   const poster = posterList.length > 0 ? posterList[posterIdx % posterList.length] : undefined
   if (poster) {
-    const posterUrl = `/api/pocketbase-proxy/api/files/activities/${poster.id}/${encodeURIComponent(poster.image)}`
+    const posterUrl = `/api/tv-board/activity-image?id=${encodeURIComponent(poster.id)}&f=${encodeURIComponent(poster.image)}`
     const d1 = poster.date ? String(poster.date).slice(5).replace("-", "/") : ""
     const d2 = poster.end_date && poster.end_date !== poster.date ? String(poster.end_date).slice(5).replace("-", "/") : ""
     const when = d1 && d2 ? `${d1} – ${d2}` : d1
@@ -563,32 +595,27 @@ function SlideshowOverlay({
   const { t } = useLanguage();
   const [idx, setIdx] = useState(0)
   const [paused, setPaused] = useState(false)
-  const [events, setEvents] = useState<{ title: string; date: string; center: string }[]>([])
+  const [events, setEvents] = useState<any[]>([])
 
   // 映射中心：名称→code（大屏播放时拉活动用）
   const centerCode = centerName.includes("中学") ? "PU1" : centerName.includes("小学") ? "BATU14" : centerName
 
-  // 从 activities 集合拉取即将到来的活动（本中心 or 全中心）
+  // 活动：走看板那个数据口（不用登录态、跨天活动按 end_date 算、海报文件名白名单）
   useEffect(() => {
-    const todayStr = localDateKey()
-    // 直接读全中心活动，前端过滤
-    fetch(`/api/pocketbase-proxy/api/collections/activities/records?filter=${encodeURIComponent(`date >= "${todayStr}"`)}&sort=date&perPage=100`)
+    fetch(`/api/tv-board/data?resource=activities&center=${encodeURIComponent(centerCode || "")}`)
       .then(r => r.json())
       .then(d => {
-        const items = (d?.items || [])
-          .filter((a: any) => a.center === "all" || a.center === centerCode || !a.center)
-          .map((a: any) => ({
-            id: a.id,
-            title: a.title,
-            date: String(a.date).slice(0, 10),
-            end_date: a.end_date ? String(a.end_date).slice(0, 10) : "",
-            start_time: a.start_time || a.time || "",
-            end_time: a.end_time || "",
-            center: a.center || "all",
-            images: Array.isArray(a.image) ? a.image.filter(Boolean) : (a.image ? [a.image] : []),
-            image: Array.isArray(a.image) ? (a.image[0] || "") : (a.image || ""),
-          }))
-        setEvents(items)
+        setEvents((d?.items || []).map((a: any) => ({
+          id: a.id,
+          title: a.title,
+          date: a.date,
+          end_date: a.end_date || "",
+          start_time: a.start_time || "",
+          end_time: a.end_time || "",
+          center: a.center || "all",
+          images: a.images || [],
+          image: a.image || "",
+        })))
       })
       .catch(() => {})
   }, [centerCode])
@@ -687,6 +714,7 @@ function SlideshowOverlay({
           />
         )
       case "activityCalendar": return <ActivityCalendarWidget />
+      case "classTimetable": return <ClassTimetableWidget group={w.settings.group === "secondary" ? "secondary" : "primary"} />
       case "birthdays": return <BirthdayWidget students={centerStudents} />
       case "events": return <EventsWidget
         events={events.length > 0 ? events : (eventsByWidget[w.id] || w.settings.events || [])} />
@@ -794,10 +822,53 @@ function DashboardContent() {
     const key = selectedCenter
     const loadFromPB = async () => {
       try {
+        // 「全部」没有自己的存档 —— 以前这里直接掉回默认模板，
+        // 于是 PU1/BATU14 里开着的「本月活动与假期」「课堂时间表」在全部模式就消失。
+        // 现在把两个分行的存档并起来（按第一份的顺序，缺的类型补在后面）。
+        if (key === "all") {
+          // 这个集合没有 created/updated 字段（sort=-updated 会 400），按返回顺序取
+          const res = await fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records?perPage=20`)
+          const data = await res.json()
+          const recs = (data?.items || []).filter((r: any) => Array.isArray(r.widgets) && r.widgets.length > 0)
+          // 「全部」自己也有存档（在里面点过开关就会生成），有就用它，没有才并分行
+          const own = (data?.items || []).find((r: any) => String(r.center || "").toLowerCase() === "all" && Array.isArray(r.widgets) && r.widgets.length > 0)
+          if (own) {
+            setWidgets(normalizeWidgets(own.widgets))
+            setEventsByWidget(own.events || {})
+            setAnnouncementsByWidget(own.announcements || {})
+            setWidgetRecordId(own.id)
+            return
+          }
+          if (recs.length > 0) {
+            const merged: WidgetConfig[] = []
+            for (const r of recs) {
+              // 这条记录自己有没有这个组件（normalize 会给缺的补一份，
+              // 补出来的没有设置，别拿它盖掉别人真设置过的「小学/中学」）
+              const rawTypes = new Set((r.widgets || []).map((x: any) => x.type))
+              for (const w of normalizeWidgets(r.widgets)) {
+                const dup = merged.find(x => x.type === w.type)
+                if (!dup) merged.push({ ...w, settings: { ...(w.settings || {}) } })
+                else if (rawTypes.has(w.type)) {
+                  // 最近改过的那条（sort=-updated）优先
+                  if (w.enabled) dup.enabled = true
+                  dup.settings = { ...(w.settings || {}) }
+                }
+              }
+            }
+            setWidgets(merged)
+            setEventsByWidget(recs[0].events || {})
+            setAnnouncementsByWidget(recs[0].announcements || {})
+            setWidgetRecordId(null) // 全部模式不写回某个分行的存档
+            return
+          }
+        }
         // try fetch existing per-center record
-        const res = await fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records?filter=${encodeURIComponent(`center="${pbEsc(key)}"`)}&perPage=1`)
+        // 这个集合没有 created/updated 字段，带 sort=-updated 会 400 →
+        // data.items 空的 → 悄悄掉进 localStorage 老存档，把「小学/中学」这类设置全丢了
+        const res = await fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records?filter=${encodeURIComponent(`center="${pbEsc(key)}"`)}&perPage=5`)
         const data = await res.json()
-        const rec = data?.items?.[0]
+        // 空 widgets 的存档当没有（曾经留下一条 center 空、widgets 空的记录，会把整盘打回默认）
+        const rec = (data?.items || []).find((r: any) => Array.isArray(r.widgets) && r.widgets.length > 0)
         if (rec) {
           setWidgets(normalizeWidgets(rec.widgets || DEFAULT_WIDGETS))
           setEventsByWidget(rec.events || {})
@@ -840,24 +911,27 @@ function DashboardContent() {
     setWidgets(w)
     setEventsByWidget(e)
     setAnnouncementsByWidget(a)
-    // 同步到 PocketBase
+    // 同步到 PocketBase：先按 center 找现有那条再 PATCH。
+    // 以前只认 state 里的 widgetRecordId，刷新后拿不到就一路 POST，
+    // 结果同一个分行攒出三四条记录（「全部」模式还会把它们并起来）。
     const payload = JSON.stringify({ center: key, widgets: w, events: e, announcements: a })
-    if (widgetRecordId) {
-      fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records/${widgetRecordId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-      }).catch(err => console.error('保存 widget 失败', err))
-    } else {
-      fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-      })
-        .then(r => r.json())
-        .then(d => { if (d?.id) setWidgetRecordId(d.id) })
-        .catch(err => console.error('创建 widget 失败', err))
-    }
+    ;(async () => {
+      try {
+        const base = `/api/pocketbase-proxy/api/collections/dashboard_widgets/records`
+        const found = await fetch(`${base}?filter=${encodeURIComponent(`center="${key}"`)}&perPage=1`)
+          .then(r => r.json()).catch(() => null)
+        const existingId = found?.items?.[0]?.id || widgetRecordId
+        if (existingId) {
+          await fetch(`${base}/${existingId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: payload })
+          setWidgetRecordId(existingId)
+        } else {
+          const created = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }).then(r => r.json())
+          if (created?.id) setWidgetRecordId(created.id)
+        }
+      } catch (err) {
+        console.error('保存 widget 失败', err)
+      }
+    })()
   }, [selectedCenter, widgetRecordId])
 
   // Fetch centers
@@ -878,7 +952,8 @@ function DashboardContent() {
   const [liveActivities, setLiveActivities] = useState<any[]>([])
   useEffect(() => {
     const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
-    fetch(`/api/pocketbase-proxy/api/collections/activities/records?filter=${encodeURIComponent(`date >= "${today}"`)}&sort=date&perPage=20`)
+    // 走看板那个数据口（不用登录态，跨天活动按 end_date 算，海报文件名也有白名单）
+    fetch(`/api/tv-board/data?resource=activities${selectedCenter && selectedCenter !== "all" ? `&center=${encodeURIComponent(selectedCenter)}` : ""}`)
       .then(r => r.json())
       .then(d => {
         setLiveActivities((d?.items || []).map((a: any) => ({
@@ -1010,6 +1085,8 @@ function DashboardContent() {
         )
       case "activityCalendar":
         return <ActivityCalendarWidget />
+      case "classTimetable":
+        return <ClassTimetableWidget group={w.settings.group === "secondary" ? "secondary" : "primary"} />
       case "birthdays":
         return <BirthdayWidget students={centerStudents} />
       case "events":
@@ -1157,6 +1234,18 @@ function DashboardContent() {
                   </div>
                   {/* Widget content */}
                   <CardContent className="p-4">
+                    {editMode && w.type === "classTimetable" && (
+                      <div className="flex items-center gap-2 mb-3">
+                        <span className="text-[10px] text-gray-400">{t("显示哪一份：")}</span>
+                        {([["primary", "小学 Standard 1–6"], ["secondary", "中学 Form 1–3"]] as const).map(([v, label]) => (
+                          <button key={v}
+                            onClick={() => updateWidgetSetting(w.id, "group", v)}
+                            className={`text-[10px] px-2 py-0.5 rounded ${(w.settings.group || "primary") === v ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-500"}`}>
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {editMode && w.type === "leaderboard" && (
                       <div className="flex items-center gap-2 mb-3">
                         <span className="text-[10px] text-gray-400">{t("显示数量：")}</span>
