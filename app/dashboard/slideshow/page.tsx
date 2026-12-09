@@ -346,7 +346,7 @@ function EventsWidget({ events, onUpdate }: { events: any[]; onUpdate?: (events:
   // 有海报的活动优先放大图（假期营那种时间表/宣传图，大屏才有意义）
   const poster = posterList.length > 0 ? posterList[posterIdx % posterList.length] : undefined
   if (poster) {
-    const posterUrl = `/api/pocketbase-proxy/api/files/activities/${poster.id}/${encodeURIComponent(poster.image)}`
+    const posterUrl = `/api/tv-board/activity-image?id=${encodeURIComponent(poster.id)}&f=${encodeURIComponent(poster.image)}`
     const d1 = poster.date ? String(poster.date).slice(5).replace("-", "/") : ""
     const d2 = poster.end_date && poster.end_date !== poster.date ? String(poster.end_date).slice(5).replace("-", "/") : ""
     const when = d1 && d2 ? `${d1} – ${d2}` : d1
@@ -608,32 +608,27 @@ function SlideshowOverlay({
   const { t } = useLanguage();
   const [idx, setIdx] = useState(0)
   const [paused, setPaused] = useState(false)
-  const [events, setEvents] = useState<{ title: string; date: string; center: string }[]>([])
+  const [events, setEvents] = useState<any[]>([])
 
   // 映射中心：名称→code（大屏播放时拉活动用）
   const centerCode = centerName.includes("中学") ? "PU1" : centerName.includes("小学") ? "BATU14" : centerName
 
-  // 从 activities 集合拉取即将到来的活动（本中心 or 全中心）
+  // 活动：走看板那个数据口（不用登录态、跨天活动按 end_date 算、海报文件名白名单）
   useEffect(() => {
-    const todayStr = localDateKey()
-    // 直接读全中心活动，前端过滤
-    fetch(`/api/pocketbase-proxy/api/collections/activities/records?filter=${encodeURIComponent(`date >= "${todayStr}"`)}&sort=date&perPage=100`)
+    fetch(`/api/tv-board/data?resource=activities&center=${encodeURIComponent(centerCode || "")}`)
       .then(r => r.json())
       .then(d => {
-        const items = (d?.items || [])
-          .filter((a: any) => a.center === "all" || a.center === centerCode || !a.center)
-          .map((a: any) => ({
-            id: a.id,
-            title: a.title,
-            date: String(a.date).slice(0, 10),
-            end_date: a.end_date ? String(a.end_date).slice(0, 10) : "",
-            start_time: a.start_time || a.time || "",
-            end_time: a.end_time || "",
-            center: a.center || "all",
-            images: Array.isArray(a.image) ? a.image.filter(Boolean) : (a.image ? [a.image] : []),
-            image: Array.isArray(a.image) ? (a.image[0] || "") : (a.image || ""),
-          }))
-        setEvents(items)
+        setEvents((d?.items || []).map((a: any) => ({
+          id: a.id,
+          title: a.title,
+          date: a.date,
+          end_date: a.end_date || "",
+          start_time: a.start_time || "",
+          end_time: a.end_time || "",
+          center: a.center || "all",
+          images: a.images || [],
+          image: a.image || "",
+        })))
       })
       .catch(() => {})
   }, [centerCode])
@@ -948,7 +943,8 @@ function DashboardContent() {
   const [liveActivities, setLiveActivities] = useState<any[]>([])
   useEffect(() => {
     const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
-    fetch(`/api/pocketbase-proxy/api/collections/activities/records?filter=${encodeURIComponent(`date >= "${today}"`)}&sort=date&perPage=20`)
+    // 走看板那个数据口（不用登录态，跨天活动按 end_date 算，海报文件名也有白名单）
+    fetch(`/api/tv-board/data?resource=activities${selectedCenter && selectedCenter !== "all" ? `&center=${encodeURIComponent(selectedCenter)}` : ""}`)
       .then(r => r.json())
       .then(d => {
         setLiveActivities((d?.items || []).map((a: any) => ({
