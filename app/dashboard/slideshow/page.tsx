@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Loader2, Plus, Trash2, GripVertical, Play, Pause, Settings2, ChevronLeft, ChevronRight, LayoutGrid, MonitorPlay, Trophy, Cake, Calendar, Megaphone, X, MoveUp, MoveDown, Palette, Eye, EyeOff, Target, Gift, CalendarDays } from "lucide-react"
+import { Loader2, Plus, Trash2, GripVertical, Play, Pause, Settings2, ChevronLeft, ChevronRight, LayoutGrid, MonitorPlay, Trophy, Cake, Calendar, Megaphone, X, MoveUp, MoveDown, Palette, Eye, EyeOff, Target, Gift, CalendarDays, Clock } from "lucide-react"
 import { LeaderboardList, type LeaderboardStudent } from "@/components/shared/LeaderboardList"
 import MonthGrid from "@/components/calendar/MonthGrid"
 import { monthCells, todayKey } from "@/lib/calendar-grid"
@@ -26,7 +26,7 @@ interface Student {
 
 interface WidgetConfig {
   id: string
-  type: "leaderboard" | "birthdays" | "events" | "announcement" | "examTargetsRotate" | "examTargetsOverview" | "contribution" | "activityCalendar"
+  type: "leaderboard" | "birthdays" | "events" | "announcement" | "examTargetsRotate" | "examTargetsOverview" | "contribution" | "activityCalendar" | "classTimetable"
   title: string
   settings: Record<string, any>
   enabled: boolean
@@ -50,6 +50,7 @@ const WIDGET_TYPES: WidgetTypeInfo[] = [
   { type: "examTargetsRotate", label: "考试目标（轮播）", icon: <Target className="h-4 w-4" />, defaultTitle: "考试目标", defaultSettings: { mode: "rotate", interval: 7 } },
   { type: "examTargetsOverview", label: "考试目标（总览）", icon: <Target className="h-4 w-4" />, defaultTitle: "考试目标 · 全班", defaultSettings: { mode: "overview" } },
   { type: "activityCalendar", label: "本月活动与假期", icon: <CalendarDays className="h-4 w-4" />, defaultTitle: "本月活动与假期", defaultSettings: {} },
+  { type: "classTimetable", label: "课堂时间表", icon: <Clock className="h-4 w-4" />, defaultTitle: "课堂时间表", defaultSettings: {} },
   { type: "contribution", label: "贡献物品", icon: <Gift className="h-4 w-4" />, defaultTitle: "贡献物品 · 谁贡献了多少", defaultSettings: {} },
 ]
 
@@ -62,6 +63,8 @@ const DEFAULT_WIDGETS: WidgetConfig[] = [
   { id: "w2", type: "birthdays", title: "本月寿星", settings: { showAge: false }, enabled: true },
   { id: "w3", type: "events", title: "活动预告", settings: { events: [] }, enabled: true },
   { id: "w4", type: "contribution", title: "贡献物品 · 谁贡献了多少", settings: {}, enabled: true },
+  { id: "w5", type: "activityCalendar", title: "本月活动与假期", settings: {}, enabled: true },
+  { id: "w6", type: "classTimetable", title: "课堂时间表", settings: {}, enabled: true },
 ]
 
 /** 载入存档时整理一次：
@@ -80,7 +83,146 @@ function normalizeWidgets(list: WidgetConfig[]): WidgetConfig[] {
   if (!out.some(w => w.type === "contribution")) {
     out.push({ id: "w_contrib", type: "contribution", title: "贡献物品 · 谁贡献了多少", settings: {}, enabled: true })
   }
+  // 老存档没有「课堂时间表」就补上（跟贡献物品一样），不然大屏永远看不到这一屏
+  if (!out.some(w => w.type === "classTimetable")) {
+    out.push({ id: "w_timetable", type: "classTimetable", title: "课堂时间表", settings: {}, enabled: true })
+  }
   return out
+}
+
+
+// ─── Class Timetable Widget ─────────────────────────────────────────
+/** 课堂时间表（2026-12-08）
+ *  大屏一屏：今天几点上什么课、哪个年级、谁教、哪间课室。
+ *  数据就是排课表本身（schedules 有 course_id 的行），不另存一份，排课改了这里就跟着改。
+ *  今天没课就往后找最近一天有课的，大屏不留空白。 */
+type ClassSlot = { time: string; title: string; grade: string; teacher: string; room: string; center: string }
+
+function ClassTimetableWidget({ centerCode }: { centerCode?: string }) {
+  const { t } = useLanguage()
+  const [slots, setSlots] = useState<ClassSlot[]>([])
+  const [day, setDay] = useState("")
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let alive = true
+    const shiftDay = (base: string, n: number) => {
+      const d = new Date(base + "T00:00:00Z")
+      return new Date(d.getTime() + n * 86400000).toISOString().slice(0, 10)
+    }
+    ;(async () => {
+      try {
+        // 课程 id → 科目/年级/分行（schedules.course_id 是文本，不能用 expand）
+        const cr = await fetch("/api/pocketbase-proxy/api/collections/courses/records?perPage=500&fields=id,title,grade_level,subject,centerId")
+        const cj = await cr.json()
+        const cmap: Record<string, any> = {}
+        for (const c of (cj?.items || [])) cmap[c.id] = c
+
+        const start = todayKey()
+        for (let i = 0; i < 14; i++) {
+          const d = shiftDay(start, i)
+          const filter = `date >= "${d} 00:00:00" && date <= "${d} 23:59:59" && course_id != ""`
+          const r = await fetch(`/api/pocketbase-proxy/api/collections/schedules/records?perPage=200&sort=start_time&filter=${encodeURIComponent(filter)}`)
+          const j = await r.json()
+          const items = Array.isArray(j?.items) ? j.items : []
+          const mapped: ClassSlot[] = items.map((x: any) => {
+            const c = cmap[x.course_id] || {}
+            return {
+              time: `${x.start_time || ""}–${x.end_time || ""}`,
+              title: String(c.title || "").trim(),
+              grade: String(c.grade_level || "").trim(),
+              teacher: String(x.teacher_name || "").trim(),
+              room: String(x.room || "").trim(),
+              center: String(x.center || c.centerId || "").toUpperCase(),
+            }
+          }).filter((s: ClassSlot) => s.title && s.time !== "–")
+
+          const wantCenter = String(centerCode || "").toUpperCase()
+          const byCenter = wantCenter && wantCenter !== "ALL"
+            ? mapped.filter(s => s.center.includes(wantCenter))
+            : mapped
+          const use = byCenter.length ? byCenter : mapped
+          if (use.length) {
+            // 同一节可能同时有「每周模板行」和「真实日期行」，按 时段|课名|老师 去重
+            const seen = new Set<string>()
+            const deduped = use.filter(s => {
+              const k = `${s.time}|${s.title}|${s.teacher}`
+              if (seen.has(k)) return false
+              seen.add(k)
+              return true
+            })
+            if (!alive) return
+            setSlots(deduped)
+            setDay(d)
+            setLoading(false)
+            return
+          }
+        }
+        if (!alive) return
+        setSlots([]); setDay(start); setLoading(false)
+      } catch {
+        if (alive) setLoading(false)
+      }
+    })()
+    return () => { alive = false }
+  }, [centerCode])
+
+  const wk = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+  const weekLabel = day ? wk[new Date(day + "T00:00:00Z").getUTCDay()] : ""
+  const isToday = day === todayKey()
+  // 按开始时间分组成「时段」，同一时段内的课并排
+  const grouped = useMemo(() => {
+    const out: { time: string; items: ClassSlot[] }[] = []
+    for (const s of slots) {
+      const g = out.find(x => x.time === s.time)
+      if (g) g.items.push(s)
+      else out.push({ time: s.time, items: [s] })
+    }
+    return out
+  }, [slots])
+
+  if (loading) {
+    return <div className="flex h-full items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-gray-300" /></div>
+  }
+
+  return (
+    <div className="flex h-full w-full flex-col">
+      <div className="mb-2 flex items-center justify-between px-1">
+        <p className="text-lg font-bold text-gray-800">
+          {t("课堂时间表")} · {day} {weekLabel}
+          {!isToday && <span className="ml-2 text-xs font-normal text-gray-400">{t("今天没课，看最近一天")}</span>}
+        </p>
+        <span className="text-xs text-gray-500">{slots.length} {t("节")}</span>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        {slots.length === 0 ? (
+          <div className="flex h-full items-center justify-center text-sm text-gray-400">{t("接下来两周还没有排课")}</div>
+        ) : (
+          // 按「时段」分组：同一节同时上几班就并排在同一行，
+          // 这样看的是时间轴，而不是一栏一栏跳时间。
+          <div className="flex flex-col gap-2">
+            {grouped.map((g) => (
+              <div key={g.time} className="flex items-stretch gap-2.5 rounded-xl bg-neutral-50 px-4 py-3">
+                <div className="flex w-[120px] shrink-0 items-center border-r border-neutral-200 pr-3 text-[17px] font-bold tabular-nums text-neutral-900 xl:w-[152px] xl:text-[22px]">
+                  {g.time}
+                </div>
+                <div className="grid min-w-0 flex-1 gap-1.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))" }}>
+                  {g.items.map((s, i) => (
+                    <div key={i} className="min-w-0 rounded-lg bg-white px-3 py-2 ring-1 ring-neutral-200/70">
+                      <div className="truncate text-[15px] font-semibold text-neutral-900 xl:text-[19px]">{s.title}</div>
+                      <div className="truncate text-[12px] text-neutral-500 xl:text-[14px]">
+                        {[s.grade, s.teacher, s.room].filter(Boolean).join(" · ")}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
 
 // ─── Main Page ──────────────────────────────────────────────────────
@@ -687,6 +829,7 @@ function SlideshowOverlay({
           />
         )
       case "activityCalendar": return <ActivityCalendarWidget />
+      case "classTimetable": return <ClassTimetableWidget centerCode={centerCode} />
       case "birthdays": return <BirthdayWidget students={centerStudents} />
       case "events": return <EventsWidget
         events={events.length > 0 ? events : (eventsByWidget[w.id] || w.settings.events || [])} />
@@ -794,10 +937,34 @@ function DashboardContent() {
     const key = selectedCenter
     const loadFromPB = async () => {
       try {
+        // 「全部」没有自己的存档 —— 以前这里直接掉回默认模板，
+        // 于是 PU1/BATU14 里开着的「本月活动与假期」「课堂时间表」在全部模式就消失。
+        // 现在把两个分行的存档并起来（按第一份的顺序，缺的类型补在后面）。
+        if (key === "all") {
+          const res = await fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records?perPage=20`)
+          const data = await res.json()
+          const recs = (data?.items || []).filter((r: any) => Array.isArray(r.widgets) && r.widgets.length > 0)
+          if (recs.length > 0) {
+            const merged: WidgetConfig[] = []
+            for (const r of recs) {
+              for (const w of normalizeWidgets(r.widgets)) {
+                const dup = merged.find(x => x.type === w.type)
+                if (!dup) merged.push({ ...w, settings: { ...(w.settings || {}) } })
+                else if (w.enabled) dup.enabled = true
+              }
+            }
+            setWidgets(merged)
+            setEventsByWidget(recs[0].events || {})
+            setAnnouncementsByWidget(recs[0].announcements || {})
+            setWidgetRecordId(null) // 全部模式不写回某个分行的存档
+            return
+          }
+        }
         // try fetch existing per-center record
-        const res = await fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records?filter=${encodeURIComponent(`center="${pbEsc(key)}"`)}&perPage=1`)
+        const res = await fetch(`/api/pocketbase-proxy/api/collections/dashboard_widgets/records?filter=${encodeURIComponent(`center="${pbEsc(key)}"`)}&perPage=5&sort=-updated`)
         const data = await res.json()
-        const rec = data?.items?.[0]
+        // 空 widgets 的存档当没有（曾经留下一条 center 空、widgets 空的记录，会把整盘打回默认）
+        const rec = (data?.items || []).find((r: any) => Array.isArray(r.widgets) && r.widgets.length > 0)
         if (rec) {
           setWidgets(normalizeWidgets(rec.widgets || DEFAULT_WIDGETS))
           setEventsByWidget(rec.events || {})
@@ -1010,6 +1177,8 @@ function DashboardContent() {
         )
       case "activityCalendar":
         return <ActivityCalendarWidget />
+      case "classTimetable":
+        return <ClassTimetableWidget centerCode={selectedCenter} />
       case "birthdays":
         return <BirthdayWidget students={centerStudents} />
       case "events":
