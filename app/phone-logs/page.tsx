@@ -31,7 +31,9 @@ type Row = {
   out_sign?: string
   remark?: string
   purpose?: string
-  duration_min?: number | null
+  custody_min?: number | null
+  usage_min?: number | null
+  seq?: number
   recorded_by?: string
 }
 type Stu = { id: string; name: string; grade?: string; center?: string }
@@ -146,15 +148,28 @@ export default function PhoneLogsPage() {
     }
   }
 
-  const notIn = useMemo(() => {
-    const inIds = new Set(rows.filter((r) => !r.out_time).map((r) => String(r.studentId)))
-    return students
-      .filter((s) => !inIds.has(s.id))
-      .filter((s) => (q ? String(s.name || "").toLowerCase().includes(q.toLowerCase()) : true))
-  }, [rows, students, q])
+  // 学生当天最后一条决定他现在在哪一侧：没领回 = 手机在柜台；已领回 = 手上拿着用
+  const perStudent = useMemo(() => {
+    const map = new Map<string, Row>()
+    for (const r of rows) {
+      const k = String(r.studentId)
+      const cur = map.get(k)
+      if (!cur || String(r.in_time || "").localeCompare(String(cur.in_time || "")) >= 0) map.set(k, r)
+    }
+    return map
+  }, [rows])
+  const custodyIds = new Set([...perStudent.entries()].filter(([, r]) => !r.out_time).map(([k]) => k))
+  const usingIds = new Set([...perStudent.entries()].filter(([, r]) => !!r.out_time).map(([k]) => k))
 
-  const handedIn = rows.filter((r) => r.in_time).length
-  const pickedUp = rows.filter((r) => r.out_time).length
+  const notIn = useMemo(() => {
+    return students
+      .filter((s) => !custodyIds.has(s.id))
+      .filter((s) => (q ? String(s.name || "").toLowerCase().includes(q.toLowerCase()) : true))
+  }, [students, q, custodyIds])
+
+  const inCustody = custodyIds.size
+  const pickedUp = usingIds.size
+  const noRecord = Math.max(students.length - inCustody - pickedUp, 0)
   const canFix = ["admin", "office_admin"].includes(String(user?.role || ""))
   const purposeLabel = (k?: string) => {
     const p = PURPOSE.find((x) => x.key === String(k || ""))
@@ -237,30 +252,31 @@ export default function PhoneLogsPage() {
           {/* 统计 */}
           <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded-xl bg-white p-3 ring-1 ring-neutral-200/70">
-              <div className="text-[20px] font-semibold leading-none tabular-nums text-neutral-900">{handedIn}</div>
-              <div className="mt-1 text-[11px] text-neutral-400">{t("已领手机")}</div>
+              <div className="text-[20px] font-semibold leading-none tabular-nums text-neutral-900">{inCustody}</div>
+              <div className="mt-1 text-[11px] text-neutral-400">{t("手机在柜台")}</div>
             </div>
             <div className="rounded-xl bg-white p-3 ring-1 ring-neutral-200/70">
               <div className="text-[20px] font-semibold leading-none tabular-nums text-neutral-900">{pickedUp}</div>
-              <div className="mt-1 text-[11px] text-neutral-400">{t("已归还")}</div>
+              <div className="mt-1 text-[11px] text-neutral-400">{t("已领回（在用）")}</div>
             </div>
             <div className="rounded-xl bg-white p-3 ring-1 ring-neutral-200/70">
-              <div className="text-[20px] font-semibold leading-none tabular-nums text-amber-600">{rows.length - pickedUp}</div>
-              <div className="mt-1 text-[11px] text-neutral-400">{t("还没还")}</div>
+              <div className="text-[20px] font-semibold leading-none tabular-nums text-amber-600">{noRecord}</div>
+              <div className="mt-1 text-[11px] text-neutral-400">{t("今天还没交")}</div>
             </div>
             <div className="rounded-xl bg-white p-3 ring-1 ring-neutral-200/70">
               <div className="text-[20px] font-semibold leading-none tabular-nums text-neutral-900">{rows.length}</div>
-              <div className="mt-1 text-[11px] text-neutral-400">{t("今天有记录")}</div>
+              <div className="mt-1 text-[11px] text-neutral-400">{t("今天记录（轮）")}</div>
             </div>
           </div>
 
           {/* 手机：一行一张卡；电脑：纸本表格（2026-12-08 改，手机上不再横向挤七栏） */}
           <div className="rounded-xl bg-white ring-1 ring-neutral-200/70">
-            <div className="hidden grid-cols-[40px_1fr_90px_90px_80px_150px_1fr] gap-2 border-b bg-neutral-50 px-3 py-2 text-[11px] font-medium text-neutral-500 md:grid">
+            <div className="hidden grid-cols-[36px_1fr_70px_70px_76px_76px_130px_1fr] gap-2 border-b bg-neutral-50 px-3 py-2 text-[11px] font-medium text-neutral-500 md:grid">
               <div>No</div>
               <div>{t("学生")}</div>
-              <div>{t("领取时间")}</div>
-              <div>{t("归还时间")}</div>
+              <div>{t("交手机")}</div>
+              <div>{t("领回")}</div>
+              <div>{t("保管时长")}</div>
               <div>{t("使用时长")}</div>
               <div>{t("使用目的")}</div>
               <div>{t("备注")}</div>
@@ -281,7 +297,7 @@ export default function PhoneLogsPage() {
                       <div className="min-w-0">
                         <div className="truncate text-[13.5px] font-medium text-neutral-900">{r.student_name || "—"}</div>
                         <div className="mt-0.5 text-[11px] text-neutral-400">
-                          {dur(r.duration_min)} · {purposeLabel(r.purpose)}
+                          {t("保管")} {dur(r.custody_min)} · {t("使用")} {r.out_time ? dur(r.usage_min) : "—"} · {purposeLabel(r.purpose)}
                         </div>
                         {r.remark ? <div className="mt-0.5 text-[11px] text-neutral-500">{r.remark}</div> : null}
                       </div>
@@ -294,7 +310,7 @@ export default function PhoneLogsPage() {
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         {!r.out_time && (
                           <Button size="sm" variant="outline" disabled={busyId === r.id + "out_time"} onClick={() => void fix(r.id, "out_time", nowHM())}>
-                            <Check className="mr-1 h-3.5 w-3.5" />{t("记归还")}
+                            <Check className="mr-1 h-3.5 w-3.5" />{t("记领回")}
                           </Button>
                         )}
                         <input defaultValue={r.in_time || ""} placeholder="HH:MM" onBlur={(e) => { if (e.target.value !== (r.in_time || "")) void fix(r.id, "in_time", e.target.value.trim()) }} className="w-[70px] rounded border px-1.5 py-0.5 text-[11.5px] tabular-nums" />
@@ -313,15 +329,16 @@ export default function PhoneLogsPage() {
 
                   {/* 电脑版：跟纸本同列 */}
                   <div className="hidden md:block">
-                    <div className="grid grid-cols-[40px_1fr_90px_90px_80px_150px_1fr] items-center gap-2 text-[12.5px]">
-                      <div className="text-neutral-400">{i + 1}</div>
+                    <div className="grid grid-cols-[36px_1fr_70px_70px_76px_76px_130px_1fr] items-center gap-2 text-[12.5px]">
+                      <div className="text-neutral-400">{r.seq || i + 1}</div>
                       <div className="min-w-0">
                         <div className="truncate font-medium text-neutral-900">{r.student_name || "—"}</div>
                         <div className="text-[10.5px] text-neutral-400">{String(r.log_date || "").slice(0, 10)} · {r.center || ""}</div>
                       </div>
                       <div className="tabular-nums text-neutral-800">{r.in_time || "—"}</div>
                       <div className="tabular-nums text-neutral-800">{r.out_time || "—"}</div>
-                      <div className="tabular-nums text-neutral-600">{dur(r.duration_min)}</div>
+                      <div className="tabular-nums text-neutral-600">{dur(r.custody_min)}</div>
+                      <div className="tabular-nums text-neutral-600">{r.out_time ? dur(r.usage_min) : "—"}</div>
                       <div className="text-[11.5px] text-neutral-700">{purposeLabel(r.purpose)}</div>
                       <div className="truncate text-[11.5px] text-neutral-500">{r.remark || ""}</div>
                     </div>
@@ -329,7 +346,7 @@ export default function PhoneLogsPage() {
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         {!r.out_time && (
                           <Button size="sm" variant="outline" disabled={busyId === r.id + "out_time"} onClick={() => void fix(r.id, "out_time", nowHM())}>
-                            <Check className="mr-1 h-3.5 w-3.5" />{t("记归还")}
+                            <Check className="mr-1 h-3.5 w-3.5" />{t("记领回")}
                           </Button>
                         )}
                         <input defaultValue={r.in_time || ""} placeholder="HH:MM" onBlur={(e) => { if (e.target.value !== (r.in_time || "")) void fix(r.id, "in_time", e.target.value.trim()) }} className="w-[70px] rounded border px-1.5 py-0.5 text-[11.5px] tabular-nums" />
@@ -355,7 +372,7 @@ export default function PhoneLogsPage() {
           {/* 还没交的 */}
           <div className="mt-4 rounded-xl bg-white p-3 ring-1 ring-neutral-200/70">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[13px] font-semibold text-neutral-900">{t("还没交手机")} · {notIn.length}</div>
+              <div className="text-[13px] font-semibold text-neutral-900">{t("手机不在柜台")} · {notIn.length}</div>
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("搜学生")} className="rounded-lg border px-2 py-1 text-[12px] outline-none" />
             </div>
             {notIn.length === 0 ? (
@@ -374,7 +391,7 @@ export default function PhoneLogsPage() {
                       onClick={() => void mark(s, "in")}
                       className="shrink-0 rounded-lg bg-neutral-900 px-2.5 py-1 text-[11.5px] text-white active:opacity-90 disabled:bg-neutral-400"
                     >
-                      <Smartphone className="mr-1 inline h-3 w-3" />{t("交手机")}
+                      <Smartphone className="mr-1 inline h-3 w-3" />{usingIds.has(s.id) ? t("手机交回") : t("交手机")}
                     </button>
                   </div>
                 ))}
@@ -403,13 +420,14 @@ export default function PhoneLogsPage() {
             <div className="py-10 text-center text-[12.5px] text-neutral-400">{t("这个学生还没有记录")}</div>
           ) : (
             <div className="mt-2 overflow-x-auto">
-              <table className="min-w-[720px] w-full border-collapse text-[12px]">
+              <table className="min-w-[780px] w-full border-collapse text-[12px]">
                 <thead>
                   <tr className="bg-neutral-50 text-[10.5px] text-neutral-500">
                     <th className="border px-1.5 py-1 text-left">No</th>
                     <th className="border px-1.5 py-1 text-left">{t("日期")}</th>
-                    <th className="border px-1.5 py-1 text-left">{t("领取时间")}</th>
-                    <th className="border px-1.5 py-1 text-left">{t("归还时间")}</th>
+                    <th className="border px-1.5 py-1 text-left">{t("交手机")}</th>
+                    <th className="border px-1.5 py-1 text-left">{t("领回")}</th>
+                    <th className="border px-1.5 py-1 text-left">{t("保管时长")}</th>
                     <th className="border px-1.5 py-1 text-left">{t("使用时长")}</th>
                     <th className="border px-1.5 py-1 text-left">{t("使用目的")}</th>
                     <th className="border px-1.5 py-1 text-left">{t("备注")}</th>
@@ -418,11 +436,12 @@ export default function PhoneLogsPage() {
                 <tbody>
                   {stuRows.map((r, i) => (
                     <tr key={r.id}>
-                      <td className="border px-1.5 py-1 text-neutral-400">{i + 1}</td>
+                      <td className="border px-1.5 py-1 text-neutral-400">{r.seq || i + 1}</td>
                       <td className="border px-1.5 py-1 tabular-nums">{String(r.log_date || "").slice(0, 10)}</td>
                       <td className="border px-1.5 py-1 tabular-nums">{r.in_time || ""}</td>
                       <td className="border px-1.5 py-1 tabular-nums">{r.out_time || ""}</td>
-                      <td className="border px-1.5 py-1 tabular-nums text-neutral-600">{dur(r.duration_min)}</td>
+                      <td className="border px-1.5 py-1 tabular-nums text-neutral-600">{dur(r.custody_min)}</td>
+                      <td className="border px-1.5 py-1 tabular-nums text-neutral-600">{r.out_time ? dur(r.usage_min) : "—"}</td>
                       <td className="border px-1.5 py-1">{purposeLabel(r.purpose)}</td>
                       <td className="border px-1.5 py-1 text-neutral-600">{r.remark || ""}</td>
                     </tr>
