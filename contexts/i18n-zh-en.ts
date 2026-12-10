@@ -4365,4 +4365,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "保管时长": "Custody",
   "手机不在柜台": "Not at the counter",
   "手机交回": "Hand back",
+  "贡献": "Contribution",
+  "看明细": "Details",
+  "可用": "Available",
 }

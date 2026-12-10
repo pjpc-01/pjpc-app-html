@@ -1,8 +1,10 @@
 "use client"
 
+import { useEffect, useState } from "react"
+import Link from "next/link"
 import { useLanguage } from "@/contexts/language-context"
 import { useStudentHome } from "@/hooks/useStudentHome"
-import { AlertCircle } from "lucide-react"
+import { AlertCircle, Star } from "lucide-react"
 
 /**
  * 我的积分（2026-12-07 改版：照家长端版式）
@@ -11,6 +13,14 @@ import { AlertCircle } from "lucide-react"
 export default function MyPointsPage() {
   const { t } = useLanguage()
   const { data, loading, error, reload } = useStudentHome()
+  // 贡献积分并进这一页（老板 2026-12-10：学生找不到「我的贡献」，要跟积分放一起看）
+  const [contrib, setContrib] = useState<any>(null)
+  useEffect(() => {
+    fetch("/api/contribution/summary", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => { if (d?.success) setContrib(d) })
+      .catch(() => {})
+  }, [])
 
   const p = data?.points || { total: 0, monthly: 0, recent: [] }
   const recent: any[] = p.recent || []
@@ -43,6 +53,35 @@ export default function MyPointsPage() {
               <div className="mt-1 text-[26px] font-semibold leading-none tabular-nums text-neutral-900">{p.monthly}</div>
             </div>
           </div>
+
+          {contrib && (() => {
+            const b = contrib.balance || {}
+            const willEarn = Number(b.locked?.willEarn || 0)
+            return (
+              <Link href="/my/contribution" className="mt-3 block rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70 active:bg-neutral-50">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-[12px] text-neutral-400">
+                    <Star className="h-3.5 w-3.5" />{t("贡献积分")}
+                  </span>
+                  <span className="text-[11.5px] text-neutral-400">{t("看明细")} ›</span>
+                </div>
+                <div className="mt-2 grid grid-cols-3 text-center">
+                  <div>
+                    <div className="text-[19px] font-semibold leading-none tabular-nums text-neutral-900">{Number(b.available || 0)}</div>
+                    <div className="mt-1 text-[11px] text-neutral-400">{t("可用")}</div>
+                  </div>
+                  <div>
+                    <div className="text-[19px] font-semibold leading-none tabular-nums text-amber-600">{willEarn}</div>
+                    <div className="mt-1 text-[11px] text-neutral-400">{t("待发放")}</div>
+                  </div>
+                  <div>
+                    <div className="text-[19px] font-semibold leading-none tabular-nums text-neutral-900">{Number(b.contributed || 0)}</div>
+                    <div className="mt-1 text-[11px] text-neutral-400">{t("累计贡献")}</div>
+                  </div>
+                </div>
+              </Link>
+            )
+          })()}
 
           <div className="mt-4 text-[13px] font-medium text-neutral-900">{t("积分流水")}</div>
           <div className="mt-0.5 text-[11.5px] text-neutral-400">{t("最近")} {recent.length} {t("条")}</div>
