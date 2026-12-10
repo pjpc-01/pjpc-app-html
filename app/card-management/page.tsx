@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import PageLayout from "@/components/layouts/PageLayout"
 import { fetchAllPaged } from '@/lib/paged-client'
+import { isActiveStudent } from '@/lib/student-status'
 
 interface NfcCard {
   id: string
@@ -139,7 +140,7 @@ export default function CardManagementPage() {
     const pu1: PersonInfo[] = []
     const batu14: PersonInfo[] = []
     for (const s of Object.values(students)) {
-      if (s.status === "graduated" || s.status === "deleted" || s.status === "inactive") continue
+      if (!isActiveStudent(s as any)) continue
       // Skip test data
       if (s.name?.toLowerCase() === "test user" || s.name?.toLowerCase() === "aa" || s.name?.startsWith("__LOCAL_TEST")) continue
       if (s.cardNumber && s.cardNumber !== "-") continue
@@ -229,7 +230,8 @@ export default function CardManagementPage() {
         fetchAllPaged('teachers', ''),
       ])
       setAllPeople({
-        students: sList.map((s: any) => ({ id: s.id, name: s.student_name || s.name, cardNumber: s.cardNumber })),
+        // 转绑也只能选在读学生：停学/毕业/转校的人不再出现在下拉里
+        students: sList.filter((s: any) => isActiveStudent(s)).map((s: any) => ({ id: s.id, name: s.student_name || s.name, cardNumber: s.cardNumber })),
         teachers: tList.map((t: any) => ({ id: t.id, name: t.name || t.teacher_name, cardNumber: t.cardNumber })),
       })
     } catch {}
@@ -264,7 +266,7 @@ export default function CardManagementPage() {
       cards.filter(c => c.type === "student" && c.status === "active").map(c => c.studentId)
     )
     const unlinkedStudents = Object.values(students).filter(s => {
-      if (s.status === "graduated" || s.status === "deleted" || s.status === "inactive") return false
+      if (!isActiveStudent(s as any)) return false
       if (s.name?.toLowerCase() === "test user" || s.name?.toLowerCase() === "aa" || s.name?.startsWith("__LOCAL_TEST")) return false
       return !activeCardStudentIds.has(s.id)
     })

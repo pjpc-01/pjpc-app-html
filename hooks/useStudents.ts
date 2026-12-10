@@ -9,7 +9,7 @@ export type Student = PocketBaseStudent
 // 2026-12-04 院长反馈：停学/离校的学生还在学费表里出现 —— 根因是这里把全库
 // 152 个学生（含 40 个 withdrawn、3 个 deleted）一股脑返回，各页面只过滤了 graduated。
 // 需要历史名单的页面（学生管理）传 { includeInactive: true }。
-const INACTIVE = new Set(['withdrawn', 'inactive', 'deleted', 'transferred', 'graduated'])
+import { isActiveStudent } from '@/lib/student-status'
 
 export const useStudents = (options?: { includeInactive?: boolean }) => {
   const includeInactive = options?.includeInactive === true
@@ -25,7 +25,7 @@ export const useStudents = (options?: { includeInactive?: boolean }) => {
       const allStudents = await getAllStudents()
       const visible = includeInactive
         ? allStudents
-        : allStudents.filter((s: any) => !INACTIVE.has(String(s.status || 'active').toLowerCase()))
+        : allStudents.filter((s: any) => isActiveStudent(s))
       // Normalize grade at source
       const normalized = visible.map((s: any) => ({
         ...s,
