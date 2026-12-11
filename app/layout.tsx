@@ -62,6 +62,13 @@ export default function RootLayout({
             __html: `(function(){try{var t=localStorage.getItem('pjpc_theme');if(t==='glitch'||t==='scramble'||t==='paper'){document.documentElement.dataset.theme=t;}}catch(e){}})();`,
           }}
         />
+        {/* App（Capacitor 壳）标记：首帧前就打在 <html> 上，App 里不显示「系统加载中…」那种加载页，
+            只留黑底接欢迎特效（2026-12-11 老板：app的不要那个加载中） */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var c=window.Capacitor;var p=(c&&typeof c.getPlatform==='function')?c.getPlatform():'';if(p==='android'||p==='ios'||(c&&c.isNativePlatform&&c.isNativePlatform())){document.documentElement.setAttribute('data-app','native');}}catch(e){}})();`,
+          }}
+        />
       </head>
       <body className={inter.className}>
         <ThemeProvider>

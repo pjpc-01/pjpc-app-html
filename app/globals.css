@@ -1162,3 +1162,15 @@ html:not([data-theme]) main tbody tr:hover {
 @media (prefers-reduced-motion: reduce) {
   .route-enter { animation: none !important; }
 }
+
+/* ── App（Capacitor 壳）：不要「系统加载中…」这类加载页，只留黑底接欢迎特效 ──────────
+   2026-12-11 老板：app的不要那个加载中。
+   标记由 app/layout.tsx 的 head 内联脚本在首帧前打在 <html data-app="native"> 上，
+   所以 App 里不会闪一下再消失。浏览器完全不受影响（照旧显示加载页）。 */
+html[data-app="native"],
+html[data-app="native"] body {
+  background: #070709;
+}
+html[data-app="native"] [data-loading-screen] {
+  display: none !important;
+}
