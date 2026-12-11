@@ -47,6 +47,7 @@ import {
   UserRound,
   MessageSquarePlus,
   Smartphone,
+  ListChecks,
 } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
@@ -84,6 +85,7 @@ const NAV_LABEL_MAP: Record<string, string> = {
   "作业管理": "nav.homework",
   "成绩管理": "nav.grades",
   "学校成绩单": "nav.school_results",
+  "学习计划": "nav.study_plans",
   "接送管理": "nav.pickup",
   "每日日志": "nav.daily_logs",
   "资源库": "nav.resource_library",
@@ -174,6 +176,7 @@ const EDU_TEACHING_GROUP: NavItem[] = [
   { label: "作业管理", href: "/homework", icon: FileEdit },
   { label: "成绩管理", href: "/grades", icon: GraduationCap },
   { label: "学校成绩单", href: "/school-results", icon: GraduationCap },
+  { label: "学习计划", href: "/study-plans", icon: ListChecks },
   { label: "安亲班月测", href: "/monthly-tests", icon: ClipboardCheck },
   { label: "活动管理", href: "/activities", icon: CalendarCheck },
   { label: "假期与停课", href: "/holidays", icon: CalendarCheck },
@@ -354,6 +357,7 @@ const ROLE_CONFIGS: Record<string, RoleConfig> = {
               { label: "作业管理", href: "/homework", icon: FileEdit },
               { label: "成绩管理", href: "/grades", icon: GraduationCap },
               { label: "学校成绩单", href: "/school-results", icon: GraduationCap },
+              { label: "学习计划", href: "/study-plans", icon: ListChecks },
               { label: "安亲班月测", href: "/monthly-tests", icon: ClipboardCheck },
               { label: "教学评估", href: "/teacher-teaching-report", icon: ClipboardCheck },
               { label: "假期与停课", href: "/holidays", icon: CalendarCheck },
@@ -862,6 +866,7 @@ export default function AppShell({
     "/phone-logs": { label: t("手机签到簿"), parent: t("学生") },
     "/grades": { label: t("成绩管理"), parent: t("教务") },
     "/school-results": { label: t("学校成绩单"), parent: t("教务") },
+    "/study-plans": { label: t("学习计划"), parent: t("教务") },
     "/pickup": { label: t("接送管理"), parent: t("教务") },
     "/student-leave": { label: t("学生请假"), parent: t("教务") },
     "/parent-management": { label: t("家长管理"), parent: t("教务") },

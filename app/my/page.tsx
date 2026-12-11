@@ -13,13 +13,14 @@ import { useStudentHome } from "@/hooks/useStudentHome"
 import { useMemo } from "react"
 import { formatGrade } from "@/lib/utils"
 import { isCourseOnly } from "@/lib/enrollment"
-import { Calendar, CalendarDays, BookOpen, Trophy, Target, Megaphone, CalendarCheck, FileText, Award, AlertCircle, Settings, Receipt, Smartphone, Star } from "lucide-react"
+import { Calendar, CalendarDays, BookOpen, Trophy, Target, Megaphone, CalendarCheck, FileText, Award, AlertCircle, Settings, Receipt, Smartphone, Star, ListChecks } from "lucide-react"
 
 const TILES = [
   { href: "/my/attendance", label: "出勤", icon: CalendarCheck },
   { href: "/my/codex", label: "学情", icon: Target },
   { href: "/my/notices", label: "公告", icon: Megaphone },
   { href: "/my/phone", label: "交手机", icon: Smartphone },
+  { href: "/my/plan", label: "我的计划", icon: ListChecks },
   { href: "/my/leave", label: "请假", icon: CalendarCheck },
   { href: "/my/reports", label: "报告", icon: FileText },
   { href: "/my/billing", label: "账单", icon: Receipt },

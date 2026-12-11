@@ -1,0 +1,168 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { requireRoles } from '@/lib/api-auth'
+import { getAdminToken } from '@/lib/pb-admin-token'
+import { pbFetchRaw } from '@/lib/pb-fetch'
+import { getParentScope } from '@/lib/parent-scope'
+import { getTemplate, PLAN_TEMPLATES } from '@/lib/plan-templates'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+/**
+ * 学生学习计划（打勾计划），2026-12-11
+ *
+ * 老板发的「30 天烘焙打勾计划」搬进系统：学生自己每天打勾，家长和老师看得到进度。
+ *
+ * GET  ?studentId=      学生看自己 / 家长看自己孩子 / 老师管理员看任意
+ * GET  ?templates=1     模板清单（后台建计划时选）
+ * POST {action:'assign', studentId, template, startDate?}   老师/管理员派计划
+ * POST {action:'tick', planId, day, on?}                    学生打勾/取消（家长也可以代打）
+ * POST {action:'remove', planId}                            管理员删
+ *
+ * 权限一律在这一层判：PB 集合不开任何直读直写（listRule 全 null）。
+ */
+
+function todayMY(): string {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: '2-digit', day: '2-digit' })
+  return fmt.format(new Date())
+}
+
+async function myChildIds(gate: any): Promise<string[]> {
+  const role = String(gate?.session?.role || '')
+  if (role === 'student') {
+    const own = String(gate.session.studentId || '')
+    return own ? [own] : []
+  }
+  if (role === 'parent') {
+    const email = String(gate.session.email || '')
+    if (!email) return []
+    const scope = await getParentScope(email)
+    return Array.isArray(scope?.childIds) ? scope!.childIds : []
+  }
+  return []
+}
+
+export async function GET(request: NextRequest) {
+  const gate = await requireRoles(request, ['parent', 'student', 'admin', 'office_admin', 'teacher'])
+  if ('error' in gate) return gate.error
+
+  const { searchParams } = new URL(request.url)
+  if (searchParams.get('templates')) {
+    return NextResponse.json({
+      success: true,
+      templates: PLAN_TEMPLATES.map((x) => ({ key: x.key, title: x.title, count: x.items.length })),
+    })
+  }
+
+  try {
+    const role = String(gate.session.role || '')
+    const isStaff = ['admin', 'office_admin', 'teacher'].includes(role)
+    const sid = String(searchParams.get('studentId') || '') || String(gate.session.studentId || '')
+
+    if (!isStaff && sid) {
+      const mine = await myChildIds(gate)
+      if (!mine.includes(sid)) return NextResponse.json({ success: false, error: '只能看自己的计划' }, { status: 403 })
+    }
+    const token = await getAdminToken()
+    // 老师/管理员不传 studentId 就是「所有人的计划」清单（后台列表用）
+    const filter = sid ? `&filter=${encodeURIComponent(`student="${sid.replace(/"/g, '')}"`)}` : ''
+    const r = await pbFetchRaw(
+      `/api/collections/study_plans/records?perPage=60&sort=-created&expand=student${filter}`,
+      { token },
+    )
+    const d: any = r.ok ? await r.json() : { items: [] }
+    const plans = (d.items || []).map((p: any) => {
+      const prog = (p.progress || {}) as Record<string, string>
+      const total = Array.isArray(p.items) ? p.items.length : 0
+      const done = Object.keys(prog).filter((k) => prog[k]).length
+      return { ...p, total, done, studentName: p.expand?.student?.name || '' }
+    })
+    return NextResponse.json({ success: true, plans })
+  } catch (e: any) {
+    return NextResponse.json({ success: false, error: e?.message || '读取失败' }, { status: 500 })
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const gate = await requireRoles(request, ['parent', 'student', 'admin', 'office_admin', 'teacher'])
+  if ('error' in gate) return gate.error
+
+  const body = await request.json().catch(() => ({} as any))
+  const action = String(body?.action || '')
+  const role = String(gate.session.role || '')
+  const isStaff = ['admin', 'office_admin', 'teacher'].includes(role)
+  const token = await getAdminToken()
+
+  try {
+    if (action === 'assign') {
+      if (!isStaff) return NextResponse.json({ success: false, error: '只有老师/管理员能派计划' }, { status: 403 })
+      const studentId = String(body?.studentId || '')
+      const key = String(body?.template || 'bake30')
+      const tpl = getTemplate(key)
+      if (!studentId || !tpl) return NextResponse.json({ success: false, error: '缺少学生或模板' }, { status: 400 })
+
+      const payload = {
+        student: studentId,
+        title: String(body?.title || tpl.title),
+        template: tpl.key,
+        start_date: String(body?.startDate || todayMY()),
+        items: tpl.items,
+        progress: {},
+        note: tpl.footer || '',
+        assigned_by: String(gate.session.email || gate.session.name || ''),
+        active: true,
+      }
+      const r = await pbFetchRaw('/api/collections/study_plans/records', { method: 'POST', token, body: payload })
+      const d: any = r.ok ? await r.json() : await r.json().catch(() => ({}))
+      if (!r.ok) return NextResponse.json({ success: false, error: d?.message || '派发失败' }, { status: 502 })
+      return NextResponse.json({ success: true, plan: d })
+    }
+
+    if (action === 'tick') {
+      const planId = String(body?.planId || '')
+      const day = Number(body?.day || 0)
+      const on = body?.on !== false
+      if (!planId || !day) return NextResponse.json({ success: false, error: '缺少参数' }, { status: 400 })
+
+      const cur = await pbFetchRaw(`/api/collections/study_plans/records/${encodeURIComponent(planId)}`, { token })
+      const rec: any = cur.ok ? await cur.json() : null
+      if (!rec) return NextResponse.json({ success: false, error: '找不到这个计划' }, { status: 404 })
+
+      if (!isStaff) {
+        const mine = await myChildIds(gate)
+        if (!mine.includes(String(rec.student || ''))) {
+          return NextResponse.json({ success: false, error: '只能打自己的计划' }, { status: 403 })
+        }
+      }
+      const items = Array.isArray(rec.items) ? rec.items : []
+      if (!items.some((x: any) => Number(x.d) === day)) {
+        return NextResponse.json({ success: false, error: '计划里没有这一天' }, { status: 400 })
+      }
+
+      const prog: Record<string, string> = { ...(rec.progress || {}) }
+      if (on) prog[String(day)] = todayMY()
+      else delete prog[String(day)]
+
+      const r = await pbFetchRaw(`/api/collections/study_plans/records/${encodeURIComponent(planId)}`, {
+        method: 'PATCH', token, body: { progress: prog },
+      })
+      const d: any = r.ok ? await r.json() : await r.json().catch(() => ({}))
+      if (!r.ok) return NextResponse.json({ success: false, error: d?.message || '保存失败' }, { status: 502 })
+      return NextResponse.json({ success: true, plan: d })
+    }
+
+    if (action === 'remove') {
+      if (!['admin', 'office_admin'].includes(role)) {
+        return NextResponse.json({ success: false, error: '只有管理员能删' }, { status: 403 })
+      }
+      const planId = String(body?.planId || '')
+      if (!planId) return NextResponse.json({ success: false, error: '缺少参数' }, { status: 400 })
+      await pbFetchRaw(`/api/collections/study_plans/records/${encodeURIComponent(planId)}`, { method: 'DELETE', token })
+      return NextResponse.json({ success: true })
+    }
+
+    return NextResponse.json({ success: false, error: '未知操作' }, { status: 400 })
+  } catch (e: any) {
+    return NextResponse.json({ success: false, error: e?.message || '操作失败' }, { status: 500 })
+  }
+}
