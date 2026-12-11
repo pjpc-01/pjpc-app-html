@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { AlertCircle } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
-import SchoolResultCard from "@/components/parent/SchoolResultCard"
+import SchoolResultList from "@/components/parent/SchoolResultList"
 
 /**
  * 我的报告（2026-12-07 改版：照家长端版式）
@@ -37,7 +37,7 @@ export default function MyReportsPage() {
       <div className="pt-3 text-[17px] font-semibold text-neutral-900">{t("我的报告")}</div>
       <div className="mt-0.5 text-[12.5px] text-neutral-500">{t("每个学期的成绩报告")}</div>
 
-      <SchoolResultCard />
+      <SchoolResultList />
 
       {loading ? (
         <div className="mt-4 space-y-3">

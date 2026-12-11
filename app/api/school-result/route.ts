@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { pbFetchRaw } from '@/lib/pb-fetch'
 import { getAdminToken } from '@/lib/pb-admin-token'
+import { getParentScope } from '@/lib/parent-scope'
 
 /**
  * 学校期末成绩单（SMK PU1 的 Google Apps Script 查询站）代理，2026-12-11
@@ -66,6 +67,22 @@ function kelasGuess(classNames: string[], className: string, grade: string): { f
   const want = tail ? `${formNo} ${tail}` : ''
   const hit = classNames.find((k) => k.toUpperCase() === want)
   return hit ? { form: formNo, kelas: hit } : { form: formNo }
+}
+
+/** 当前账号能看的 studentId 列表：学生=自己；家长=所有孩子 */
+async function myChildIds(gate: any): Promise<string[]> {
+  const role = String(gate?.session?.role || '')
+  if (role === 'student') {
+    const own = String(gate.session.studentId || '')
+    return own ? [own] : []
+  }
+  if (role === 'parent') {
+    const email = String(gate.session.email || '')
+    if (!email) return []
+    const scope = await getParentScope(email)
+    return Array.isArray(scope?.childIds) ? scope!.childIds : []
+  }
+  return []
 }
 
 export async function GET(request: NextRequest) {
@@ -156,6 +173,113 @@ export async function GET(request: NextRequest) {
       const d = await gas({ aksi: 'slip', token, kunci })
       if (!d?.ok) return NextResponse.json({ success: false, error: d?.mesej || '取不到成绩单' }, { status: 502 })
       return NextResponse.json({ success: true, data: d.data, jenis: d.jenis || 'application/pdf', namaFail: d.namaFail || 'slip.pdf' })
+    }
+
+    // ── 管理员查到后存起来：家长/学生端只读已存档的成绩单 ────────────────────────
+    if (action === 'save') {
+      const staff = ['admin', 'office_admin', 'teacher']
+      if (!staff.includes(String(gate.session.role))) {
+        return NextResponse.json({ success: false, error: '只有老师/管理员能存档' }, { status: 403 })
+      }
+      const studentId = String(searchParams.get('studentId') || '')
+      const token = String(searchParams.get('token') || '')
+      const kunci = String(searchParams.get('kunci') || '')
+      const title = String(searchParams.get('title') || '').trim()
+      const form = String(searchParams.get('form') || '').trim()
+      const kelas = String(searchParams.get('kelas') || '').trim()
+      const rec = issued.get(token)
+      if (!studentId || !kunci || !title) return NextResponse.json({ success: false, error: '缺少参数' }, { status: 400 })
+      if (!rec || Date.now() - rec.at > 15 * 60_000) return NextResponse.json({ success: false, error: '查询已过期，请重新查一次' }, { status: 403 })
+
+      const d = await gas({ aksi: 'slip', token, kunci })
+      if (!d?.ok || !d.data) return NextResponse.json({ success: false, error: d?.mesej || '取不到成绩单' }, { status: 502 })
+
+      const pbToken = await getAdminToken()
+      const bytes = Buffer.from(String(d.data), 'base64')
+      const fd = new FormData()
+      fd.set('student', studentId)
+      fd.set('student_name', String(searchParams.get('studentName') || ''))
+      fd.set('exam_title', title)
+      fd.set('form', form)
+      fd.set('kelas', kelas)
+      fd.set('uploaded_by', String(gate.session.email || gate.session.name || gate.session.id))
+      fd.set('file', new Blob([bytes], { type: 'application/pdf' }), String(d.namaFail || `${title}.pdf`))
+      const up = await fetch(`${process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090'}/api/collections/school_result_slips/records`, {
+        method: 'POST', headers: { Authorization: pbToken }, body: fd,
+      })
+      const upJson: any = await up.json().catch(() => ({}))
+      if (!up.ok) return NextResponse.json({ success: false, error: upJson?.message || '存档失败' }, { status: 502 })
+
+      // 顺手把班级写回学生档案（之前 29 个 PU1 学生只有 2 个有班级）
+      if (kelas) {
+        const sr = await pbFetchRaw(`/api/collections/students/records/${encodeURIComponent(studentId)}?fields=class_name`, { token: pbToken })
+        const s: any = sr.ok ? await sr.json() : {}
+        if (!String(s?.class_name || '').trim()) {
+          await pbFetchRaw(`/api/collections/students/records/${encodeURIComponent(studentId)}`, {
+            method: 'PATCH', token: pbToken, body: { class_name: kelas },
+          }).catch(() => {})
+        }
+      }
+      return NextResponse.json({ success: true, id: upJson?.id || '', file: Array.isArray(upJson?.file) ? (upJson.file[0] || '') : String(upJson?.file || '') })
+    }
+
+    if (action === 'saved') {
+      const sid = String(searchParams.get('studentId') || '')
+      // 家长看自己孩子、学生看自己；老师/管理员可以按 studentId 查任意人
+      const isStaff = ['admin', 'office_admin', 'teacher'].includes(String(gate.session.role))
+      if (!isStaff) {
+        const mine = await myChildIds(gate)
+        if (sid && !mine.includes(sid)) return NextResponse.json({ success: false, error: '只能看自己孩子的成绩单' }, { status: 403 })
+      }
+      const pbToken = await getAdminToken()
+      let filter = ''
+      if (sid) {
+        filter = `student="${sid.replace(/"/g, '')}"`
+      } else if (!isStaff) {
+        const mine = await myChildIds(gate)
+        if (!mine.length) return NextResponse.json({ success: true, items: [] })
+        filter = mine.map((x) => `student="${x}"`).join(' || ')
+      }
+      const q = `perPage=100&sort=-created&fields=id,student,student_name,exam_title,form,kelas,file,created`
+      const r = await pbFetchRaw(`/api/collections/school_result_slips/records?${q}${filter ? `&filter=${encodeURIComponent(filter)}` : ''}`, { token: pbToken })
+      const d: any = r.ok ? await r.json() : { items: [] }
+      return NextResponse.json({ success: true, items: d.items || [] })
+    }
+
+    if (action === 'file') {
+      const id = String(searchParams.get('id') || '')
+      const f = String(searchParams.get('f') || '')
+      if (!id || !f) return NextResponse.json({ success: false, error: '缺少参数' }, { status: 400 })
+      const pbToken = await getAdminToken()
+      const recRes = await pbFetchRaw(`/api/collections/school_result_slips/records/${encodeURIComponent(id)}?fields=student,file`, { token: pbToken })
+      const rec: any = recRes.ok ? await recRes.json() : null
+      const files = Array.isArray(rec?.file) ? rec.file : (rec?.file ? [String(rec.file)] : [])
+      if (!rec || !files.includes(f)) return NextResponse.json({ success: false, error: '找不到成绩单' }, { status: 404 })
+      const isStaff = ['admin', 'office_admin', 'teacher'].includes(String(gate.session.role))
+      if (!isStaff) {
+        const mine = await myChildIds(gate)
+        if (!mine.includes(String(rec.student || ''))) {
+          return NextResponse.json({ success: false, error: '只能看自己孩子的成绩单' }, { status: 403 })
+        }
+      }
+      const fileRes = await fetch(
+        `${process.env.NEXT_PUBLIC_POCKETBASE_URL || 'http://127.0.0.1:8090'}/api/files/school_result_slips/${encodeURIComponent(id)}/${encodeURIComponent(f)}`,
+        { headers: { Authorization: pbToken } },
+      )
+      if (!fileRes.ok) return NextResponse.json({ success: false, error: '取不到文件' }, { status: 502 })
+      const buf = Buffer.from(await fileRes.arrayBuffer())
+      return new NextResponse(buf, { headers: { 'Content-Type': 'application/pdf', 'Cache-Control': 'private, max-age=300' } })
+    }
+
+    if (action === 'delete') {
+      if (!['admin', 'office_admin'].includes(String(gate.session.role))) {
+        return NextResponse.json({ success: false, error: '只有管理员能删' }, { status: 403 })
+      }
+      const id = String(searchParams.get('id') || '')
+      if (!id) return NextResponse.json({ success: false, error: '缺少参数' }, { status: 400 })
+      const pbToken = await getAdminToken()
+      await pbFetchRaw(`/api/collections/school_result_slips/records/${encodeURIComponent(id)}`, { method: 'DELETE', token: pbToken })
+      return NextResponse.json({ success: true })
     }
 
     return NextResponse.json({ success: false, error: '未知操作' }, { status: 400 })
