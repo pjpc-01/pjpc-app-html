@@ -4420,4 +4420,10 @@ export const ZH_TO_EN: Record<string, string> = {
   "删掉这个计划？打勾记录也一起没了": "Delete this plan? Its tick records go too.",
   "已派给": "Assigned to",
   "学校成绩查询站": "School results portal",
+  "每天一个小目标，做完打勾": "One small goal a day — tick when done",
+  "选一个计划来做": "Pick a plan to start",
+  "选好后挑一个开始的日期，从那天起算第 1 天": "Choose a start date — Day 1 counts from then",
+  "再加一个计划": "Add another plan",
+  "打勾会自动保存，家长和老师都看得到进度": "Ticks save automatically; parents and teachers see the progress",
+  "孩子还没有开始学习计划，可以在学生端自己挑一个来开始": "Your child hasn't started a plan yet — they can pick one in the student app",
 }

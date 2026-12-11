@@ -50,7 +50,9 @@ export async function GET(request: NextRequest) {
   if (searchParams.get('templates')) {
     return NextResponse.json({
       success: true,
-      templates: PLAN_TEMPLATES.map((x) => ({ key: x.key, title: x.title, count: x.items.length })),
+      templates: PLAN_TEMPLATES.map((x) => ({
+        key: x.key, title: x.title, subtitle: x.subtitle || '', count: x.items.length, footer: x.footer || '',
+      })),
     })
   }
 
@@ -95,11 +97,28 @@ export async function POST(request: NextRequest) {
 
   try {
     if (action === 'assign') {
-      if (!isStaff) return NextResponse.json({ success: false, error: '只有老师/管理员能派计划' }, { status: 403 })
-      const studentId = String(body?.studentId || '')
+      // 学生可以自己挑一个计划开始；家长不行（只读）；老师/管理员可以派给任意学生
+      const ownId = String(gate.session.studentId || '')
+      if (!isStaff && role !== 'student') {
+        return NextResponse.json({ success: false, error: '只有学生本人或老师能开计划' }, { status: 403 })
+      }
+      const studentId = String(body?.studentId || '') || (role === 'student' ? ownId : '')
+      if (!isStaff && studentId !== ownId) {
+        return NextResponse.json({ success: false, error: '只能开自己的计划' }, { status: 403 })
+      }
       const key = String(body?.template || 'bake30')
       const tpl = getTemplate(key)
       if (!studentId || !tpl) return NextResponse.json({ success: false, error: '缺少学生或模板' }, { status: 400 })
+
+      // 同一学生同一模板只留一份，重复点就返回已有的
+      const dup = await pbFetchRaw(
+        `/api/collections/study_plans/records?perPage=1&filter=${encodeURIComponent(`student="${studentId}" && template="${tpl.key}"`)}`,
+        { token },
+      )
+      const dupD: any = dup.ok ? await dup.json() : { items: [] }
+      if (Array.isArray(dupD.items) && dupD.items.length) {
+        return NextResponse.json({ success: true, plan: dupD.items[0], existed: true })
+      }
 
       const payload = {
         student: studentId,
