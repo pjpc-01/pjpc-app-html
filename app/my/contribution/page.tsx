@@ -1,5 +1,7 @@
 "use client"
 
+import { pbDateKey } from "@/lib/utils"
+
 /**
  * 我的贡献（学生）—— 货架式排版（类似 Shopee/Lazada 的商品列表）。
  *
@@ -472,7 +474,7 @@ export default function MyContributionPage() {
                   <li key={x.id} className="flex items-center justify-between py-2 text-sm">
                     <div>
                       <p>{x.item_name || "-"}</p>
-                      <p className="text-xs text-gray-400">{String(x.created || "").slice(0, 10)}</p>
+                      <p className="text-xs text-gray-400">{pbDateKey(x.created)}</p>
                     </div>
                     <span className="font-medium text-orange-600">+{x.points}</span>
                   </li>
@@ -491,7 +493,7 @@ export default function MyContributionPage() {
                   <li key={x.id} className="flex items-center justify-between py-2 text-sm">
                     <div>
                       <p>{x.item_name || "-"}</p>
-                      <p className="text-xs text-gray-400">{String(x.created || "").slice(0, 10)} · {x.cost} {t("分")}</p>
+                      <p className="text-xs text-gray-400">{pbDateKey(x.created)} · {x.cost} {t("分")}</p>
                     </div>
                     <span className={`rounded px-2 py-0.5 text-[11px] ${
                       x.status === "rejected" ? "bg-red-50 text-red-600"
