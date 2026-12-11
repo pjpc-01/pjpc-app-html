@@ -77,7 +77,7 @@ export default function ParentGradesPage() {
       </div>
 
       {/* 学校成绩单入口（学校自己的查询站，2026-12-08 换站） */}
-      {tab === "school" && <SchoolResultCard />}
+      {tab === "school" && <SchoolResultCard studentId={kid?.id} />}
 
       {loading || busy ? (
         <div className="mt-4 space-y-3">
