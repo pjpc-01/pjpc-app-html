@@ -222,10 +222,6 @@ export default function StudentForm({
     setSubmitError('')
     setBirthCertificateFile(null)
     
-    // 重置学号生成标志
-    hasGeneratedStudentId.current = false
-    // 重置初始加载标志，下次打开对话框时不自动生成学号
-    isInitialLoad.current = true
   }, [student, open])
 
   const validateForm = (): boolean => {
@@ -237,10 +233,25 @@ export default function StudentForm({
       newErrors.student_name = '姓名不能超过50个字符'
     }
 
-    if (!formData.student_id?.trim()) {
+    const sidNorm = String(formData.student_id || '').trim().toUpperCase().replace(/\s+/g, ' ')
+    if (!sidNorm) {
       newErrors.student_id = '学号是必填项'
-    } else if (!validateStudentId(formData.student_id)) {
+    } else if (!validateStudentId(String(formData.student_id || ''))) {
       newErrors.student_id = '学号不能为空'
+    } else {
+      // 同一个编号不许两个人用（编辑自己那条不算冲突）
+      const keyOf = (v: any) => {
+        const parsed = parseStudentId(v)
+        return parsed ? `${parsed.pre}|${parsed.type}|${parsed.num}` : String(v || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+      }
+      const myKey = keyOf(formData.student_id)
+      const clash = existingStudents.find((st: any) => {
+        if (keyOf((st as any).student_id) !== myKey) return false
+        return !(isEditing && st.id && (st.id === (student as any)?.id))
+      })
+      if (clash) {
+        newErrors.student_id = `这个编号已经有人用了：${(clash as any).student_name || (clash as any).name || ''}`.trim()
+      }
     }
 
     if (!formData.center?.trim()) {
@@ -378,92 +389,61 @@ export default function StudentForm({
     setFormData(prev => ({ ...prev, avatar: null }))
   }
 
-  // 自动生成学号 - 使用 useCallback 优化性能
+  // 编号规则（2026-12-11 修）：中心前缀 + B/G/T + 号码，取「最大号之前的最小空号」
+  // 旧实现只认 B/G/T 前缀、parseInt('PU B17'.slice(1)) → NaN，PU1 的编号全被漏掉，
+  // 于是每次都从 B1 开始算，助理那边手填成 PU B17 也没人拦。
+  const centerPrefix = (center?: string) => ({ PU1: 'PU', BATU14: 'BT', BK: 'BK' } as Record<string, string>)[String(center || '')] || ''
+
+  const parseStudentId = (raw?: string) => {
+    const v = String(raw || '').trim().toUpperCase()
+    const m = v.match(/^([A-Z]{2,3})?\s*([BGT])\s*(\d+)$/)
+    if (!m) return null
+    return { pre: (m[1] || '').toUpperCase(), type: m[2], num: Number(m[3]) }
+  }
+
   const generateStudentId = useCallback(() => {
     const { gender, serviceType, center } = formData
-    
-    let prefix = ''
-    if (serviceType === 'tuition') {
-      prefix = 'T'
-    } else if (gender === 'male') {
-      prefix = 'B'
-    } else if (gender === 'female') {
-      prefix = 'G'
-    } else {
-      return ''
+
+    let type = ''
+    if (serviceType === 'tuition') type = 'T'
+    else if (gender === 'male') type = 'B'
+    else if (gender === 'female') type = 'G'
+    else return ''
+
+    const pre = centerPrefix(center)
+    const used = new Set<number>()
+    for (const st of existingStudents) {
+      if (centerPrefix((st as any).center) !== pre) continue
+      const parsed = parseStudentId((st as any).student_id)
+      if (parsed && parsed.type === type) used.add(parsed.num)
     }
 
-    // 获取该中心已存在的学号
-    const existingIds = existingStudents
-      .filter(s => s.center === center && s.student_id?.startsWith(prefix))
-      .map(s => {
-        const num = parseInt(s.student_id?.substring(1) || '0')
-        return num
-      })
-      .sort((a, b) => a - b)
-
-    // 找到下一个可用的编号
-    let nextNumber = 1
-    for (const num of existingIds) {
-      if (num === nextNumber) {
-        nextNumber++
-      } else {
-        break
-      }
-    }
-
-    const newStudentId = `${prefix}${nextNumber}`
-    return newStudentId
+    let n = 1
+    while (used.has(n)) n++
+    return `${pre ? pre + ' ' : ''}${type}${n}`
   }, [formData.gender, formData.serviceType, formData.center, existingStudents])
 
-  // 使用 useRef 来跟踪是否已经生成过学号，避免重复生成
-  const hasGeneratedStudentId = useRef(false)
-  const generateTimeoutRef = useRef<NodeJS.Timeout | null>(null)
-  // 标记是否是初始加载（首次打开对话框），初始加载不自动生成学号
-  const isInitialLoad = useRef(true)
-  
-  // 当性别、服务类型或中心改变时，自动生成学号（仅在添加模式下）
-  // 注意：初始打开对话框时不自动生成，只有用户手动更改后才触发
+  /** 现在系统里「应该用」的编号（给界面上提示用） */
+  const suggestedId = (() => {
+    if (!formData.gender || !formData.serviceType || !formData.center) return ''
+    return generateStudentId()
+  })()
+
+  // 新增模式：编号空着就自动补「最小空号」；人工改过（非空）就不动他
   useEffect(() => {
-    // 跳过初始加载的自动生成 — 学号留空让用户手动输入
-    if (isInitialLoad.current) {
-      isInitialLoad.current = false
-      return
-    }
-    
-    if (!isEditing && formData.gender && formData.serviceType && formData.center) {
-      // 如果已经生成过学号，则跳过
-      if (hasGeneratedStudentId.current) {
-        return
-      }
-      
-      // ⚠️ 等待学生数据加载完成才生成学号，避免重复
-      if (!existingStudents || existingStudents.length === 0) {
-        return
-      }
-      
-      // 清除之前的定时器
-      if (generateTimeoutRef.current) {
-        clearTimeout(generateTimeoutRef.current)
-      }
-      
-      // 使用防抖机制，延迟500ms后生成学号
-      generateTimeoutRef.current = setTimeout(() => {
-        const newStudentId = generateStudentId()
-        if (newStudentId) {
-          setFormData(prev => ({ ...prev, student_id: newStudentId }))
-          hasGeneratedStudentId.current = true
-        }
-      }, 500)
-    }
-    
-    // 清理函数
-    return () => {
-      if (generateTimeoutRef.current) {
-        clearTimeout(generateTimeoutRef.current)
-      }
-    }
-  }, [formData.gender, formData.serviceType, formData.center, isEditing, generateStudentId, existingStudents])
+    if (isEditing) return
+    if (!formData.gender || !formData.serviceType || !formData.center) return
+    if (formData.student_id && formData.student_id.trim()) return
+    if (!existingStudents || existingStudents.length === 0) return
+
+    const timer = setTimeout(() => {
+      const next = generateStudentId()
+      if (!next) return
+      setFormData(prev => (prev.student_id && prev.student_id.trim() ? prev : { ...prev, student_id: next }))
+    }, 300)
+
+    return () => clearTimeout(timer)
+  }, [formData.gender, formData.serviceType, formData.center, formData.student_id, isEditing, generateStudentId, existingStudents])
 
   // 根据出生日期计算年级（马来西亚完整教育体系）
   const calculateGradeFromDob = (dob: string, isPeralihan: boolean = false) => {
@@ -619,7 +599,6 @@ export default function StudentForm({
                           if (formData.gender && formData.serviceType && formData.center) {
                             const newStudentId = generateStudentId()
                             setFormData(prev => ({ ...prev, student_id: newStudentId }))
-                            hasGeneratedStudentId.current = true
                           } else {
                             alert(t("请先选择性别、服务类型和中心"))
                           }
@@ -631,6 +610,13 @@ export default function StudentForm({
                    )}
                  </div>
                  {!isEditing && <p className="text-xs text-gray-500 mt-1">{t("学号将根据性别、服务类型和中心自动生成，或点击\"生成学号\"按钮手动生成")}</p>}
+                 {!isEditing && suggestedId && String(formData.student_id || '').trim().toUpperCase() !== suggestedId.toUpperCase() && (
+                   <p className="text-xs text-gray-500 mt-1">
+                     {t("建议用这个编号")}
+                     <button type="button" className="ml-1 underline" onClick={() => setFormData(prev => ({ ...prev, student_id: suggestedId }))}>{suggestedId}</button>
+                     {t("（")}{t("当前最小空号")}{t("）")}
+                   </p>
+                 )}
                  {isEditing && <p className="text-xs text-gray-500 mt-1">{t("编辑模式下学号不可修改")}</p>}
                  {errors.student_id && <p className="text-red-500 text-sm mt-1">{errors.student_id}</p>}
                </div>

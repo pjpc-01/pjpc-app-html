@@ -4426,4 +4426,6 @@ export const ZH_TO_EN: Record<string, string> = {
   "再加一个计划": "Add another plan",
   "打勾会自动保存，家长和老师都看得到进度": "Ticks save automatically; parents and teachers see the progress",
   "孩子还没有开始学习计划，可以在学生端自己挑一个来开始": "Your child hasn't started a plan yet — they can pick one in the student app",
+  "建议用这个编号": "Suggested ID",
+  "当前最小空号": "smallest free number now",
 }

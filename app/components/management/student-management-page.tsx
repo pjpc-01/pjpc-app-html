@@ -1016,6 +1016,7 @@ export default function StudentManagementPage() {
           }
         }}
         student={editingStudent}
+        existingStudents={students as any}
         onSubmit={editingStudent ? handleUpdateStudent : handleAddStudent}
       />
 
