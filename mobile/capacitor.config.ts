@@ -10,7 +10,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
  */
 const config: CapacitorConfig = {
   appId: 'com.pjpc.app',
-  appName: 'PJPC',
+  appName: 'PJPC 安亲班',
   webDir: 'www',
   server: {
     // 线上站点；改端口/域名只改这里
