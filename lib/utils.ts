@@ -621,6 +621,21 @@ export const toLocalDateKey = (d: Date = new Date()): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /**
+ * PocketBase 时间戳 → 马来西亚时间的 HH:mm
+ *
+ * check_in / check_out 是 UTC 全时间戳（"2026-12-09T22:53:39.287Z" = 本地 12-10 06:53）。
+ * 直接 slice 会显示成 22:53，老师看着以为是晚上打卡。固定按 Asia/Kuala_Lumpur 格式化，
+ * 不受手机系统时区影响（老师出国/手机时区乱也不会错）。
+ */
+export const pbClock = (v: any): string => {
+  if (!v) return ''
+  const s = typeof v === 'string' ? (v.includes('T') ? v : v.replace(' ', 'T')) : v
+  const d = new Date(s as any)
+  if (Number.isNaN(d.getTime())) return String(v).slice(11, 16)
+  return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kuala_Lumpur' }).format(d)
+}
+
+/**
  * PocketBase 时间戳 → 本地日期（YYYY-MM-DD）
  *
  * PB 的 created/updated 是 UTC（"2026-12-02 23:59:16.117Z"）。

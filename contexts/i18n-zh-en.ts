@@ -4368,4 +4368,6 @@ export const ZH_TO_EN: Record<string, string> = {
   "贡献": "Contribution",
   "看明细": "Details",
   "可用": "Available",
+  "工时": "Hours",
+  "本月每天几点签到、几点签退": "Clock-in and clock-out times for each day this month",
 }
