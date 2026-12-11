@@ -15,6 +15,10 @@ import { useStudents } from "@/hooks/useStudents"
 import { Trophy, BarChart3, Search, Save, AlertCircle, GraduationCap, Building, Download, Loader2, Medal, AlertTriangle, ExternalLink } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { gradeLabel, gradeCanon, gradeRank, GRADE_CANON } from "@/lib/grades"
+import { SCHOOL_RESULT_SITE } from "@/lib/portal-links"
+
+/** 学校成绩查询站（2026-12-11 老板：把旧的 DataStudio 链接换成这个） */
+const SCHOOL_RESULT_URL = SCHOOL_RESULT_SITE.url
 
 // 吸顶表头样式：滚动长名单时保持「学生 / 年级 / 各科目」始终可见
 const STICKY_TH = "bg-slate-50"
@@ -202,7 +206,7 @@ export default function GradesManagementPage() {
           <Button key={c.code} size="sm" variant={centerFilter === c.code ? "default" : "outline"} onClick={() => setCenterFilter(c.code)} className="h-8 text-xs"><Building className="h-3 w-3 mr-1" />{c.name}</Button>
         ))}
         <div className="flex-1" />
-        <Button size="sm" variant="ghost" onClick={() => window.open("https://datastudio.google.com/u/0/reporting/5755410c-43ab-4d79-afa7-a770c11eef2a/page/bEQqD", "_blank")} className="h-8 text-xs text-blue-600"><ExternalLink className="h-3 w-3 mr-1" />DataStudio</Button>
+        <Button size="sm" variant="ghost" onClick={() => window.open(SCHOOL_RESULT_URL, "_blank")} className="h-8 text-xs text-blue-600"><ExternalLink className="h-3 w-3 mr-1" />{t("学校成绩查询站")}</Button>
         <Button size="sm" onClick={handleImport} disabled={importing} className="h-8 text-xs bg-green-600 hover:bg-green-700">
           {importing ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Download className="h-3 w-3 mr-1" />}{t("从 DataStudio 导入")}
         </Button>
@@ -350,12 +354,12 @@ export default function GradesManagementPage() {
                               type="button"
                               onClick={(e) => {
                                 e.preventDefault()
-                                const ic = (s as any).nric || ''
-                                if (ic) {
-                                  navigator.clipboard?.writeText(ic.replace(/\s+/g, '')).catch(() => {})
-                                  alert(`已复制该生IC: ${ic}\n\n点击确定后，在打开的 DataStudio 页面输入框内直接粘贴(Ctrl+V)并回车，即可看到该生成绩`)
+                                const ic4 = String((s as any).nric || '').replace(/\D/g, '').slice(-4)
+                                if (ic4) {
+                                  navigator.clipboard?.writeText(ic4).catch(() => {})
+                                  alert(`已复制该生 IC 后 4 位：${ic4}\n\n点击确定后，在打开的学校成绩查询站选班级，再填 IC 后 4 位 + 名字连续 4 个字母，即可看到该生成绩`)
                                 }
-                                window.open("https://datastudio.google.com/u/0/reporting/5755410c-43ab-4d79-afa7-a770c11eef2a/page/bEQqD", "_blank")
+                                window.open(SCHOOL_RESULT_URL, "_blank")
                               }}
                               className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded border border-slate-200 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600"
                             >
@@ -445,12 +449,12 @@ export default function GradesManagementPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              const ic = (s as any).nric || ''
-                              if (ic) {
-                                navigator.clipboard?.writeText(ic.replace(/\s+/g, '')).catch(() => {})
-                                alert(`已复制该生IC: ${ic}\n\n点击确定后，在打开的 DataStudio 页面输入框内直接粘贴(Ctrl+V)并回车，即可看到该生成绩`)
+                              const ic4 = String((s as any).nric || '').replace(/\D/g, '').slice(-4)
+                              if (ic4) {
+                                navigator.clipboard?.writeText(ic4).catch(() => {})
+                                alert(`已复制该生 IC 后 4 位：${ic4}\n\n点击确定后，在打开的学校成绩查询站选班级，再填 IC 后 4 位 + 名字连续 4 个字母，即可看到该生成绩`)
                               }
-                              window.open("https://datastudio.google.com/u/0/reporting/5755410c-43ab-4d79-afa7-a770c11eef2a/page/bEQqD", "_blank")
+                              window.open(SCHOOL_RESULT_URL, "_blank")
                             }}
                             className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-600"
                           >

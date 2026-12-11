@@ -4419,4 +4419,5 @@ export const ZH_TO_EN: Record<string, string> = {
   "还没有派过计划": "No plans assigned yet",
   "删掉这个计划？打勾记录也一起没了": "Delete this plan? Its tick records go too.",
   "已派给": "Assigned to",
+  "学校成绩查询站": "School results portal",
 }
