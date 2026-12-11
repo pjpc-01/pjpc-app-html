@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useLanguage } from "@/contexts/language-context"
-import { withThumb } from "@/lib/utils"
+import { withThumb, pbDateKey } from "@/lib/utils"
 import { AlertCircle, Gift, Heart, CheckCircle2, ImagePlus, Trophy,
   Percent,
   SlidersHorizontal,
@@ -598,7 +598,7 @@ export default function ContributionManagementPage() {
                       <li key={x.id} className="py-3 flex items-center justify-between gap-3">
                         <div>
                           <p className="text-sm font-medium">{x.student_name || "-"} · {x.item_name || "-"}</p>
-                          <p className="text-xs text-gray-500">{x.cost} {t("贡献积分")} · {String(x.created || "").slice(0, 10)}</p>
+                          <p className="text-xs text-gray-500">{x.cost} {t("贡献积分")} · {pbDateKey(x.created)}</p>
                         </div>
                         <div className="flex items-center gap-2">
                           <Badge variant={x.status === "rejected" ? "destructive" : x.status === "pending" ? "secondary" : "default"} className="text-[10px]">{label(x.status)}</Badge>

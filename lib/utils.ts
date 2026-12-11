@@ -621,6 +621,26 @@ export const toLocalDateKey = (d: Date = new Date()): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /**
+ * PocketBase 时间戳 → 本地日期（YYYY-MM-DD）
+ *
+ * PB 的 created/updated 是 UTC（"2026-12-02 23:59:16.117Z"）。
+ * 直接 slice(0,10) 显示就是 UTC 日期 —— 12-03 早上 8 点跑的缺勤扣分，
+ * 记录里写成 12-02，学生看到的日期跟备注里的日期差一天（2026-12-10 老板发现）。
+ * 纯日期（"2026-12-03"）原样返回，别再套一层时区。
+ */
+export const pbDateKey = (v: any): string => {
+  if (!v) return ''
+  if (typeof v === 'string') {
+    const s = v.trim()
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+    const d = new Date(s.includes('T') ? s : s.replace(' ', 'T'))
+    return Number.isNaN(d.getTime()) ? s.slice(0, 10) : toLocalDateKey(d)
+  }
+  const d = new Date(v)
+  return Number.isNaN(d.getTime()) ? '' : toLocalDateKey(d)
+}
+
+/**
  * 开发票的默认日期（老板要求，本地时区）：
  *   开票日 = 当月 25 号   到期日 = 下个月 7 号
  * ⚠️ 一律用 getFullYear/getMonth 构造本地日期，禁止 toISOString()（UTC 会差一天甚至差一个月）

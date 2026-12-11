@@ -1,5 +1,7 @@
 "use client"
 
+import { pbDateKey } from "@/lib/utils"
+
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronLeft, X } from "lucide-react"
@@ -58,7 +60,7 @@ export default function NotificationsPanel({
         source: "personal" as const,
         title: x.title || "",
         body: x.body || "",
-        date: String(x.created || "").slice(0, 10),
+        date: pbDateKey(x.created),
         read: !!x.read,
         link: x.link || "",
       }))
@@ -71,7 +73,7 @@ export default function NotificationsPanel({
         source: "notice" as const,
         title: a.title || "",
         body: a.content || a.description || "",
-        date: String(a.date || a.created || "").slice(0, 10),
+        date: pbDateKey(a.date || a.created),
         read: true,
         link: "",
       }))

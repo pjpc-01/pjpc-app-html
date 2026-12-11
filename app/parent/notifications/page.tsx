@@ -1,5 +1,7 @@
 "use client"
 
+import { pbDateKey } from "@/lib/utils"
+
 import React, { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronLeft } from "lucide-react"
@@ -54,7 +56,7 @@ export default function ParentMessagesPage() {
         source: "personal" as const,
         title: x.title || "",
         body: x.body || "",
-        date: String(x.created || "").slice(0, 10),
+        date: pbDateKey(x.created),
         read: !!x.read,
         link: x.link || "",
         high: false,
@@ -68,7 +70,7 @@ export default function ParentMessagesPage() {
         source: "notice" as const,
         title: a.title || "",
         body: a.content || a.description || "",
-        date: String(a.date || a.created || "").slice(0, 10),
+        date: pbDateKey(a.date || a.created),
         read: true,
         link: "",
         high: a.priority === "high",

@@ -1,5 +1,7 @@
 "use client"
 
+import { pbDateKey } from "@/lib/utils"
+
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useLanguage } from "@/contexts/language-context"
@@ -96,7 +98,7 @@ export default function MyPointsPage() {
                   <div key={x.id} className="flex items-center justify-between py-2.5">
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[13.5px] text-neutral-900">{x.reason || "—"}</div>
-                      <div className="mt-0.5 text-[11px] text-neutral-400">{String(x.created || "").slice(0, 10)}</div>
+                      <div className="mt-0.5 text-[11px] text-neutral-400">{pbDateKey(x.created)}</div>
                     </div>
                     <span className={"shrink-0 text-[14px] font-medium tabular-nums " + (n >= 0 ? "text-emerald-600" : "text-red-600")}>
                       {n > 0 ? "+" : ""}{x.amount}
