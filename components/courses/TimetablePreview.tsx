@@ -65,6 +65,8 @@ export default function TimetablePreview({
   return createPortal(
     <div className="fixed inset-0 z-[999] overflow-auto overscroll-contain bg-gradient-to-br from-slate-50 via-white to-indigo-50 print:static print:bg-white">
       <style>{`
+        :root { --tt-time-col: 52px; }
+        @media (min-width: 768px) { :root { --tt-time-col: 110px; } }
         @media print {
           @page { size: landscape; margin: 10mm; }
           body { background: #fff !important; }
@@ -112,20 +114,20 @@ export default function TimetablePreview({
           </div>
         </div>
 
-        {/* 手机上提示：可以左右滑 / 转横屏 */}
+        {/* 手机提示：整周已经按屏宽排满，看不清就双指放大 */}
         <div className="mb-2 text-[11px] text-gray-400 md:hidden no-print">
-          {t("手机上左右滑动看完整周，或把手机转横屏")}
+          {t("看不清可以双指放大")}
         </div>
 
-        {/* 网格：手机端给每列保底宽度，容器内横滑（以前 5 天挤在 390px 里，字全糊） */}
+        {/* 网格：按屏宽排满，不横滑；放大交给双指（viewport 已允许缩放） */}
         <div className="overflow-x-auto print:overflow-visible">
-        <div className="print-grid min-w-[760px] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl shadow-gray-200/50 md:min-w-0">
+        <div className="print-grid min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl shadow-gray-200/50">
           {/* 表头 */}
           <div
             className="grid bg-gradient-to-r from-gray-50 to-gray-100/70 border-b border-gray-200"
-            style={{ gridTemplateColumns: `84px repeat(${days.length}, minmax(0, 1fr))` }}
+            style={{ gridTemplateColumns: `var(--tt-time-col) repeat(${days.length}, minmax(0, 1fr))` }}
           >
-            <div className="px-3 py-4 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center justify-center gap-1">
+            <div className="flex items-center justify-center gap-1 px-1 py-2 text-center text-[10px] font-semibold uppercase tracking-wider text-gray-500 md:px-3 md:py-4 md:text-xs">
               <Clock className="h-3.5 w-3.5" /> {t("时段")}
             </div>
             {days.map(d => (
@@ -140,11 +142,11 @@ export default function TimetablePreview({
             <div
               key={`${slot.start}-${si}`}
               className={`grid border-b border-gray-100 last:border-b-0 ${si % 2 ? 'bg-gray-50/40' : 'bg-white'}`}
-              style={{ gridTemplateColumns: `84px repeat(${days.length}, minmax(0, 1fr))` }}
+              style={{ gridTemplateColumns: `var(--tt-time-col) repeat(${days.length}, minmax(0, 1fr))` }}
             >
-              <div className="px-3 py-4 flex flex-col items-center justify-center border-r border-gray-100">
-                <div className="text-sm font-bold text-gray-700 tabular-nums">{slot.start}</div>
-                <div className="text-[11px] text-gray-400 tabular-nums mt-0.5">{slot.end}</div>
+              <div className="flex flex-col items-center justify-center border-r border-gray-100 px-1 py-2 md:px-3 md:py-4">
+                <div className="text-[10.5px] font-bold tabular-nums text-gray-700 md:text-sm">{slot.start}</div>
+                <div className="mt-0.5 text-[9px] tabular-nums text-gray-400 md:text-[11px]">{slot.end}</div>
               </div>
               {days.map(d => {
                 const list = cells[`${d.key}|${si}`] || []
@@ -157,13 +159,13 @@ export default function TimetablePreview({
                         {list.map((c, ci) => (
                           <div
                             key={ci}
-                            className={`rounded-lg border px-2.5 py-2 ${c.colorClass || 'bg-slate-50 border-slate-200'}`}
+                            className={`rounded-md border px-1 py-1 md:rounded-lg md:px-2.5 md:py-2 ${c.colorClass || 'bg-slate-50 border-slate-200'}`}
                           >
-                            <div className="text-[13px] font-semibold leading-snug text-gray-800">
+                            <div className="text-[10.5px] font-semibold leading-tight text-gray-800 md:text-[13px] md:leading-snug">
                               {c.title}
                             </div>
                             {c.teacher && (
-                              <div className="text-[11px] text-gray-600 mt-0.5 truncate">
+                              <div className="mt-0.5 hidden truncate text-[9px] text-gray-600 md:block md:text-[11px]">
                                 {c.teacher}
                               </div>
                             )}

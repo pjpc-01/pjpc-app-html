@@ -43,6 +43,9 @@ export const viewport: Viewport = {
   themeColor: '#fffaf0',
   width: 'device-width',
   initialScale: 1,
+  // 允许双指放大（老板 2026-12-12：课表看不清就直接放大，别老做全屏）
+  maximumScale: 5,
+  userScalable: true,
   viewportFit: 'cover',
 }
 

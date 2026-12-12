@@ -4430,5 +4430,5 @@ export const ZH_TO_EN: Record<string, string> = {
   "当前最小空号": "smallest free number now",
   "全屏": "Full screen",
   "这学期还没有成绩": "No results for this term",
-  "手机上左右滑动看完整周，或把手机转横屏": "Swipe sideways or rotate to landscape to see the full week"
+  "看不清可以双指放大": "Pinch to zoom in"
 }
