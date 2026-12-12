@@ -667,24 +667,23 @@ export default function ParentPaymentsPage() {
         ))}
       </div>
 
-      {/* 一条细分线隔开筛选和账单；年份用下拉，账单跨年也不乱 */}
+      {/* 年份下拉左右各一条线夹住，跟上下内容分开；线用 neutral-300，100 太浅看不见 */}
       {years.length > 0 && (
-        <>
-          <div className="mt-3 h-px bg-neutral-100" />
-          <div className="pt-2">
-            <Select value={year || "all"} onValueChange={(v) => setYear(v === "all" ? "" : v)}>
-              <SelectTrigger className="h-9 w-auto min-w-[7.5rem] text-[13px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("全部年份")}</SelectItem>
-                {years.map((y) => (
-                  <SelectItem key={y} value={y}>{`${y} 年`}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </>
+        <div className="mt-3 flex items-center gap-3">
+          <div className="h-px flex-1 bg-neutral-300" />
+          <Select value={year || "all"} onValueChange={(v) => setYear(v === "all" ? "" : v)}>
+            <SelectTrigger className="h-8 w-auto min-w-[7rem] border-neutral-300 px-2.5 text-[12.5px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("全部年份")}</SelectItem>
+              {years.map((y) => (
+                <SelectItem key={y} value={y}>{`${y} 年`}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="h-px flex-1 bg-neutral-300" />
+        </div>
       )}
 
       {loading || busy ? (
