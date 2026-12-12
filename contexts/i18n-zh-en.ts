@@ -4447,6 +4447,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "要升级 / 要停学的": "To promote / to withdraw",
   "不动的": "Unchanged",
   "不动": "Unchanged",
+  "我的成绩": "My Results",
   "展开": "Show",
   "年的升级已经执行过了。再点会被告知已做过（要重做需要强制）。": "promotion already applied. Running again is blocked unless forced.",
   "确认执行": "Confirm",

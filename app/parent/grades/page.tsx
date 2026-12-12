@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from "react"
 import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
-import SchoolResultCard from "@/components/parent/SchoolResultCard"
 import { useLanguage } from "@/contexts/language-context"
 
 /**
@@ -106,9 +105,6 @@ export default function ParentGradesPage() {
           </button>
         ))}
       </div>
-
-      {/* 学校成绩单入口（学校自己的查询站，2026-12-08 换站） */}
-      {tab === "school" && <SchoolResultCard />}
 
       {loading || busy ? (
         <div className="mt-4 space-y-3">
