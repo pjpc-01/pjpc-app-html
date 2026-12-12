@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react"
 import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 /**
  * 家长端成绩（2026-12-06 改版）
@@ -118,21 +119,20 @@ export default function ParentGradesPage() {
         ) : (
           <>
             {termOptions.length > 1 && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {termOptions.map((o) => (
-                  <button
-                    key={o.key}
-                    type="button"
-                    onClick={() => setPick(o.key)}
-                    className={
-                      "rounded-full px-3 py-1.5 text-[12.5px] " +
-                      (pick === o.key ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")
-                    }
-                  >
-                    {t(TERM[o.term] || o.term || "—")}
-                    {o.year ? ` ${o.year}` : ""}
-                  </button>
-                ))}
+              <div className="mt-3">
+                <Select value={pick} onValueChange={setPick}>
+                  <SelectTrigger className="h-9 w-auto min-w-[8.5rem] text-[13px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {termOptions.map((o) => (
+                      <SelectItem key={o.key} value={o.key}>
+                        {t(TERM[o.term] || o.term || "—")}
+                        {o.year ? ` ${o.year}` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             )}
             {shownGrades.length === 0 ? (
