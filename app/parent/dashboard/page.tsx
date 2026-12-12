@@ -7,6 +7,7 @@ import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
 import { formatGrade } from "@/lib/utils"
+import { ListChecks } from "lucide-react"
 
 /**
  * 家长首页（2026-12-05）
@@ -23,6 +24,7 @@ const TILES = [
   { href: "/parent/timetable", label: "时间表", icon: Table2 },
   { href: "/parent/calendar", label: "日历", icon: CalendarClock },
   { href: "/parent/activities", label: "活动报名", icon: CalendarCheck },
+  { href: "/parent/plan", label: "学习计划", icon: ListChecks },
   { href: "/parent/leave", label: "请假", icon: Hand },
 ]
 

@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
     if (!grade) {
       return NextResponse.json({ success: false, error: '缺少年级' }, { status: 400 })
     }
-    const filter = `grade="${grade}" && status!="inactive"${center ? ` && center="${center}"` : ''}`
+    const filter = `grade="${grade}" && status="active"${center ? ` && center="${center}"` : ''}`
     const students = await get(`students/records?perPage=300&sort=name&fields=id,name,student_id,grade,center&filter=${encodeURIComponent(filter)}`)
     const monthFilter = `year=${year}${month ? ` && month=${month}` : ''}${center ? ` && center="${center}"` : ''}`
     const scores = { items: await pbListAll('monthly_test_scores', `filter=${encodeURIComponent(monthFilter)}`) }
