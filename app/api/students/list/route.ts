@@ -44,6 +44,9 @@ export async function GET(request: NextRequest) {
 
     if (status) {
       filters.push(`status = "${status}"`)
+    } else {
+      // 没指定状态 = 只要在读（停学/转校/毕业/已删不进选项，2026-12-11）
+      filters.push(`status = "active"`)
     }
 
     if (filters.length > 0) {

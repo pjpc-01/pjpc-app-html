@@ -38,7 +38,7 @@
 - [x] **我的出勤**（2026-12-06 已做）：`/my/attendance` + `/api/student/attendance`（学生只能看自己，老师/管理员可带 studentId）。
       按月切换（近 6 个月），显示 In/Out（UTC+8）、缺勤、备注；首页方块与侧栏都加了入口。
       实测：admin 代查有数据的学生 2026-12 → 4 条、present 4；学生账号进页面正常渲染（无记录时走空状态）。
-- [x] **我的账单（只读）**（2026-12-07 已做）：`/my/billing` + `/api/student/billing` + `/api/student/invoice/pdf`。
+- [x] ~~**我的账单（只读）**（2026-12-07 做，2026-12-11 撤回）~~：老板定「学生端的账单不要给他们看」，页面 `/my/billing`、接口 `/api/student/billing`、`/api/student/invoice/pdf`、首页方块与抽屉入口、`my.billing` 权限全撤。账单只在家长端「缴费」与后台财务看。
       显示还欠总额 / 未付与逾期张数 / 每张票的期数、到期日、总额、已付、状态；点「收据」直接下 PDF。
       PDF 走 `lib/invoice-pdf.ts` 的 `renderInvoicePdf()` —— 跟后台发票管理、家长端同一个出票口（实测 200、%PDF 327KB）。
       首页方块与抽屉都加了「账单」入口；`role_permissions` 给 student 补了 `my.billing`。

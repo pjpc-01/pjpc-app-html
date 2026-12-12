@@ -181,7 +181,7 @@ export async function GET(request: NextRequest) {
     )
     const students = await get(
       `students/records?perPage=300&sort=name&fields=id,name,student_id,grade,center&filter=${encodeURIComponent(
-        `status!="inactive"${center ? ` && center="${pbEsc(center)}"` : ''}`
+        `status="active"${center ? ` && center="${pbEsc(center)}"` : ''}`
       )}`
     )
     // 名单只剔 MMA 拳课班（不用交手机）；「明年新生」会来上假期营/试读，保留

@@ -35,8 +35,13 @@ export async function GET(request: NextRequest) {
       .filter(kv => !/^(page|perPage)=/i.test(kv))
       .join('&')
 
-    // Always exclude soft-deleted students
-    let base = `/api/pocketbase-proxy/api/collections/students/records?expand=centerId&filter=(status!='deleted')`
+    // 2026-12-11：默认只给「在读」。停学(withdrawn)/转校/毕业 的学生以前全被当成选项塞进
+    // 请假、日志、成就、贡献积分等下拉里（42 个 withdrawn 全在）。要历史名单（学生管理页）
+    // 传 ?includeInactive=1；调用方自己带了 status 条件就按它自己的来。
+    const includeInactive = url.searchParams.get('includeInactive') === '1'
+    const callerHasStatus = /(^|&)status\s*(=|!=)/i.test(searchParams)
+    const statusClause = includeInactive || callerHasStatus ? `(status!='deleted')` : `(status='active')`
+    let base = `/api/pocketbase-proxy/api/collections/students/records?expand=centerId&filter=${encodeURIComponent(statusClause)}`
     if (searchParams) base += `&${searchParams}`
 
     // 真分页（以前 perPage=500：学生到 500 人以后这里静默少人）

@@ -297,7 +297,9 @@ const mapStudent = (r: Record<string, any>): Student => ({
 })
 
 export const getAllStudents = async (): Promise<Student[]> =>
-  fetchStudentsFromApi('', '获取学生数据')
+  // 全量（含 withdrawn / 已删），过滤交给 useStudents(isActiveStudent)；
+  // 学生管理页要历史名单，所以这里必须带 includeInactive=1
+  fetchStudentsFromApi('?includeInactive=1', '获取学生数据')
 
 // 添加学生
 export const addStudent = async (studentData: StudentCreateData): Promise<Student> => {

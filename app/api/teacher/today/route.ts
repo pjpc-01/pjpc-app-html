@@ -110,7 +110,7 @@ export async function GET(request: NextRequest) {
     const myGrades = [...new Set([...myCourseIds].map((cid: any) => gradeOfCourse.get(cid)).filter(Boolean))]
     let myStudents: any[] = []
     if (myGrades.length) {
-      const filter = '(' + myGrades.map((g: any) => `grade="${g}"`).join(' || ') + ') && status!="inactive"'
+      const filter = '(' + myGrades.map((g: any) => `grade="${g}"`).join(' || ') + ') && status="active"'
       const st = await get(`students/records?perPage=300&sort=name&fields=id,name,student_id,grade,center,avatar&filter=${encodeURIComponent(filter)}`)
       myStudents = st.items || []
     }
