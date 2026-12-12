@@ -4428,4 +4428,6 @@ export const ZH_TO_EN: Record<string, string> = {
   "孩子还没有开始学习计划，可以在学生端自己挑一个来开始": "Your child hasn't started a plan yet — they can pick one in the student app",
   "建议用这个编号": "Suggested ID",
   "当前最小空号": "smallest free number now",
+  "全屏": "Full screen",
+  "这学期还没有成绩": "No results for this term",
 }

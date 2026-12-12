@@ -1,7 +1,8 @@
 "use client"
 
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { CalendarDays, User } from "lucide-react"
+import { CalendarDays, User, Maximize2 } from "lucide-react"
+import TimetableFullscreen from "@/components/portal/TimetableFullscreen"
 import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
@@ -44,6 +45,7 @@ export default function ParentTimetablePage() {
   const [student, setStudent] = useState<{ name: string; grade: string; center: string } | null>(null)
   const [busy, setBusy] = useState(true)
   const [err, setErr] = useState("")
+  const [full, setFull] = useState(false)
 
   const load = useCallback(async (sid?: string) => {
     setBusy(true)
@@ -84,10 +86,22 @@ export default function ParentTimetablePage() {
 
   return (
     <div className="pb-8">
-      <div className="pt-4 text-[17px] font-semibold text-neutral-900">{t("时间表")}</div>
-      <div className="mt-0.5 text-[12.5px] text-neutral-500">
-        {student?.grade ? `${student.grade}` : t("孩子每周固定课表")}
-        {student?.name ? ` · ${student.name}` : ""}
+      <div className="flex items-start justify-between gap-2 pt-4">
+        <div className="min-w-0">
+          <div className="text-[17px] font-semibold text-neutral-900">{t("时间表")}</div>
+          <div className="mt-0.5 text-[12.5px] text-neutral-500">
+            {student?.grade ? `${student.grade}` : t("孩子每周固定课表")}
+            {student?.name ? ` · ${student.name}` : ""}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setFull(true)}
+          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-neutral-900 px-3 py-1.5 text-[12px] text-white"
+        >
+          <Maximize2 className="h-3.5 w-3.5" strokeWidth={2} />
+          {t("全屏")}
+        </button>
       </div>
 
       {multi && kid && <ChildSwitcher kids={kids} current={kid.id} onSelect={select} />}
@@ -202,6 +216,15 @@ export default function ParentTimetablePage() {
 
         </>
       )}
+
+      <TimetableFullscreen
+        open={full}
+        onClose={() => setFull(false)}
+        title={student?.name ? `${student.name} · ${t("时间表")}` : t("时间表")}
+        subtitle={student?.grade || ""}
+        week={week}
+        todayKey={todayKey}
+      />
     </div>
   )
 }
