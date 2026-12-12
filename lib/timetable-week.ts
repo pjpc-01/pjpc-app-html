@@ -107,7 +107,8 @@ export async function buildWeekSchedule(gradeRaw: string, month?: string): Promi
     .filter((s: any) => myCourseIds.has(s.course_id))
     // 同一门课同一时段会在多个中心/多行重复，学生只看一行
     .filter((s: any) => {
-      const k = `${s.course_id}|${String(s.date || '').slice(0, 10)}|${s.day_of_week}|${s.start_time}`
+      // 带老师：双师（同一节两位老师）要保留两行，课表那边会并成「SC + DLP」；不带老师会被砍掉一位
+      const k = `${s.course_id}|${String(s.date || '').slice(0, 10)}|${s.day_of_week}|${s.start_time}|${s.teacher_name || ''}`
       if (seen.has(k)) return false
       seen.add(k)
       return true

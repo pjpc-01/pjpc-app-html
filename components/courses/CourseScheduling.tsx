@@ -78,6 +78,8 @@ interface CourseScheduleEntry {
   course_grade?: string
   /** 是否时间表模板记录(原始 day_of_week 有值)。date生成的月度排班为 false，不进网格 */
   isTemplate: boolean
+  /** 真实排班日期（模板行没有）。网格优先用「本月真实排班」而不是模板 */
+  date?: string
 }
 
 type DayOfWeek = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri'
@@ -291,6 +293,7 @@ export default function CourseScheduling() {
           teacher_name: item.teacher_name || '',
           course_subject: item.course_subject || '',
           course_grade: item.course_grade || '',
+          date: String(item.date || '').slice(0, 10),
           // 只有原始 day_of_week 是真实星期且 date 为模板占位(2026-01-05)才算"时间表模板"
           isTemplate,
         }
@@ -381,25 +384,31 @@ export default function CourseScheduling() {
   // 按年级过滤的排课条目（网格 + 统计 + 列表共用）
   // 用 courseMap 的 grade_level 做源头归一化（不依赖 POST 写入的 course_grade 快照）
   // 只保留时间表模板(isTemplate=true)——date 生成的月度排班不属于时间表编辑器，不在此页显示
-  const filteredEntries = (gradeFilter === 'all'
+  const gradeEntries = gradeFilter === 'all'
     ? scheduleEntries
     : scheduleEntries.filter(e => gradeCanon(courseMap.get(e.course_id)?.grade_level || e.course_grade) === gradeFilter)
-  ).filter(e => e.isTemplate !== false)
+
+  /** 本月真的有排班的记录（12 月这类「特别安排」就是这种）。有它就以它为准。 */
+  const datedEntries = gradeEntries.filter(e => e.isTemplate === false && e.date)
+
+  const filteredEntries = gradeEntries.filter(e => e.isTemplate !== false)
 
   // 渲染用时段：年级已定义的时段 + 任何模板课实际占用的时段。
   // 不加这一步，课程放在「时段表里没有的时间」就会保存成功却永远不显示，用户以为没录进去又重录。
   const displaySlots = useMemo(() => {
-    const base = timeSlots.map(s => ({ id: s.id, start: s.start, end: s.end }))
+    // 本月有真实排班 → 时段表直接由它生成（不然「时段表没有的时间」会被兜底塞进别的行，一格出现好几遍）
+    const source = datedEntries.length > 0 ? datedEntries : filteredEntries
+    const base = datedEntries.length > 0 ? [] : timeSlots.map(s => ({ id: s.id, start: s.start, end: s.end }))
     const seen = new Set(base.map(s => `${s.start}-${s.end}`))
-    filteredEntries.forEach(e => {
-      if (e.isTemplate === false || !e.start_time || !e.end_time) return
+    source.forEach(e => {
+      if (!e.start_time || !e.end_time) return
       const k = `${e.start_time}-${e.end_time}`
       if (seen.has(k)) return
       seen.add(k)
       base.push({ id: `auto-${k}`, start: e.start_time, end: e.end_time })
     })
     return base.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end))
-  }, [timeSlots, filteredEntries])
+  }, [timeSlots, filteredEntries, datedEntries])
 
   function getCourseTitle(courseId: string): string {
     return courseMap.get(courseId)?.title || courseId.slice(0, 8)
@@ -714,14 +723,31 @@ export default function CourseScheduling() {
   // ============================================================
 
   function getEntries(day: DayOfWeek, start: string, end: string): CourseScheduleEntry[] {
-    // 只显示时间表模板(isTemplate=true)；date 生成的月度排班不渲染进时间表网格
-    const pool = filteredEntries.filter(e => e.isTemplate !== false && e.day_of_week === day)
+    /**
+     * 一个月可能有「特别安排」（例如 12 月补习时间表），跟全年模板不一样。
+     * 以前这里只认模板 → 12 月看到的是模板 + 另一套老模板混在一起，同一节课出现两次。
+     * 现在：这个月有真实排班就用真实排班（那才是真的在上什么课），没有才退回模板。
+     */
+    const useDated = datedEntries.length > 0
+    const pool = useDated
+      ? datedEntries.filter(e => e.day_of_week === day)
+      : filteredEntries.filter(e => e.day_of_week === day)
     // ① 精确时段完全一致 → 落在「本行」，每节课只进自己那一行（不会重复）
-    const exact = pool.filter(e => e.start_time === start && e.end_time === end)
+    // 一个月有四个周一 → 同一节课会返回四次；按「课程+时段+老师」去重
+    const seen = new Set<string>()
+    const deduped = pool.filter(e => {
+      const k = `${e.course_id}|${e.start_time}|${e.end_time}|${e.teacher_id}|${e.teacher_name || ''}`
+      if (seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+    const exact = deduped.filter(e => e.start_time === start && e.end_time === end)
     // ② 兜底：某节课的时段在时段表里找不到对应行（比如后来新加的课时）→ 按「起始时间落在本行区间」安置，避免漏课
-    const loose = pool.filter(e =>
+    const loose = (useDated ? [] : deduped).filter(e =>
       e.start_time >= start && e.start_time < end &&
-      !timeSlots.some(sl => sl.start === e.start_time && sl.end === e.end_time))
+      // 用它自己那行（displaySlots 里就有）就不算「找不到位置」；以前查 timeSlots，
+      // 模板带来的新课时（例如 12 月 10:30–12:00）会被当成没位置 → 同一节课塞进好几行
+      !displaySlots.some(sl => sl.start === e.start_time && sl.end === e.end_time))
     return [...exact, ...loose].sort((a, b) => a.start_time.localeCompare(b.start_time) || a.course_id.localeCompare(b.course_id))
   }
 
