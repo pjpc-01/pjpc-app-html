@@ -5,6 +5,7 @@ import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useStudentDailyLogs, MEAL_LABELS, MOOD_LABELS } from "@/hooks/useDailyLogs"
 import { useLanguage } from "@/contexts/language-context"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { pbEsc } from "@/lib/pb-filter"
 
 /**
@@ -72,31 +73,20 @@ export default function ParentDailyLogsPage() {
 
       {multi && <ChildSwitcher kids={kids} current={kid?.id} onSelect={select} />}
 
+      {/* 月份改成下拉：以前是一排 chip，日志多了月份越攒越多，横着挤成一片 */}
       {months.length > 0 && (
-        <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5">
-          <button
-            type="button"
-            onClick={() => setMonth("")}
-            className={
-              "shrink-0 rounded-full px-3 py-1.5 text-[12px] " +
-              (!month ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")
-            }
-          >
-            {t("全部")}
-          </button>
-          {months.map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMonth(m)}
-              className={
-                "shrink-0 rounded-full px-3 py-1.5 text-[12px] " +
-                (month === m ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")
-              }
-            >
-              {`${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月`}
-            </button>
-          ))}
+        <div className="mt-2">
+          <Select value={month || "all"} onValueChange={(v) => setMonth(v === "all" ? "" : v)}>
+            <SelectTrigger className="h-9 w-auto min-w-[8.5rem] text-[13px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("全部")}</SelectItem>
+              {months.map((m) => (
+                <SelectItem key={m} value={m}>{`${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月`}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       )}
 
