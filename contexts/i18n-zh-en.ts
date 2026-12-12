@@ -243,6 +243,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "返回全部": "Back to All",
   "今日": "Today",
   "全部": "All",
+  "全部年份": "All years",
   "中学 PU1": "Secondary PU1",
   "小学 BATU14": "Primary BATU14",
   "暂无记录": "No Records",

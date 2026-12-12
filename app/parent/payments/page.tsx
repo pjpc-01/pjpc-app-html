@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react"
 import { ChevronLeft, Download, Loader2, Receipt, Search, X } from "lucide-react"
 import { toast } from "sonner"
 import { useParentChild } from "@/hooks/useParentChild"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { fetchAllPaged } from "@/lib/paged-client"
 import { useLanguage } from "@/contexts/language-context"
 
@@ -64,6 +65,8 @@ export default function ParentPaymentsPage() {
   const [tab, setTab] = useState<"details" | "transactions">("details")
   const [q, setQ] = useState("")
   const [statusFilter, setStatusFilter] = useState<"all" | "unpaid" | "paid">("all")
+  /** 年份筛选："" = 全部。账单跨年就一坨，用下拉选年，底下按月分段 */
+  const [year, setYear] = useState("")
   const [profile, setProfile] = useState<{ class_name?: string; student_id?: string } | null>(null)
   const [pdfBusy, setPdfBusy] = useState(false)
   const [subs, setSubs] = useState<any[]>([])
@@ -164,11 +167,17 @@ export default function ParentPaymentsPage() {
     [invoices, paidBy]
   )
 
+  const years = useMemo(
+    () => Array.from(new Set(invoices.map((i) => String(i.period || "").slice(0, 4)).filter(Boolean))).sort().reverse(),
+    [invoices]
+  )
+
   const shown = useMemo(() => {
     const kw = q.trim().toLowerCase()
     return invoices.filter((i) => {
       const paid = paidBy[i.id] || 0
       const due = Number(i.totalAmount || 0) - paid
+      if (year && String(i.period || "").slice(0, 4) !== year) return false
       if (statusFilter === "unpaid" && due <= 0) return false
       if (statusFilter === "paid" && due > 0) return false
       if (!kw) return true
@@ -177,7 +186,17 @@ export default function ParentPaymentsPage() {
         .toLowerCase()
         .includes(kw)
     })
-  }, [invoices, paidBy, q, statusFilter, nameOf])
+  }, [invoices, paidBy, q, statusFilter, nameOf, year])
+
+  /** 按账期分组：同一个月的一起，月份倒序（账单多了不按月分，一屏全是票号） */
+  const groups = useMemo(() => {
+    const m: Record<string, Inv[]> = {}
+    for (const i of shown) {
+      const k = String(i.period || "—")
+      ;(m[k] = m[k] || []).push(i)
+    }
+    return Object.entries(m).sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
+  }, [shown])
 
   const ledger = useMemo(() => {
     type Row = { d: string; label: string; debit: number; credit: number }
@@ -648,6 +667,26 @@ export default function ParentPaymentsPage() {
         ))}
       </div>
 
+      {/* 一条细分线隔开筛选和账单；年份用下拉，账单跨年也不乱 */}
+      {years.length > 0 && (
+        <>
+          <div className="mt-3 h-px bg-neutral-100" />
+          <div className="pt-2">
+            <Select value={year || "all"} onValueChange={(v) => setYear(v === "all" ? "" : v)}>
+              <SelectTrigger className="h-9 w-auto min-w-[7.5rem] text-[13px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("全部年份")}</SelectItem>
+                {years.map((y) => (
+                  <SelectItem key={y} value={y}>{`${y} 年`}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </>
+      )}
+
       {loading || busy ? (
         <div className="mt-4 space-y-3">
           {[1, 2, 3].map((i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-neutral-200/50" />)}
@@ -659,46 +698,48 @@ export default function ParentPaymentsPage() {
           {invoices.length === 0 ? t("还没有账单") : t("没有符合的记录")}
         </div>
       ) : (
-        <div className="mt-1 divide-y divide-neutral-100">
-          {shown.map((i) => {
-            const paid = paidBy[i.id] || 0
-            const due = Math.max(0, Number(i.totalAmount || 0) - paid)
-            const st = i.status === "paid" ? t("已付款") : i.status === "partially_paid" ? t("部分付款") : t("待付款")
-            return (
-              <button
-                key={i.id}
-                type="button"
-                onClick={() => { setDetail(i); setTab("details") }}
-                className="block w-full py-3.5 text-left active:bg-neutral-50"
-              >
-                <div className="flex items-baseline justify-between gap-2">
-                  <div className="truncate text-[12.5px] text-neutral-500">
-                    {kids.find((x) => x.id === i.studentId)?.name || ""}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {pendingByInvoice[i.id] && (
-                      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10.5px] text-amber-700">{t("待核对")}</span>
-                    )}
-                    <span className={"text-[12px] " + (i.status === "paid" ? "text-emerald-700" : "text-amber-700")}>{st}</span>
-                  </div>
-                </div>
-                <div className="mt-0.5 flex items-baseline justify-between">
-                  <div className="text-[14px] font-medium text-neutral-900">{i.period || "—"}</div>
-                  <div className="text-[13px] tabular-nums text-neutral-900">RM {money(Number(i.totalAmount || 0))}</div>
-                </div>
-                <div className="mt-0.5 flex items-baseline justify-between text-[11.5px] text-neutral-500">
-                  <span>{i.invoiceNumber}</span>
-                  <span>{t("到期")} {dmy(i.dueDate)}</span>
-                </div>
-                {paid > 0 && due > 0 && (
-                  <div className="mt-0.5 text-right text-[11.5px] text-neutral-500">
-                    {t("已付")} {money(paid)} · {t("还欠")} {money(due)}
-                  </div>
-                )}
-              </button>
-            )
-          })}
-        </div>
+        groups.map(([period, list]) => (
+          <div key={period} className="mt-4">
+            <div className="text-[12px] font-medium text-neutral-400">
+              {/^\d{4}-\d{2}$/.test(period) ? `${period.slice(0, 4)} 年 ${Number(period.slice(5))} 月` : period}
+            </div>
+            <div className="mt-1 divide-y divide-neutral-100">
+              {list.map((i) => {
+                const paid = paidBy[i.id] || 0
+                const due = Math.max(0, Number(i.totalAmount || 0) - paid)
+                const st = i.status === "paid" ? t("已付款") : i.status === "partially_paid" ? t("部分付款") : t("待付款")
+                return (
+                  <button
+                    key={i.id}
+                    type="button"
+                    onClick={() => { setDetail(i); setTab("details") }}
+                    className="block w-full py-3.5 text-left active:bg-neutral-50"
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="truncate text-[12.5px] text-neutral-500">
+                        {kids.find((x) => x.id === i.studentId)?.name || ""}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {pendingByInvoice[i.id] && (
+                          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10.5px] text-amber-700">{t("待核对")}</span>
+                        )}
+                        <span className={"text-[12px] " + (i.status === "paid" ? "text-emerald-700" : "text-amber-700")}>{st}</span>
+                      </div>
+                    </div>
+                    <div className="mt-0.5 flex items-baseline justify-between">
+                      <div className="text-[13px] text-neutral-500">{i.invoiceNumber}</div>
+                      <div className="text-[13px] tabular-nums text-neutral-900">RM {money(Number(i.totalAmount || 0))}</div>
+                    </div>
+                    <div className="mt-0.5 flex items-baseline justify-between text-[11.5px] text-neutral-500">
+                      <span>{i.dueDate ? `${t("到期")} ${dmy(i.dueDate)}` : ""}</span>
+                      <span>{paid > 0 && due > 0 ? `${t("已付")} ${money(paid)} · ${t("还欠")} ${money(due)}` : ""}</span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))
       )}
 
       <button
