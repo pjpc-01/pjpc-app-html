@@ -30,6 +30,7 @@ const translations: { zh: Record<string, string> } = {
     "nav.parents": "家长管理",
     "nav.homework": "作业管理",
     "nav.grades": "成绩管理",
+    "nav.study_plans": "学习计划",
     "nav.pickup": "接送管理",
     "nav.daily_logs": "每日日志",
     "nav.resource_library": "资源库",

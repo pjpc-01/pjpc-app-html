@@ -78,9 +78,11 @@ export default function MyLayout({ children }: { children: React.ReactNode }) {
             <span className="text-[15px] font-semibold tracking-[0.2px] text-neutral-900">{t("PJPC 温馨小屋")}</span>
           </Link>
           <div className="flex items-center gap-2">
+            {/* 铃铛指向「通知」（个人通知 + 公告），以前指 /my/notices 只有公告，
+                角标数的是通知 → 点进去一条都看不到，永远清不掉 */}
             <Link
-              href="/my/notices"
-              aria-label={t("公告")}
+              href="/my/notifications"
+              aria-label={t("通知")}
               className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-neutral-600 ring-1 ring-neutral-200"
             >
               <Bell className="h-[18px] w-[18px]" strokeWidth={1.8} />
