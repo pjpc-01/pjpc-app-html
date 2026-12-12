@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { X, Printer, GraduationCap, Clock } from 'lucide-react'
 import { useLanguage } from "@/contexts/language-context";
 
@@ -35,6 +36,10 @@ export default function TimetablePreview({
   open, onClose, gradeLabel, days, slots, cells, centerName = 'PJPC 安亲班',
 }: Props) {
   const { t } = useLanguage();
+  // ⚠️ 必须走 portal：后台外壳的 ThemeRouteTransition 带 transform，
+  // 会把 fixed 的包含块变成那个容器 → 预览层被挤在内容区里（手机上只剩 334px 宽）
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -47,7 +52,7 @@ export default function TimetablePreview({
     }
   }, [open, onClose])
 
-  if (!open) return null
+  if (!open || !mounted) return null
 
   const totalCells = slots.length * days.length
   let filled = 0
@@ -57,8 +62,8 @@ export default function TimetablePreview({
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-[100] bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 overflow-auto print:static print:bg-white">
+  return createPortal(
+    <div className="fixed inset-0 z-[999] overflow-auto overscroll-contain bg-gradient-to-br from-slate-50 via-white to-indigo-50 print:static print:bg-white">
       <style>{`
         @media print {
           @page { size: landscape; margin: 10mm; }
@@ -68,18 +73,18 @@ export default function TimetablePreview({
         }
       `}</style>
 
-      <div className="max-w-[1500px] mx-auto px-6 py-8 print:px-0 print:py-0">
+      <div className="mx-auto w-full max-w-[1500px] px-3 py-4 md:px-6 md:py-8 print:px-0 print:py-0">
         {/* 顶部 — 标题 + 操作 */}
-        <div className="flex items-start justify-between gap-4 mb-6">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-200 print:shadow-none">
+        <div className="mb-3 flex items-start justify-between gap-2 md:mb-6 md:gap-4">
+          <div className="flex min-w-0 items-center gap-3 md:gap-4">
+            <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-200 md:flex print:shadow-none">
               <GraduationCap className="h-7 w-7" />
             </div>
             <div>
               <div className="text-sm font-medium text-indigo-600 tracking-wide uppercase">
                 {centerName}
               </div>
-              <h1 className="text-3xl font-bold text-gray-900 leading-tight">
+              <h1 className="text-[19px] font-bold leading-tight text-gray-900 md:text-3xl">
                 {t("每周课程时间表")}
               </h1>
               <div className="flex flex-wrap items-center gap-3 mt-1.5 text-sm text-gray-500">
@@ -94,25 +99,31 @@ export default function TimetablePreview({
           <div className="flex items-center gap-2 shrink-0 no-print">
             <button
               onClick={() => window.print()}
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-colors text-sm font-medium shadow-sm"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-2.5 text-[12.5px] font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 md:h-10 md:gap-2 md:px-4 md:text-sm"
             >
               <Printer className="h-4 w-4" /> {t("打印")}
             </button>
             <button
               onClick={onClose}
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-gray-900 text-white hover:bg-gray-800 transition-colors text-sm font-medium shadow-sm"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gray-900 px-2.5 text-[12.5px] font-medium text-white shadow-sm transition-colors hover:bg-gray-800 md:h-10 md:gap-2 md:px-4 md:text-sm"
             >
               <X className="h-4 w-4" /> {t("关闭")}
             </button>
           </div>
         </div>
 
-        {/* 网格 */}
-        <div className="print-grid rounded-2xl overflow-hidden border border-gray-200 bg-white shadow-xl shadow-gray-200/50">
+        {/* 手机上提示：可以左右滑 / 转横屏 */}
+        <div className="mb-2 text-[11px] text-gray-400 md:hidden no-print">
+          {t("手机上左右滑动看完整周，或把手机转横屏")}
+        </div>
+
+        {/* 网格：手机端给每列保底宽度，容器内横滑（以前 5 天挤在 390px 里，字全糊） */}
+        <div className="overflow-x-auto print:overflow-visible">
+        <div className="print-grid min-w-[760px] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl shadow-gray-200/50 md:min-w-0">
           {/* 表头 */}
           <div
             className="grid bg-gradient-to-r from-gray-50 to-gray-100/70 border-b border-gray-200"
-            style={{ gridTemplateColumns: `130px repeat(${days.length}, minmax(0, 1fr))` }}
+            style={{ gridTemplateColumns: `84px repeat(${days.length}, minmax(0, 1fr))` }}
           >
             <div className="px-3 py-4 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center justify-center gap-1">
               <Clock className="h-3.5 w-3.5" /> {t("时段")}
@@ -129,7 +140,7 @@ export default function TimetablePreview({
             <div
               key={`${slot.start}-${si}`}
               className={`grid border-b border-gray-100 last:border-b-0 ${si % 2 ? 'bg-gray-50/40' : 'bg-white'}`}
-              style={{ gridTemplateColumns: `130px repeat(${days.length}, minmax(0, 1fr))` }}
+              style={{ gridTemplateColumns: `84px repeat(${days.length}, minmax(0, 1fr))` }}
             >
               <div className="px-3 py-4 flex flex-col items-center justify-center border-r border-gray-100">
                 <div className="text-sm font-bold text-gray-700 tabular-nums">{slot.start}</div>
@@ -166,11 +177,13 @@ export default function TimetablePreview({
             </div>
           ))}
         </div>
+        </div>
 
         <div className="mt-5 text-center text-xs text-gray-400 print:mt-3">
           {t("课程如有调整以中心最新通知为准 ·")} {centerName}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
