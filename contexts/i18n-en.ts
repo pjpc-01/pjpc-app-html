@@ -98,6 +98,7 @@ export const EN: Record<string, string> = {
     "nav.parents": "Parents",
     "nav.homework": "Homework",
     "nav.grades": "Grades",
+  "nav.study_plans": "Study plans",
     "nav.pickup": "Pickup",
     "nav.daily_logs": "Daily Logs",
     "nav.resource_library": "Resources",
