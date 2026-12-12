@@ -1,10 +1,10 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
-import SchoolResultCard from "@/components/parent/SchoolResultCard"
 import { useLanguage } from "@/contexts/language-context"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 /**
  * 家长端成绩（2026-12-06 改版）
@@ -26,6 +26,9 @@ const TERM: Record<string, string> = {
   term4: "第四学期",
 }
 
+/** 学期排序用：term4 > term3 > term2 > term1，年末 > 年中（越靠后越新） */
+const TERM_ORDER: Record<string, number> = { term1: 1, term2: 2, term3: 3, term4: 4, midterm: 5, final: 6 }
+
 export default function ParentGradesPage() {
   const { kids, kid, select, multi, loading, error } = useParentChild()
   const { t } = useLanguage()
@@ -34,8 +37,36 @@ export default function ParentGradesPage() {
   const [monthly, setMonthly] = useState<Monthly[]>([])
   const [busy, setBusy] = useState(true)
   const [err, setErr] = useState("")
+  /** 选中的「年份|学期」，空 = 还在等数据自动选最新 */
+  const [pick, setPick] = useState("")
 
   const sid = kid?.id || ""
+
+  // 可选的「年份 + 学期」组合（从成绩里推，没数据的学期不摆出来）
+  const termOptions = useMemo(() => {
+    const map = new Map<string, { key: string; year: number; term: string }>()
+    for (const g of grades) {
+      const term = String(g.term || "")
+      const year = Number(g.year || 0)
+      if (!term && !year) continue
+      const key = `${year}|${term}`
+      if (!map.has(key)) map.set(key, { key, year, term })
+    }
+    return [...map.values()].sort(
+      (a, b) => b.year - a.year || (TERM_ORDER[b.term] || 0) - (TERM_ORDER[a.term] || 0)
+    )
+  }, [grades])
+
+  // 换孩子 / 第一次拿到数据时，默认选最新那一学期
+  useEffect(() => {
+    if (!termOptions.length) { setPick(""); return }
+    if (!termOptions.some((o) => o.key === pick)) setPick(termOptions[0].key)
+  }, [termOptions, pick])
+
+  const shownGrades = useMemo(() => {
+    if (!pick) return grades
+    return grades.filter((g) => `${Number(g.year || 0)}|${String(g.term || "")}` === pick)
+  }, [grades, pick])
 
   useEffect(() => {
     if (!sid) { setBusy(false); return }
@@ -76,9 +107,6 @@ export default function ParentGradesPage() {
         ))}
       </div>
 
-      {/* 学校成绩单入口（学校自己的查询站，2026-12-08 换站） */}
-      {tab === "school" && <SchoolResultCard />}
-
       {loading || busy ? (
         <div className="mt-4 space-y-3">
           {[1, 2, 3].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-neutral-200/50" />)}
@@ -89,8 +117,29 @@ export default function ParentGradesPage() {
         grades.length === 0 ? (
           <div className="py-12 text-center text-[13px] text-neutral-400">{t("还没有成绩记录")}</div>
         ) : (
+          <>
+            {termOptions.length > 1 && (
+              <div className="mt-3">
+                <Select value={pick} onValueChange={setPick}>
+                  <SelectTrigger className="h-9 w-auto min-w-[8.5rem] text-[13px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {termOptions.map((o) => (
+                      <SelectItem key={o.key} value={o.key}>
+                        {t(TERM[o.term] || o.term || "—")}
+                        {o.year ? ` ${o.year}` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {shownGrades.length === 0 ? (
+              <div className="py-12 text-center text-[13px] text-neutral-400">{t("这学期还没有成绩")}</div>
+            ) : (
           <div className="mt-2 divide-y divide-neutral-100">
-            {grades.map((g) => (
+            {shownGrades.map((g) => (
               <div key={g.id} className="flex items-center py-3">
                 <div className="min-w-0 flex-1">
                   <div className="text-[14px] text-neutral-900">{g.subject || "—"}</div>
@@ -106,6 +155,8 @@ export default function ParentGradesPage() {
               </div>
             ))}
           </div>
+            )}
+          </>
         )
       ) : monthly.length === 0 ? (
         <div className="py-12 text-center text-[13px] text-neutral-400">{t("还没有月测成绩")}</div>

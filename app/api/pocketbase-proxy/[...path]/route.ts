@@ -249,6 +249,9 @@ const COLLECTION_PERM: Record<string, string> = {
 const STUDENT_SELF_FIELD: Record<string, string> = {
   students: 'id',
   student_reports: 'studentId',
+  // 学生只看自己的成绩（2026-12-12：后台录入的学校成绩 + 安亲班月测）
+  grades: 'studentId',
+  monthly_test_scores: 'studentId',
   points: 'studentId',
   point_logs: 'student',
   student_attendance: 'student_id',

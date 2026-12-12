@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useLanguage } from "@/contexts/language-context"
+import YearPromotionDialog from "@/components/management/YearPromotionDialog"
 import { 
   Dialog,
   DialogContent,
@@ -70,7 +71,8 @@ import {
   Award,
   AlertCircle,
   CheckCircle,
-  XCircle
+  XCircle,
+  ArrowUpRight
 } from "lucide-react"
 import { toast } from "sonner"
 import { useStudents } from "@/hooks/useStudents"
@@ -281,6 +283,7 @@ export default function StudentManagementPage() {
   })
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
+  const [isPromotionOpen, setIsPromotionOpen] = useState(false)
   const [editingStudent, setEditingStudent] = useState<Student | null>(null)
   const [viewingStudent, setViewingStudent] = useState<Student | null>(null)
   const [viewMode, setViewMode] = useState<'table' | 'grid' | 'analytics'>('table')
@@ -655,6 +658,14 @@ export default function StudentManagementPage() {
                   {t("导入")}
                 </Button>
               </div>
+              {/* 年末升级：预览 + 一键执行（六年级→中一/预备班、明年新生按生日） */}
+              <Button
+                variant="outline"
+                onClick={() => setIsPromotionOpen(true)}
+              >
+                <ArrowUpRight className="h-4 w-4 mr-2" />
+                {t("年末升级")}
+              </Button>
               <Button 
                 onClick={() => setIsAddDialogOpen(true)}
                 className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white shadow-lg hover:shadow-xl transition-all duration-200"
@@ -1005,6 +1016,8 @@ export default function StudentManagementPage() {
           </div>
         </div>
       )}
+
+      <YearPromotionDialog open={isPromotionOpen} onOpenChange={setIsPromotionOpen} />
 
       {/* 对话框 */}
       <StudentForm
