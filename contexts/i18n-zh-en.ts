@@ -244,6 +244,8 @@ export const ZH_TO_EN: Record<string, string> = {
   "今日": "Today",
   "全部": "All",
   "全部年份": "All years",
+  "条未读": "unread",
+  "暂时没有通知": "No notifications yet",
   "未设报名截止（不会自动关）": "No registration deadline (never auto-closes)",
   "报名已截止": "Registration closed",
   "中学 PU1": "Secondary PU1",

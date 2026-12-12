@@ -79,6 +79,15 @@ onRecordAfterCreateSuccess((e) => {
 
     if (!sid) return;
 
+    // 正文带上学生名字：一个家长有两三个孩子时，两条「已收到付款 RM 362.50」
+    // 长得一模一样，根本分不清是哪个孩子的（2026-12-13 老板发现）。
+    let sname = "";
+    try {
+      const sRec = app.findRecordById("students", sid);
+      sname = String(sRec.get("name") || "");
+    } catch (x8) {}
+    if (sname) body = sname + "：" + body;
+
     const coll = app.findCollectionByNameOrId("notifications");
     if (!coll) return;
 
@@ -133,10 +142,17 @@ onRecordAfterCreateSuccess((e) => {
           : kind === "attendance" ? "/parent/attendance"
             : "";
 
-    // 学生本人不需要财务通知（发票、收款）
+    // 学生本人一律不收财务通知（发票、收款）—— 接口端本来就过滤掉，
+    // 以前照样写库，白占 24 条，角标逻辑还容易算错
+    // 学生点的跳转要指学生端页面（以前 link 是空的，点了只会标已读、不跳）
+    const studentLink =
+      kind === "grade" ? "/my/grades"
+        : kind === "attendance" ? "/my/attendance"
+          : kind === "leave" ? "/my/leave"
+            : "";
     const targets = [];
-    if (studentUid && !((kind === "invoice" || kind === "payment") && urole === "student")) {
-      targets.push({ uid: studentUid, link: "" });
+    if (studentUid && kind !== "invoice" && kind !== "payment") {
+      targets.push({ uid: studentUid, link: studentLink });
     }
     for (let i = 0; i < parentUids.length; i++) targets.push({ uid: parentUids[i], link: parentLink });
 
@@ -200,6 +216,11 @@ onRecordAfterUpdateSuccess((e) => {
     } else {
       body += "未通过" + (String(rec.get("rejection_reason") || "") ? "：" + String(rec.get("rejection_reason")) : "。");
     }
+    // 带上学生名字（家长两三个孩子时分不清是谁的请假）
+    let sLeaveName = "";
+    try { const sL = app.findRecordById("students", sid); sLeaveName = String(sL.get("name") || ""); } catch (x9) {}
+    if (sLeaveName) body = sLeaveName + "：" + body;
+
     n.set("body", body.slice(0, 1000));
     n.set("kind", "leave");
     n.set("link", "/my/leave");
