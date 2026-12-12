@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react"
 import TimetableGrid from "@/components/portal/TimetableGrid"
 import { useLanguage } from "@/contexts/language-context"
+import { gradeLabel } from "@/lib/grades"
 
 /**
  * 学生端「课表」（2026-12-07 改版）
@@ -29,7 +30,7 @@ export default function MyTimetablePage() {
   const { t } = useLanguage()
   const [week, setWeek] = useState<Row[]>([])
   const [today, setToday] = useState<{ date: string; weekday: string; weekday_zh: string; classes: Row[] } | null>(null)
-  const [student, setStudent] = useState<{ name: string; grade: string } | null>(null)
+  const [student, setStudent] = useState<{ name: string; grade: string; center?: string } | null>(null)
   const [busy, setBusy] = useState(true)
   const [err, setErr] = useState("")
 
@@ -54,9 +55,6 @@ export default function MyTimetablePage() {
 
   return (
     <div className="flex h-[calc(100dvh-114px)] flex-col pb-2">
-      <div className="pt-3 text-[17px] font-semibold text-neutral-900">{t("课表")}</div>
-      <div className="mt-0.5 text-[12.5px] text-neutral-500">{student?.grade || t("每周固定课表")}</div>
-
       {busy ? (
         <div className="mt-4 space-y-3">
           {[1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-neutral-200/50" />)}
@@ -65,7 +63,13 @@ export default function MyTimetablePage() {
         <div className="mt-6 rounded-2xl bg-white p-4 text-center text-[13px] text-neutral-500 ring-1 ring-neutral-200/70">{err}</div>
       ) : (
         <>
-          <TimetableGrid week={week} todayKey={todayKey} bleed="-mx-4" heightClass="min-h-0 flex-1" />
+          <TimetableGrid
+            week={week}
+            todayKey={todayKey}
+            bleed="-mx-4"
+            gradeLabel={gradeLabel(student?.grade) || undefined}
+            centerCode={student?.center || undefined}
+          />
         </>
       )}
     </div>

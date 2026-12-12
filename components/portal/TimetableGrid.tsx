@@ -1,14 +1,17 @@
 "use client"
 
 import React from "react"
+import TimetableBoard from "@/components/timetable/TimetableBoard"
+import { getSubjectColor, subjectOfCourse } from "@/lib/subject-colors"
 import { useLanguage } from "@/contexts/language-context"
 
 /**
- * 整屏课表（家长端 / 学生端共用）2026-12-12
+ * 家长端 / 学生端 整屏课表（2026-12-12 第二版）
  *
- * 老板口径：「不是要全屏（按钮），我要全屏中显示的时间表而已」
- * → 时间表页上面直接摆一张铺满宽度、一屏看得完的课表：左竖列时段、顶横排星期，
- *   不要卡片留白、不要横向滚动条、不要「点开全屏」这一步。
+ * 老板：「那个时间表还是没有按全屏预览的显示叻」
+ * → 以前这里是自己画的表格（无颜色、短星期「一」，跟后台全屏预览长得不一样）。
+ *   现在整块交给 components/timetable/TimetableBoard.tsx，跟后台预览同一份版式：
+ *   顶部中心名 + 每周课程时间表 + 年级 chip + 时段/天/已排统计，科目按颜色分块。
  */
 
 export type TsRow = {
@@ -23,34 +26,45 @@ export type TsRow = {
 
 /** 课名里的「Form 2 / Standard 3」前缀在课表格里是废话（整张表就是同一年级），去掉省宽度 */
 function shortCourse(name?: string) {
-  return String(name || "")
-    .replace(/^\s*(Form|Tingkatan)\s*\d+\s*/i, "")
-    .replace(/^\s*Standard\s*\d+\s*/i, "")
-    .trim()
+  return subjectOfCourse(name || "")
 }
 
-const DAYS: { key: string; zh: string; short: string }[] = [
-  { key: "Monday", zh: "周一", short: "一" },
-  { key: "Tuesday", zh: "周二", short: "二" },
-  { key: "Wednesday", zh: "周三", short: "三" },
-  { key: "Thursday", zh: "周四", short: "四" },
-  { key: "Friday", zh: "周五", short: "五" },
-  { key: "Saturday", zh: "周六", short: "六" },
-  { key: "Sunday", zh: "周日", short: "日" },
+/** 中心代码 → 显示名（家长端/学生端表头用） */
+const CENTER_LABEL: Record<string, string> = {
+  PU1: "PJPC 温馨小屋",
+  BATU14: "PJPC BATU 14",
+}
+
+const DAYS: { key: string; label: string }[] = [
+  { key: "Monday", label: "周一" },
+  { key: "Tuesday", label: "周二" },
+  { key: "Wednesday", label: "周三" },
+  { key: "Thursday", label: "周四" },
+  { key: "Friday", label: "周五" },
+  { key: "Saturday", label: "周六" },
+  { key: "Sunday", label: "周日" },
 ]
 
 export default function TimetableGrid({
   week,
   todayKey,
+  gradeLabel,
+  subtitle,
+  centerCode,
+  centerName,
   bleed = "-mx-5",
-  heightClass = "h-[62dvh]",
+  fill = true,
 }: {
   week: TsRow[]
   todayKey?: string
+  gradeLabel?: string
+  subtitle?: string
+  /** 学生所属中心代码（PU1 / BATU14），表头显示成中文名 */
+  centerCode?: string
+  centerName?: string
   /** 负边距拉满：家长端外壳 px-5 传 -mx-5，学生端 px-4 传 -mx-4 */
   bleed?: string
-  /** 课表占多高：要「全屏」就传 calc(100dvh - 外壳+标题的高度) */
-  heightClass?: string
+  fill?: boolean
 }) {
   const { t } = useLanguage()
 
@@ -67,7 +81,7 @@ export default function TimetableGrid({
     return out
   }, [week])
 
-  // 只摆「有课的那几天」，周末空着就不占一列 —— 手机 7 列会挤成碎片
+  // 只摆「有课的那几天」，周末空着就不占一列
   const days = React.useMemo(() => {
     const used = new Set(rows.map((r) => r.day))
     return DAYS.filter((d) => used.has(d.key))
@@ -82,84 +96,45 @@ export default function TimetableGrid({
     return [...map.values()].sort((a, b) => a.start.localeCompare(b.start))
   }, [rows])
 
-  if (!rows.length) {
-    return <div className="py-10 text-center text-[12.5px] text-neutral-400">{t("还没有排课")}</div>
-  }
+  const cells = React.useMemo(() => {
+    const map: Record<string, { title: string; teacher?: string; colorClass?: string }[]> = {}
+    for (const r of rows) {
+      const si = slots.findIndex((s) => s.start === r.start_time && s.end === r.end_time)
+      if (si < 0) continue
+      const k = `${r.day}|${si}`
+      ;(map[k] = map[k] || []).push({
+        title: shortCourse(r.course) || t("课程"),
+        teacher: r.teacher || "",
+        colorClass: getSubjectColor(subjectOfCourse(r.course)),
+      })
+    }
+    return map
+  }, [rows, slots, t])
 
-  const cell = (dayKey: string, slotKey: string) => {
-    const hit = rows.filter(
-      (r) => r.day === dayKey && `${r.start_time}|${r.end_time}` === slotKey
+  if (!rows.length) {
+    return (
+      <div className={`${bleed} mt-4 flex flex-1 items-center justify-center`}>
+        <div className="text-center text-[12.5px] text-neutral-400">{t("还没有排课")}</div>
+      </div>
     )
-    if (!hit.length) return null
-    return hit
   }
 
   return (
-    <div className={`${bleed} mt-2 flex ${heightClass} min-h-[220px] flex-col overflow-hidden`}>
-      <table className="h-full w-full table-fixed border-collapse">
-        <colgroup>
-          <col style={{ width: days.length >= 6 ? "20%" : "23%" }} />
-          {days.map((d) => (
-            <col key={d.key} />
-          ))}
-        </colgroup>
-        <thead>
-          <tr>
-            <th className="border-b border-neutral-200 py-1.5 text-left text-[10.5px] font-normal text-neutral-400">
-              {t("时段")}
-            </th>
-            {days.map((d) => (
-              <th
-                key={d.key}
-                className={
-                  "border-b border-neutral-200 py-1.5 text-center text-[12px] font-medium " +
-                  (d.key === todayKey ? "text-neutral-900" : "text-neutral-500")
-                }
-              >
-                {t(d.short)}
-                {d.key === todayKey && <span className="ml-0.5 inline-block h-1 w-1 rounded-full bg-neutral-900 align-middle" />}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {slots.map((s) => (
-            <tr key={s.key} style={{ height: `${100 / slots.length}%` }}>
-              <td className="border-b border-neutral-100 py-3 pr-1 align-middle text-[10.5px] tabular-nums leading-tight text-neutral-500">
-                {s.start}
-                <br />
-                {s.end}
-              </td>
-              {days.map((d) => {
-                const items = cell(d.key, s.key)
-                return (
-                  <td
-                    key={d.key + s.key}
-                    className="border-b border-l border-neutral-100 px-1 py-3 align-middle first:border-l-0"
-                  >
-                    {items ? (
-                      <div className="space-y-1">
-                        {items.map((c) => (
-                          <div key={c.id + c.course}>
-                            <div className="text-[12.5px] font-medium leading-tight text-neutral-900">
-                              {shortCourse(c.course) || t("课程")}
-                            </div>
-                            {c.teacher ? (
-                              <div className="text-[10.5px] leading-tight text-neutral-500">{c.teacher}</div>
-                            ) : null}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="text-[10px] text-neutral-200">—</span>
-                    )}
-                  </td>
-                )
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className={`${bleed} mt-2 flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-1 md:px-0`}>
+      <style>{`
+        :root { --tt-time-col: 42px; }
+        @media (min-width: 768px) { :root { --tt-time-col: 110px; } }
+      `}</style>
+      <TimetableBoard
+        days={days}
+        slots={slots.map((s) => ({ start: s.start, end: s.end }))}
+        cells={cells}
+        gradeLabel={gradeLabel}
+        subtitle={subtitle}
+        centerName={centerName || CENTER_LABEL[centerCode || ""] || "PJPC 安亲班"}
+        todayKey={todayKey}
+        fill={fill}
+      />
     </div>
   )
 }

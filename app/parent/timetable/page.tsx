@@ -5,6 +5,7 @@ import TimetableGrid from "@/components/portal/TimetableGrid"
 import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
+import { gradeLabel } from "@/lib/grades"
 
 /**
  * 家长端「时间表」（2026-12-07）
@@ -69,12 +70,6 @@ export default function ParentTimetablePage() {
 
   return (
     <div className="flex h-[calc(100dvh-114px)] flex-col pb-2">
-      <div className="pt-4 text-[17px] font-semibold text-neutral-900">{t("时间表")}</div>
-      <div className="mt-0.5 text-[12.5px] text-neutral-500">
-        {student?.grade ? `${student.grade}` : t("孩子每周固定课表")}
-        {student?.name ? ` · ${student.name}` : ""}
-      </div>
-
       {multi && kid && <ChildSwitcher kids={kids} current={kid.id} onSelect={select} />}
 
       {busy || kidsLoading ? (
@@ -85,7 +80,13 @@ export default function ParentTimetablePage() {
         <div className="mt-6 rounded-2xl bg-white p-4 text-center text-[13px] text-red-600 ring-1 ring-neutral-200/70">{err}</div>
       ) : (
         <>
-          <TimetableGrid week={week} todayKey={todayKey} heightClass="min-h-0 flex-1" />
+          <TimetableGrid
+            week={week}
+            todayKey={todayKey}
+            gradeLabel={gradeLabel(student?.grade) || undefined}
+            subtitle={student?.name || undefined}
+            centerCode={student?.center || undefined}
+          />
         </>
       )}
     </div>

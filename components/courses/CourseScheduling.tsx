@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { gradeCanon, gradeLabel, gradeRank } from '@/lib/grades'
+import { getSubjectColor } from '@/lib/subject-colors'
 import {
   Select,
   SelectContent,
@@ -732,23 +733,7 @@ export default function CourseScheduling() {
   // 颜色
   // ============================================================
 
-  const SUBJECT_COLORS: Record<string, string> = {
-    '华文': 'bg-red-50 border-red-200 text-red-700',
-    '国文': 'bg-orange-50 border-orange-200 text-orange-700',
-    '英文': 'bg-blue-50 border-blue-200 text-blue-700',
-    '数学': 'bg-green-50 border-green-200 text-green-700',
-    '科学': 'bg-cyan-50 border-cyan-200 text-cyan-700',
-    '历史': 'bg-amber-50 border-amber-200 text-amber-700',
-    '地理': 'bg-emerald-50 border-emerald-200 text-emerald-700',
-    '道德': 'bg-purple-50 border-purple-200 text-purple-700',
-    '美术': 'bg-pink-50 border-pink-200 text-pink-700',
-    '音乐': 'bg-indigo-50 border-indigo-200 text-indigo-700',
-    '体育': 'bg-lime-50 border-lime-200 text-lime-700',
-  }
-
-  function getSubjectColor(subject: string): string {
-    return SUBJECT_COLORS[subject] || 'bg-gray-50 border-gray-200 text-gray-700'
-  }
+  // 科目配色统一在 lib/subject-colors.ts（家长端/学生端课表也用同一份）
 
   // ============================================================
   // 渲染
