@@ -53,7 +53,7 @@ export default function MyTimetablePage() {
   const todayKey = today?.weekday || ""
 
   return (
-    <div className="flex min-h-full flex-col pb-2">
+    <div className="flex h-[calc(100dvh-114px)] flex-col pb-2">
       <div className="pt-3 text-[17px] font-semibold text-neutral-900">{t("课表")}</div>
       <div className="mt-0.5 text-[12.5px] text-neutral-500">{student?.grade || t("每周固定课表")}</div>
 
@@ -65,15 +65,7 @@ export default function MyTimetablePage() {
         <div className="mt-6 rounded-2xl bg-white p-4 text-center text-[13px] text-neutral-500 ring-1 ring-neutral-200/70">{err}</div>
       ) : (
         <>
-          <div className="mt-3 flex items-center justify-between text-[11.5px] text-neutral-500">
-            <span>
-              {t("今天")}
-              {today?.weekday_zh ? ` · ${t(today.weekday_zh)}` : ""}
-              {today?.classes?.length ? ` · ${today.classes.length}${t("节")}` : ` · ${t("今天没有课")}`}
-            </span>
-            <span className="tabular-nums text-neutral-400">{today?.date || ""}</span>
-          </div>
-          <TimetableGrid week={week} todayKey={todayKey} bleed="-mx-4" />
+          <TimetableGrid week={week} todayKey={todayKey} bleed="-mx-4" heightClass="min-h-0 flex-1" />
         </>
       )}
     </div>

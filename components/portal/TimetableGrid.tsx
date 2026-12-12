@@ -21,6 +21,14 @@ export type TsRow = {
   room?: string
 }
 
+/** 课名里的「Form 2 / Standard 3」前缀在课表格里是废话（整张表就是同一年级），去掉省宽度 */
+function shortCourse(name?: string) {
+  return String(name || "")
+    .replace(/^\s*(Form|Tingkatan)\s*\d+\s*/i, "")
+    .replace(/^\s*Standard\s*\d+\s*/i, "")
+    .trim()
+}
+
 const DAYS: { key: string; zh: string; short: string }[] = [
   { key: "Monday", zh: "周一", short: "一" },
   { key: "Tuesday", zh: "周二", short: "二" },
@@ -35,11 +43,14 @@ export default function TimetableGrid({
   week,
   todayKey,
   bleed = "-mx-5",
+  heightClass = "h-[62dvh]",
 }: {
   week: TsRow[]
   todayKey?: string
   /** 负边距拉满：家长端外壳 px-5 传 -mx-5，学生端 px-4 传 -mx-4 */
   bleed?: string
+  /** 课表占多高：要「全屏」就传 calc(100dvh - 外壳+标题的高度) */
+  heightClass?: string
 }) {
   const { t } = useLanguage()
 
@@ -84,7 +95,7 @@ export default function TimetableGrid({
   }
 
   return (
-    <div className={`${bleed} mt-2 flex h-[62dvh] min-h-[220px] flex-col overflow-hidden`}>
+    <div className={`${bleed} mt-2 flex ${heightClass} min-h-[220px] flex-col overflow-hidden`}>
       <table className="h-full w-full table-fixed border-collapse">
         <colgroup>
           <col style={{ width: days.length >= 6 ? "20%" : "23%" }} />
@@ -113,7 +124,7 @@ export default function TimetableGrid({
         </thead>
         <tbody>
           {slots.map((s) => (
-            <tr key={s.key}>
+            <tr key={s.key} style={{ height: `${100 / slots.length}%` }}>
               <td className="border-b border-neutral-100 py-3 pr-1 align-middle text-[10.5px] tabular-nums leading-tight text-neutral-500">
                 {s.start}
                 <br />
@@ -124,17 +135,17 @@ export default function TimetableGrid({
                 return (
                   <td
                     key={d.key + s.key}
-                    className="border-b border-neutral-100 px-1 py-3 align-middle"
+                    className="border-b border-l border-neutral-100 px-1 py-3 align-middle first:border-l-0"
                   >
                     {items ? (
                       <div className="space-y-1">
                         {items.map((c) => (
                           <div key={c.id + c.course}>
                             <div className="text-[12.5px] font-medium leading-tight text-neutral-900">
-                              {c.course || t("课程")}
+                              {shortCourse(c.course) || t("课程")}
                             </div>
                             {c.teacher ? (
-                              <div className="truncate text-[10px] leading-tight text-neutral-400">{c.teacher}</div>
+                              <div className="text-[10.5px] leading-tight text-neutral-500">{c.teacher}</div>
                             ) : null}
                           </div>
                         ))}
