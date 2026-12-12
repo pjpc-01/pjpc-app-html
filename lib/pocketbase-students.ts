@@ -35,6 +35,8 @@ export interface Student {
   class_name?: string
   is_peralihan?: boolean
   dob?: string
+  /** 停学日期（YYYY-MM-DD）：到了这天自动转 withdrawn，积分/卡片关闭；留空=不停学 */
+  leave_date?: string
   fatherName?: string
   motherName?: string
   fatherPhone?: string
@@ -229,6 +231,7 @@ const mapStudent = (r: Record<string, any>): Student => ({
       student_name: r.name,
       name: r.name,
       dob: r.dob,
+      leave_date: r.leave_date || '',
       father_name: r.fatherName,
       mother_name: r.motherName,
       father_phone: r.fatherPhone,
@@ -323,6 +326,7 @@ export const addStudent = async (studentData: StudentCreateData): Promise<Studen
       nric: studentData.nric || '',
       school: studentData.school || '',
       dob: studentData.dob || '',
+      leave_date: (studentData as any).leave_date || '',
       email: studentData.email || '',
       phone: studentData.phone || '',
     }
@@ -463,6 +467,7 @@ export const updateStudent = async (id: string, studentData: StudentUpdateData):
     if (get('nric') !== undefined) pbData.nric = get('nric')
     if (get('school') !== undefined) pbData.school = get('school')
     if (get('dob') !== undefined) pbData.dob = get('dob')
+    if (get('leave_date', 'leaveDate') !== undefined) pbData.leave_date = get('leave_date', 'leaveDate')
     if (get('gender') !== undefined) pbData.gender = get('gender')
     if (get('status') !== undefined) pbData.status = get('status')
     

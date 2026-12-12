@@ -108,6 +108,7 @@ export default function StudentForm({
     gender: 'male',
     serviceType: 'afterschool',
     dob: '',
+    leave_date: '',
     // 新增字段
     nric: '',
     enrichment_classes: '',
@@ -164,6 +165,7 @@ export default function StudentForm({
         gender: student.gender || 'male',
         serviceType: student.serviceType || 'afterschool',
         dob: student.dob || '',
+        leave_date: (student as any).leave_date ? String((student as any).leave_date).slice(0,10) : '',
         is_peralihan: student.is_peralihan || false,
         // 新增字段
         nric: student.nric || '',
@@ -314,6 +316,7 @@ export default function StudentForm({
         motherPhone: formData.motherPhone || '',
         email: formData.email || '',
         status: formData.status || 'active',
+        leave_date: formData.leave_date || '',
         nric: formData.nric || '',
         school: normalizeSchoolName(formData.school || ''),
         emergencyContact: formData.emergencyContact || '',
@@ -722,6 +725,22 @@ export default function StudentForm({
                   <p className="text-xs text-green-600 mt-1">{t("✓ 年级已根据出生日期自动计算，也可手动选择")}</p>
                 )}
                 {errors.standard && <p className="text-red-500 text-sm mt-1">{errors.standard}</p>}
+              </div>
+
+              {/* 停学日期：到了这天系统自动转停学（积分/卡片一起关），用于读到某个学期就走的 */}
+              <div>
+                <Label htmlFor="leave_date">{t("停学日期（选填）")}</Label>
+                <Input
+                  id="leave_date"
+                  type="date"
+                  value={formData.leave_date || ''}
+                  onChange={(e) => handleInputChange('leave_date' as any, e.target.value)}
+                />
+                <p className="mt-1 text-xs text-neutral-500">
+                  {formData.leave_date
+                    ? t("到这一天系统自动把学生转成停学（状态 withdrawn、积分关闭），不用人工再动")
+                    : t("留空就不自动停学。六年级读完就不来的，填 12/31 或最后一天")}
+                </p>
               </div>
 
               <div>
