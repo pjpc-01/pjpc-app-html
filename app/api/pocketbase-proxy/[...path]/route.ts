@@ -359,7 +359,12 @@ async function proxyRequest(method: string, request: NextRequest) {
       auditActor = { id: String(session.id || ''), name: String(session.name || ''), role: String(session.role || '') }
       if (isInternal) auditActor.name = '系统内部'
       const col = collectionOf(pbPath)
-      if (session.role === 'student') {
+      // ★ 展示用图片（活动海报 / 相册 / 头像）：登录的家长、学生也要能看。
+      //   以前这里按角色拼条件，家长拿 /api/files/activities/... 会直接 403 → 活动列表全是空框。
+      const isPublicImage = method === 'GET' && pbPath.startsWith('/api/files/')
+      if (isPublicImage) {
+        // 放行
+      } else if (session.role === 'student') {
         // ★ 学生：只读 + 只看自己（服务端拼条件，前端改不了）
         // 唯一例外：登录成功后前端要把自己的 loginAttempts/lockedUntil 归零（清失败次数），
         // 只允许改这两个字段，改别的一律 403。

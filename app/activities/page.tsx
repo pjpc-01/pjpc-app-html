@@ -691,6 +691,19 @@ export default function ActivitiesPage() {
                                 {a.center === 'all' ? t("全中心") : (a.center === 'PU1' ? t("中学PU1") : t("小学BATU14"))}
                               </Badge>
                               {a.description && <span className="text-[10px] text-gray-400 w-full">{a.description}</span>}
+                              {/* 报名截止：没填就红字提醒，填了过期的标「已截止」——不然家长那边一直能报 */}
+                              {a.reg_enabled !== false && (() => {
+                                const dl = String(a.reg_deadline || '').slice(0, 10)
+                                const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+                                if (!/^\d{4}-\d{2}-\d{2}$/.test(dl)) {
+                                  return <span className="w-full text-[10px] text-amber-600">{t("未设报名截止（不会自动关）")}</span>
+                                }
+                                return (
+                                  <span className={"w-full text-[10px] " + (today > dl ? "text-rose-600" : "text-gray-400")}>
+                                    {today > dl ? t("报名已截止") : t("报名截止")} {dl.slice(5).replace("-", "/")}
+                                  </span>
+                                )
+                              })()}
                             </div>
                             </div>
                           </div>

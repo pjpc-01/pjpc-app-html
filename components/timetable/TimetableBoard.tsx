@@ -35,6 +35,32 @@ interface Props {
   note?: string
 }
 
+/**
+ * 双师（DLP）会被拆成两行存库：同一节、同一门课、两位老师。
+ * 显示时必须并成一格，否则家长看到「SC 两次」以为排错了 —— 老板 2026-12-12 就是这么被搞火的。
+ * 同一节课（同一天同一时段同一科目）不管几行，都合成一张卡：科目 + DLP，老师用「 + 」连接。
+ */
+function mergeCells(list: BoardCell[]): BoardCell[] {
+  const groups = new Map<string, BoardCell[]>()
+  for (const c of list) {
+    const key = subjectOfCourse(c.title) || c.title
+    const arr = groups.get(key) || []
+    arr.push(c)
+    groups.set(key, arr)
+  }
+  const out: BoardCell[] = []
+  for (const [key, arr] of groups) {
+    const teachers = [...new Set(arr.map((c) => (c.teacher || "").trim()).filter(Boolean))]
+    const dup = teachers.length > 1   // 两位老师才算双师；同一人两行只是重复记录
+    out.push({
+      title: dup ? `${key} + DLP` : key,
+      teacher: teachers.join(" + "),
+      colorClass: arr[0].colorClass,
+    })
+  }
+  return out
+}
+
 export default function TimetableBoard({
   days, slots, cells,
   centerName = "PJPC 安亲班",
@@ -117,7 +143,7 @@ export default function TimetableBoard({
               <div className="mt-0.5 text-[9px] tabular-nums text-gray-400 md:text-[11px]">{slot.end}</div>
             </div>
             {days.map((d) => {
-              const list = cells[`${d.key}|${si}`] || []
+              const list = mergeCells(cells[`${d.key}|${si}`] || [])
               return (
                 <div
                   key={`${d.key}-${si}`}

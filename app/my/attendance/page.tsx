@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Clock, UserX } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 /**
  * 我的出勤（2026-12-06 建，2026-12-07 改家长端版式）
@@ -61,20 +62,18 @@ export default function MyAttendancePage() {
       <div className="pt-3 text-[17px] font-semibold text-neutral-900">{t("我的出勤")}</div>
       <div className="mt-0.5 text-[12.5px] text-neutral-500">{t("按月看上下学时间与缺勤")}</div>
 
-      <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-        {months.map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setMonth(m)}
-            className={
-              "shrink-0 rounded-full px-3 py-1.5 text-[12.5px] " +
-              (m === month ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")
-            }
-          >
-            {m}
-          </button>
-        ))}
+      {/* 月份改下拉：以前一排 chip，月份一多就横向挤成一长条 */}
+      <div className="mt-3">
+        <Select value={month} onValueChange={setMonth}>
+          <SelectTrigger className="h-9 w-auto min-w-[8.5rem] text-[13px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {months.map((m) => (
+              <SelectItem key={m} value={m}>{`${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月`}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="mt-2 text-[12px] text-neutral-400">

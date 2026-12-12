@@ -5,6 +5,7 @@ import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
 import { pbEsc } from "@/lib/pb-filter"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 /**
  * 家长端出勤（2026-12-05 改成一列记录）
@@ -35,6 +36,8 @@ export default function ParentAttendancePage() {
   const { t } = useLanguage()
   const [rows, setRows] = useState<Row[]>([])
   const [busy, setBusy] = useState(true)
+  /** 月份筛选："" = 全部。以前没有筛选，记录一多整页往下拉不完 */
+  const [month, setMonth] = useState("")
 
   const ids = kid ? [kid.id] : []
   const key = ids.join(",")
@@ -63,11 +66,29 @@ export default function ParentAttendancePage() {
     ;(m[k] = m[k] || []).push(r)
     return m
   }, {})
+  const monthKeys = Object.keys(months).filter(Boolean).sort().reverse()
+  const shownMonths = month ? monthKeys.filter((k) => k === month) : monthKeys
 
   return (
     <div className="pt-3">
       <div className="text-[17px] font-semibold text-neutral-900">{t("出勤")}</div>
       {multi && <ChildSwitcher kids={kids} current={kid?.id} onSelect={select} />}
+
+      {monthKeys.length > 0 && (
+        <div className="mt-2">
+          <Select value={month || "all"} onValueChange={(v) => setMonth(v === "all" ? "" : v)}>
+            <SelectTrigger className="h-9 w-auto min-w-[8.5rem] text-[13px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("全部")}</SelectItem>
+              {monthKeys.map((m) => (
+                <SelectItem key={m} value={m}>{`${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月`}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
 
       {loading || busy ? (
         <div className="mt-4 space-y-3">
@@ -76,7 +97,7 @@ export default function ParentAttendancePage() {
       ) : rows.length === 0 ? (
         <div className="py-12 text-center text-[13px] text-neutral-400">{t("还没有出勤记录")}</div>
       ) : (
-        Object.entries(months).map(([m, list]) => (
+        shownMonths.map((m) => [m, months[m]] as [string, Row[]]).map(([m, list]) => (
           <div key={m} className="mt-5">
             <div className="text-[12px] font-medium text-neutral-400">{`${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月`}</div>
             <div className="mt-1 divide-y divide-neutral-100">
