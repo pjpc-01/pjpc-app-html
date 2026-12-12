@@ -4441,7 +4441,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "人已更新": "students updated",
   "备份": "backup",
   "没有": "none",
-  "小学 1–5 → 加一级；六年级 → 中一（勾了 peralihan 走预备班）；预备班 → 中一；中一~中三 → 加一级；明年新生按生日算；中四以上不动；停学日期到的不升级、直接停学。": "Standard 1-5 → next level; Standard 6 → Form 1 (Peralihan if ticked); Peralihan → Form 1; Form 1-3 → next level; next-year intake by date of birth; Form 4 and above unchanged; past leave date → withdrawn instead of promoted.",
+  "小学 1–5 → 加一级；六年级 → 中一（勾了 peralihan 走预备班）；预备班 → 中一；中一~中五 → 加一级；中六不动；明年新生按生日算；停学日期到的不升级、直接停学。": "Standard 1-5 → next level; Standard 6 → Form 1 (Peralihan if ticked); Peralihan → Form 1; Form 1-5 → next level; Form 6 unchanged; next-year intake by date of birth; past leave date → withdrawn instead of promoted.",
   "到期停学": "withdraw (date reached)",
   "重新预览": "Reload preview",
   "要升级 / 要停学的": "To promote / to withdraw",

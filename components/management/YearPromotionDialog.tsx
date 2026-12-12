@@ -125,7 +125,7 @@ export default function YearPromotionDialog({ open, onOpenChange }: { open: bool
         <DialogHeader>
           <DialogTitle>{t("年末升级")} · {year}</DialogTitle>
           <DialogDescription>
-            {t("小学 1–5 → 加一级；六年级 → 中一（勾了 peralihan 走预备班）；预备班 → 中一；中一~中三 → 加一级；明年新生按生日算；中四以上不动；停学日期到的不升级、直接停学。")}
+            {t("小学 1–5 → 加一级；六年级 → 中一（勾了 peralihan 走预备班）；预备班 → 中一；中一~中五 → 加一级；中六不动；明年新生按生日算；停学日期到的不升级、直接停学。")}
           </DialogDescription>
         </DialogHeader>
 

@@ -5,7 +5,7 @@
  *   - Standard 1–5 自动 +1
  *   - Standard 6：勾了 peralihan → Peralihan；没勾 → Form 1
  *   - Peralihan → Form 1			（预备班只比同龄多一年，就一次）
- *   - Form 1–3 自动 +1；Form 4/5/6 不动（毕业/升学由人决定，工具只提示）
+ *   - Form 1–5 自动 +1；Form 6 不动（毕业由人决定，工具只提示）
  *   - 「明年新生」→ 按生日算（currentYear - 出生年：7–12 → Standard 1–6，13–17 → Form 1–5，18–19 → Form 6）
  *   - 已经停学（status != active）的不动
  *   - 设了「停学日期」且到期的 → 不升级，直接转停学
@@ -42,6 +42,8 @@ const NEXT_FORM: Record<string, string> = {
   'Form 1': 'Form 2',
   'Form 2': 'Form 3',
   'Form 3': 'Form 4',
+  'Form 4': 'Form 5',
+  'Form 5': 'Form 6',
 }
 
 /** 按生日算年级（学年 year 那一年 1 月时的读级） */
@@ -136,8 +138,8 @@ export function computePromotions(
     }
 
     // 8) Form 4/5/6 与空年级 → 不明自动
-    if (from === 'Form 4' || from === 'Form 5' || from === 'Form 6') {
-      rows.push({ ...base, to: from, action: 'skip', reason: '中四以上不自动升，需人工决定' })
+    if (from === 'Form 6') {
+      rows.push({ ...base, to: from, action: 'skip', reason: '中六毕业，需人工决定去留' })
     } else {
       rows.push({ ...base, to: from, action: 'skip', reason: from ? `年级「${from}」不认识` : '没有年级' })
     }
