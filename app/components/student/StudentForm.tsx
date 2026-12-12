@@ -13,6 +13,7 @@ import { Calendar } from '@/components/ui/calendar'
 import { User, Upload, Edit, UserPlus, CalendarIcon, AlertTriangle, FileText } from 'lucide-react'
 import { format } from 'date-fns'
 import { cn } from '@/lib/utils'
+import { gradeCanon } from '@/lib/grades'
 import { Student } from '@/hooks/useStudents'
 import { validateEmail, validatePhone, validateStudentId, sanitizeText } from '@/lib/validation'
 import { useLanguage } from "@/contexts/language-context"
@@ -150,7 +151,7 @@ export default function StudentForm({
       setFormData({
         student_name: student.student_name || '',
         student_id: student.student_id || '',
-        standard: student.standard || student.grade || '',
+        standard: gradeCanon(student.standard || student.grade || ''),
         class_name: (student as any).class_name || '',
         fatherName: student.fatherName || student.father_name || '',
         motherName: student.motherName || student.mother_name || '',
@@ -699,19 +700,22 @@ export default function StudentForm({
                     <SelectValue placeholder={t("选择年级")} />
                   </SelectTrigger>
                   <SelectContent>
+                    {/* ⚠️ value 必须是 canonical 字符串：以前这里是 "1".."12"，
+                        选了 Form 2 就存成 grade="8"，全库年级混乱（凯文课表空）就是这里种下的 */}
                     <SelectItem value="明年新生">{t("明年新生")}</SelectItem>
-                    <SelectItem value="1">Standard 1</SelectItem>
-                    <SelectItem value="2">Standard 2</SelectItem>
-                    <SelectItem value="3">Standard 3</SelectItem>
-                    <SelectItem value="4">Standard 4</SelectItem>
-                    <SelectItem value="5">Standard 5</SelectItem>
-                    <SelectItem value="6">Standard 6</SelectItem>
-                    <SelectItem value="7">Form 1</SelectItem>
-                    <SelectItem value="8">Form 2</SelectItem>
-                    <SelectItem value="9">Form 3</SelectItem>
-                    <SelectItem value="10">Form 4</SelectItem>
-                    <SelectItem value="11">Form 5</SelectItem>
-                    <SelectItem value="12">Form 6</SelectItem>
+                    <SelectItem value="Standard 1">Standard 1</SelectItem>
+                    <SelectItem value="Standard 2">Standard 2</SelectItem>
+                    <SelectItem value="Standard 3">Standard 3</SelectItem>
+                    <SelectItem value="Standard 4">Standard 4</SelectItem>
+                    <SelectItem value="Standard 5">Standard 5</SelectItem>
+                    <SelectItem value="Standard 6">Standard 6</SelectItem>
+                    <SelectItem value="Form 1">Form 1</SelectItem>
+                    <SelectItem value="Form 2">Form 2</SelectItem>
+                    <SelectItem value="Form 3">Form 3</SelectItem>
+                    <SelectItem value="Form 4">Form 4</SelectItem>
+                    <SelectItem value="Form 5">Form 5</SelectItem>
+                    <SelectItem value="Form 6">Form 6</SelectItem>
+                    <SelectItem value="Peralihan">{t("中学预备班")}</SelectItem>
                   </SelectContent>
                 </Select>
                 {formData.dob && formData.standard && (
