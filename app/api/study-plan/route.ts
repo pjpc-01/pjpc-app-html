@@ -48,10 +48,13 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url)
   if (searchParams.get('templates')) {
+    // full=1 连每天的任务一起给（老师/管理员要拿模板当底稿改内容时用）
+    const full = searchParams.get('full') === '1'
     return NextResponse.json({
       success: true,
       templates: PLAN_TEMPLATES.map((x) => ({
         key: x.key, title: x.title, subtitle: x.subtitle || '', count: x.items.length, footer: x.footer || '',
+        ...(full ? { items: x.items, goals: x.goals || [] } : {}),
       })),
     })
   }
@@ -108,26 +111,46 @@ export async function POST(request: NextRequest) {
       }
       const key = String(body?.template || 'bake30')
       const tpl = getTemplate(key)
-      if (!studentId || !tpl) return NextResponse.json({ success: false, error: '缺少学生或模板' }, { status: 400 })
 
-      // 同一学生同一模板只留一份，重复点就返回已有的
-      const dup = await pbFetchRaw(
-        `/api/collections/study_plans/records?perPage=1&filter=${encodeURIComponent(`student="${studentId}" && template="${tpl.key}"`)}`,
-        { token },
-      )
-      const dupD: any = dup.ok ? await dup.json() : { items: [] }
-      if (Array.isArray(dupD.items) && dupD.items.length) {
-        return NextResponse.json({ success: true, plan: dupD.items[0], existed: true })
+      // 自定义计划（2026-12-13）：老师/管理员可以拿模板当底稿改内容再派给某个学生。
+      // 只认 items 数组，字段就三个：d（第几天）/ week（阶段名）/ task（做什么）。
+      const customItems = Array.isArray(body?.items) && isStaff
+        ? (body.items as any[])
+            .map((x, i) => ({
+              d: Number(x?.d) || i + 1,
+              week: String(x?.week || '').slice(0, 60),
+              task: String(x?.task || '').trim().slice(0, 300),
+            }))
+            .filter((x) => x.task)
+            .slice(0, 120)
+        : []
+      const useCustom = customItems.length > 0
+
+      if (!studentId || (!tpl && !useCustom)) {
+        return NextResponse.json({ success: false, error: '缺少学生或模板' }, { status: 400 })
+      }
+
+      // 同一学生同一模板只留一份，重复点就返回已有的。
+      // 自定义计划不套这个规则 —— 同一个学生可以有好几份自订计划。
+      if (!useCustom) {
+        const dup = await pbFetchRaw(
+          `/api/collections/study_plans/records?perPage=1&filter=${encodeURIComponent(`student="${studentId}" && template="${tpl!.key}"`)}`,
+          { token },
+        )
+        const dupD: any = dup.ok ? await dup.json() : { items: [] }
+        if (Array.isArray(dupD.items) && dupD.items.length) {
+          return NextResponse.json({ success: true, plan: dupD.items[0], existed: true })
+        }
       }
 
       const payload = {
         student: studentId,
-        title: String(body?.title || tpl.title),
-        template: tpl.key,
+        title: String(body?.title || tpl?.title || '学习计划').slice(0, 120),
+        template: useCustom ? String(body?.template || tpl?.key || 'custom') : tpl!.key,
         start_date: String(body?.startDate || todayMY()),
-        items: tpl.items,
+        items: useCustom ? customItems : tpl!.items,
         progress: {},
-        note: tpl.footer || '',
+        note: String(body?.note || tpl?.footer || '').slice(0, 500),
         assigned_by: String(gate.session.email || gate.session.name || ''),
         active: true,
       }
