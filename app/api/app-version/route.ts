@@ -29,8 +29,8 @@ import {
 // 强制更新开关：临时出问题时可以关掉，只提示不拦
 const ENFORCE_MIN_VERSION = true
 
-// 每天维护窗口（+08）
-const MAINTENANCE = { enabled: true, from: '01:00', to: '06:15' }
+// 每天维护窗口（+08）：关机任务提前到 00:50（00:45 先优雅停服务），这里跟着一起提前
+const MAINTENANCE = { enabled: true, from: '00:45', to: '06:15' }
 
 
 function inMaintenance(now = new Date()): boolean {
