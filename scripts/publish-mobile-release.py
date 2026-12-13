@@ -85,6 +85,24 @@ def main():
         except Exception:
             sys.exit('上传失败: ' + (r.stderr or r.stdout)[:400])
 
+    # 只留最新一版：老板要求「GitHub 里只能下载最新的，旧的自动清掉」
+    # 发完新版就把其它 release 全删（APK 本地还留备份，删的是 GitHub 上的下载入口）
+    try:
+        st2, lst = api(tok, f'/repos/{owner}/{repo}/releases?per_page=100')
+        keep = rel.get('id')
+        removed = []
+        if st2 == 200:
+            releases = lst.get('data')
+            for rr in (releases if isinstance(releases, list) else []):
+                if rr.get('id') == keep:
+                    continue
+                ds, _ = api(tok, f"/repos/{owner}/{repo}/releases/{rr['id']}", 'DELETE')
+                if ds in (204, 200):
+                    removed.append(rr.get('tag_name') or str(rr.get('id')))
+            print('已清理旧版本:', ', '.join(removed) if removed else '无')
+    except Exception as e:
+        print('清理旧版本失败（不影响本次发布）:', e)
+
     for dst in ('/home/pjpc/backups/mobile', '/mnt/d/pjpc-backup/mobile'):
         os.makedirs(dst, exist_ok=True)
         shutil.copy2(APK, os.path.join(dst, f'app-release-{version}.apk'))

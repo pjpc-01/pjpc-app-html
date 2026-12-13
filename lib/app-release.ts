@@ -9,8 +9,12 @@
 export const LATEST_VERSION_CODE = 7
 export const LATEST_VERSION_NAME = '0.2.5'
 
-/** 低于这个 versionCode 就强制更新（整屏拦住） */
-export const MIN_SUPPORTED_VERSION_CODE = 1
+/**
+ * 低于这个 versionCode 就强制更新（整屏拦住）。
+ * 2026-12-13 从 1 改成 6：以前写 1，7 < 1 永远不成立 → 强制更新整条链路空转。
+ * 故意不跟 LATEST 同步写 7，留一个版本缓冲，别把自己手机也一刀切锁死。
+ */
+export const MIN_SUPPORTED_VERSION_CODE = 6
 
 const REPO_RELEASES = 'https://github.com/pjpc-01/pjpc-app-html/releases'
 
