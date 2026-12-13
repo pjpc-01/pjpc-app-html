@@ -23,7 +23,7 @@ import { useIsDesktop } from "@/hooks/useIsDesktop"
 const TABS = [
   { href: "/teacher-workspace", label: "工作台", icon: Home },
   { href: "/teacher-workspace/students", label: "学生", icon: Users },
-  { href: "/daily-logs", label: "日志", icon: FileEdit },
+  { href: "/teacher-workspace/daily-logs", label: "日志", icon: FileEdit },
   { href: "/points", label: "积分", icon: Trophy },
 ]
 

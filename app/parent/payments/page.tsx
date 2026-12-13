@@ -37,6 +37,18 @@ type Inv = {
 
 type Pay = { id: string; invoiceId?: string; amount?: number; date?: string; voucher_no?: string }
 
+/** 门户里的下载必须带 Authorization：<a href> 不会带 token，点下去只会拿到「请先登录」 */
+function authToken(): string {
+  try {
+    const raw = localStorage.getItem("pocketbase_auth")
+    if (!raw) return ""
+    const p = JSON.parse(raw)
+    return String(p?.token || p?.model?.token || "")
+  } catch {
+    return ""
+  }
+}
+
 const money = (n: number) =>
   n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -63,6 +75,35 @@ export default function ParentPaymentsPage() {
   const [statement, setStatement] = useState(false)
   const [detail, setDetail] = useState<Inv | null>(null)
   const [tab, setTab] = useState<"details" | "transactions">("details")
+  const [downloading, setDownloading] = useState("")
+
+  /** 账单 PDF：必须 fetch + blob，<a href> 点下去只会显示「请先登录」 */
+  const downloadInvoice = async (inv: Inv) => {
+    setDownloading(inv.id)
+    try {
+      const res = await fetch(`/api/parent/invoice/pdf?id=${encodeURIComponent(inv.id)}`, {
+        headers: { Authorization: authToken() },
+        cache: "no-store",
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d?.error || `下载失败（${res.status}）`)
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `${inv.invoiceNumber || "Invoice"}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 4000)
+    } catch (e: any) {
+      toast.error(String(e?.message || e))
+    } finally {
+      setDownloading("")
+    }
+  }
   const [q, setQ] = useState("")
   const [statusFilter, setStatusFilter] = useState<"all" | "unpaid" | "paid">("all")
   /** 年份筛选："" = 全部。账单跨年就一坨，用下拉选年，底下按月分段 */
@@ -414,13 +455,15 @@ export default function ParentPaymentsPage() {
         </div>
 
         <div className="mb-3 mt-3 flex gap-2">
-          <a
-            href={`/api/parent/invoice/pdf?id=${encodeURIComponent(detail.id)}`}
-            download={`${detail.invoiceNumber}.pdf`}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-neutral-900 py-2.5 text-[13px] font-medium text-white"
+          <button
+            type="button"
+            onClick={() => downloadInvoice(detail)}
+            disabled={!!downloading}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-neutral-900 py-2.5 text-[13px] font-medium text-white disabled:opacity-60"
           >
-            <Download className="h-4 w-4" /> {t("下载 PDF")}
-          </a>
+            {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            {downloading ? t("下载中...") : t("下载 PDF")}
+          </button>
           <a
             href={`/parent/messages?invoice=${encodeURIComponent(detail.invoiceNumber)}`}
             className="flex flex-1 items-center justify-center rounded-xl border border-orange-200 py-2.5 text-[13px] font-medium text-orange-700"

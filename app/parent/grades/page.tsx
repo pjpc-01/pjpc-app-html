@@ -63,6 +63,63 @@ export default function ParentGradesPage() {
     if (!termOptions.some((o) => o.key === pick)) setPick(termOptions[0].key)
   }, [termOptions, pick])
 
+  /** 同一科的上一次成绩（学校成绩按 学期倒序、月测按月份倒序），用来算进步/退步 */
+  const prevSchool = useMemo(() => {
+    const map: Record<string, { key: number; score: number }[]> = {}
+    for (const g of grades) {
+      if (g.score == null) continue
+      const sub = String(g.subject || "")
+      if (!sub) continue
+      const order = Number(g.year || 0) * 10 + (TERM_ORDER[String(g.term || "")] || 0)
+      ;(map[sub] = map[sub] || []).push({ key: order, score: Number(g.score) })
+    }
+    for (const k of Object.keys(map)) map[k].sort((a, b) => a.key - b.key)
+    return map
+  }, [grades])
+
+  const schoolDelta = (g: Grade) => {
+    if (g.score == null) return null
+    const order = Number(g.year || 0) * 10 + (TERM_ORDER[String(g.term || "")] || 0)
+    const list = (prevSchool[String(g.subject || "")] || []).filter((x) => x.key < order)
+    if (!list.length) return null
+    return Number(g.score) - list[list.length - 1].score
+  }
+
+  const prevMonthly = useMemo(() => {
+    const map: Record<string, { key: number; pct: number }[]> = {}
+    for (const m of monthly) {
+      if (m.score == null) continue
+      const full = Number(m.fullMarks || 100) || 100
+      const key = Number(m.year || 0) * 100 + Number(m.month || 0)
+      ;(map[String(m.subject || "")] = map[String(m.subject || "")] || []).push({
+        key,
+        pct: (Number(m.score) / full) * 100,
+      })
+    }
+    for (const k of Object.keys(map)) map[k].sort((a, b) => a.key - b.key)
+    return map
+  }, [monthly])
+
+  const monthlyDelta = (m: Monthly) => {
+    if (m.score == null) return null
+    const full = Number(m.fullMarks || 100) || 100
+    const key = Number(m.year || 0) * 100 + Number(m.month || 0)
+    const list = (prevMonthly[String(m.subject || "")] || []).filter((x) => x.key < key)
+    if (!list.length) return null
+    return (Number(m.score) / full) * 100 - list[list.length - 1].pct
+  }
+
+  const Trend = ({ delta }: { delta: number | null }) => {
+    if (delta == null || Math.abs(delta) < 0.5) return null
+    const up = delta > 0
+    return (
+      <span className={"ml-1.5 text-[11px] tabular-nums " + (up ? "text-emerald-600" : "text-rose-600")}>
+        {up ? "↑" : "↓"}
+        {Math.abs(Math.round(delta))}
+      </span>
+    )
+  }
+
   const shownGrades = useMemo(() => {
     if (!pick) return grades
     return grades.filter((g) => `${Number(g.year || 0)}|${String(g.term || "")}` === pick)
@@ -149,7 +206,10 @@ export default function ParentGradesPage() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[15px] font-medium tabular-nums text-neutral-900">{g.score ?? "—"}</div>
+                  <div className="text-[15px] font-medium tabular-nums text-neutral-900">
+                    {g.score ?? "—"}
+                    <Trend delta={schoolDelta(g)} />
+                  </div>
                   <div className="text-[11px] text-neutral-400">{g.letter || ""}</div>
                 </div>
               </div>
@@ -179,6 +239,7 @@ export default function ParentGradesPage() {
                       <div className="min-w-0 flex-1 text-[14px] text-neutral-900">{m.subject || "—"}</div>
                       <div className="text-right text-[14px] tabular-nums text-neutral-900">
                         {m.score ?? "—"}
+                        <Trend delta={monthlyDelta(m)} />
                         {m.fullMarks ? <span className="text-[11.5px] text-neutral-400"> / {m.fullMarks}</span> : null}
                       </div>
                     </div>

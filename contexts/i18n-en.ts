@@ -1361,6 +1361,26 @@ export const EN: Record<string, string> = {
     "状态": "Status",
     "暂无请假记录": "No leave records yet",
     "加载中…": "Loading...",
-    "学生自助刷卡 kiosk": "Student Self-service Kiosk",}
+    "学生自助刷卡 kiosk": "Student Self-service Kiosk",
+    // 家长端「今天」卡片 / 活动一键全选 / 请假记录 / 老师端手机写日志（2026-12）
+    "全部全天参加": "Full day, every day",
+    "全部不参加": "Not joining, every day",
+    "点一次全套用，之后还能单天改": "One tap applies to all days; you can still change single days",
+    "缺席": "Absent",
+    "今天签到": "Today's check-in",
+    "还未到": "not checked in yet",
+    "今天还没有签到记录": "No check-in yet today",
+    "下期": "Next bill",
+    "账单已付清": "All bills are paid",
+    "提交后在这里看批了没": "Approval status shows here",
+    "下载中...": "Downloading...",
+    "今天写了什么，家长那边立刻能看到": "What you write here shows up for parents right away",
+    "至少勾一下或写一句": "Tick a box or write a line",
+    "已写": "Written",
+    "这个年级没有在读学生": "No active students in this grade",
+    "还没有分配年级给你": "No grade assigned to you yet",
+    "作业做完": "Homework done",
+    "今天表现 / 提醒家长的事": "How today went / note for parents",
+}
 
 export { ZH_TO_EN }

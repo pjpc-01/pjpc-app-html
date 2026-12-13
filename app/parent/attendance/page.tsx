@@ -23,6 +23,14 @@ function hhmm(iso?: string) {
   return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(11, 16)
 }
 
+const WD = ["日", "一", "二", "三", "四", "五", "六"]
+
+/** 2026-12-07 → 一（按 +08 算，跟家长手机上的日期一致） */
+function weekdayZh(ymd: string) {
+  const d = new Date(String(ymd).slice(0, 10) + "T00:00:00+08:00")
+  return isNaN(d.getTime()) ? "" : WD[d.getDay()]
+}
+
 const LABEL: Record<string, string> = {
   present: "出席",
   late: "迟到",
@@ -69,6 +77,21 @@ export default function ParentAttendancePage() {
   const monthKeys = Object.keys(months).filter(Boolean).sort().reverse()
   const shownMonths = month ? monthKeys.filter((k) => k === month) : monthKeys
 
+  /** 汇总：家长要的是「这个月来了几天」，不是自己数 30 行 */
+  const summary = shownMonths.reduce(
+    (acc, m) => {
+      for (const r of months[m]) {
+        const s = String(r.status || "present")
+        if (s === "absent") acc.absent += 1
+        else if (s === "late") { acc.late += 1; acc.present += 1 }
+        else if (s === "leave" || s === "excused") acc.leave += 1
+        else acc.present += 1
+      }
+      return acc
+    },
+    { present: 0, late: 0, absent: 0, leave: 0 }
+  )
+
   return (
     <div className="pt-3">
       <div className="text-[17px] font-semibold text-neutral-900">{t("出勤")}</div>
@@ -90,6 +113,15 @@ export default function ParentAttendancePage() {
         </div>
       )}
 
+      {!busy && rows.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-2xl bg-white px-4 py-3 text-[12.5px] ring-1 ring-neutral-200/70">
+          <span className="text-neutral-700">{t("出席")} <b className="tabular-nums">{summary.present}</b> {t("天")}</span>
+          <span className="text-amber-700">{t("迟到")} <b className="tabular-nums">{summary.late}</b></span>
+          <span className="text-rose-600">{t("缺席")} <b className="tabular-nums">{summary.absent}</b></span>
+          <span className="text-neutral-500">{t("请假")} <b className="tabular-nums">{summary.leave}</b></span>
+        </div>
+      )}
+
       {loading || busy ? (
         <div className="mt-4 space-y-3">
           {[1, 2, 3, 4].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-neutral-200/50" />)}
@@ -103,7 +135,10 @@ export default function ParentAttendancePage() {
             <div className="mt-1 divide-y divide-neutral-100">
               {list.map((r) => (
                 <div key={r.id} className="flex items-center py-2.5 text-[13px]">
-                  <span className="w-11 shrink-0 tabular-nums text-neutral-400">{String(r.date).slice(8, 10)}</span>
+                  <span className="w-[52px] shrink-0 tabular-nums text-neutral-400">
+                    {String(r.date).slice(8, 10)}
+                    <span className="ml-1 text-[10.5px]">{weekdayZh(String(r.date))}</span>
+                  </span>
                   <span className="flex-1 text-neutral-900">
                     {hhmm(r.check_in) ? `${t("到")} ${hhmm(r.check_in)}` : t("无签到")}
                     {hhmm(r.check_out) ? ` · ${t("走")} ${hhmm(r.check_out)}` : ""}
