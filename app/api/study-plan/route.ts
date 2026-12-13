@@ -151,7 +151,10 @@ export async function POST(request: NextRequest) {
         items: useCustom ? customItems : tpl!.items,
         progress: {},
         note: String(body?.note || tpl?.footer || '').slice(0, 500),
-        assigned_by: String(gate.session.email || gate.session.name || ''),
+        // 内部钥匙（teacher profile 的 MCP）没有邮箱 —— 标记成「AI 老师」，方便事后追是谁派的
+        assigned_by: gate.session.internal
+          ? 'AI 老师'
+          : String(gate.session.email || gate.session.name || ''),
         active: true,
       }
       const r = await pbFetchRaw('/api/collections/study_plans/records', { method: 'POST', token, body: payload })
