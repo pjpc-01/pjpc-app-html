@@ -22,7 +22,8 @@ export default function StudentCodexPage() {
     let alive = true
     ;(async () => {
       try {
-        const r = await fetch(`${P}?perPage=200&sort=form,name`)
+        // visible=false 是已停/退学学生的卡（由 scripts/codex-sync.py 自动维护），后台不显示
+        const r = await fetch(`${P}?perPage=200&sort=form,name&filter=${encodeURIComponent("visible!=false")}`)
         if (!r.ok) { setLoading(false); return }
         const d = await r.json()
         if (alive) setStudents((d.items || []) as CodexStudent[])

@@ -16,7 +16,7 @@ export default function MyCodexPage() {
     let alive = true
     ;(async () => {
       try {
-        const r = await fetch(`${P}?perPage=1`)
+        const r = await fetch(`${P}?perPage=1&filter=${encodeURIComponent("visible!=false")}`)
         if (!r.ok) return
         const d = await r.json()
         if (alive) setMe(((d.items || [])[0] || null) as CodexStudent | null)
