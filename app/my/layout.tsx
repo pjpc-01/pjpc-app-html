@@ -3,10 +3,7 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import {
-  Home, CalendarDays, BookOpen, Trophy, X, LogOut, Bell, ChevronRight, Settings,
-  Target, Award, Star, Megaphone, CalendarCheck, FileText, MessageSquarePlus, GraduationCap,
-} from "lucide-react"
+import { Home, CalendarDays, BookOpen, Trophy, X, LogOut, Bell, ChevronRight, Settings } from "lucide-react"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
 
@@ -26,18 +23,10 @@ const TABS = [
   { href: "/my/points", label: "积分", icon: Trophy },
 ]
 
-const DRAWER_LINKS = [
-  { href: "/my/codex", label: "我的学情", icon: Target },
-  { href: "/my/achievements", label: "我的成就", icon: Award },
-  { href: "/my/contribution", label: "我的贡献", icon: Star },
-  { href: "/my/attendance", label: "我的出勤", icon: CalendarCheck },
-  { href: "/my/notices", label: "公告", icon: Megaphone },
-  { href: "/my/leave", label: "请假", icon: CalendarCheck },
-  { href: "/my/grades", label: "我的成绩", icon: GraduationCap },
-  { href: "/my/reports", label: "我的报告", icon: FileText },
-  { href: "/my/activities", label: "我的活动", icon: CalendarDays },
-  { href: "/my/suggestions", label: "我的建议", icon: MessageSquarePlus },
-]
+/**
+ * 抽屉只放「首页没有的」——跟家长端同一个口径：
+ * 功能页全在首页方块，抽屉只剩 设置 / 退出，不再把出勤、成绩、报告这些列第二遍。
+ */
 
 function initials(name: string) {
   const raw = String(name || "").trim()
@@ -151,26 +140,6 @@ export default function MyLayout({ children }: { children: React.ReactNode }) {
               <button type="button" onClick={() => setOpen(false)} aria-label={t("关闭")}>
                 <X className="h-5 w-5 text-neutral-400" />
               </button>
-            </div>
-
-            <div className="mt-2 border-t border-neutral-100">
-              {DRAWER_LINKS.map((l) => {
-                const Icon = l.icon
-                return (
-                  <Link
-                    key={l.href}
-                    href={l.href}
-                    onClick={() => setOpen(false)}
-                    className="flex items-center justify-between px-5 py-3 text-[14px] text-neutral-800 active:bg-neutral-50"
-                  >
-                    <span className="flex items-center gap-3">
-                      <Icon className="h-4 w-4 text-neutral-400" />
-                      {l.label}
-                    </span>
-                    <ChevronRight className="h-4 w-4 text-neutral-300" />
-                  </Link>
-                )
-              })}
             </div>
 
             <div className="mt-2 border-t border-neutral-100">

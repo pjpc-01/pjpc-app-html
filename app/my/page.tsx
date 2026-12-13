@@ -13,7 +13,7 @@ import { useStudentHome } from "@/hooks/useStudentHome"
 import { useMemo } from "react"
 import { formatGrade } from "@/lib/utils"
 import { isCourseOnly } from "@/lib/enrollment"
-import { Calendar, CalendarDays, BookOpen, Trophy, Target, Megaphone, CalendarCheck, FileText, Award, AlertCircle, Settings, Smartphone, Star, ListChecks, GraduationCap } from "lucide-react"
+import { CalendarDays, Target, Megaphone, CalendarCheck, FileText, Award, AlertCircle, Smartphone, Star, ListChecks, GraduationCap, MessageSquarePlus } from "lucide-react"
 
 const TILES = [
   { href: "/my/attendance", label: "出勤", icon: CalendarCheck },
@@ -27,7 +27,8 @@ const TILES = [
   { href: "/my/activities", label: "活动", icon: CalendarDays },
   { href: "/my/achievements", label: "成就", icon: Award },
   { href: "/my/contribution", label: "贡献", icon: Star },
-  { href: "/my/settings", label: "设置", icon: Settings },
+  // 设置只在头像抽屉（跟家长端同一口径），首页不重复摆
+  { href: "/my/suggestions", label: "建议", icon: MessageSquarePlus },
 ]
 
 function initials(name: string) {
