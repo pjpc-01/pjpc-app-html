@@ -154,22 +154,40 @@ def main() -> int:
             api("POST", "/api/collections/codex_students/records", payload)
         created.append(s.get("name") or sid)
 
-    # 有月测成绩但图鉴没记 → 只报告，不自动写（要不要进图鉴要人判断）
+    # 月测成绩自动补进图鉴（2026-12-13 老板拍板：直接进，不等人判断）
+    # 规则：同一句 label 只写一次；分数照卷面 got/max；来源写清楚是「月测 YYYY-MM 科目」
     pending = []
+    filled = []
     try:
         tests = all_records("monthly_test_scores")
+        tests.sort(key=lambda r: (int(r.get("year") or 0), int(r.get("month") or 0)))
         for sid, rows in _group(tests).items():
             c = (by_sid.get(sid) or [None])[0]
             if not c:
                 continue
-            labels = {str(x.get("label", "")) for x in (c.get("scores") or [])}
-            miss = [r for r in rows if _label(r) not in labels]
-            if miss:
-                pending.append({
-                    "student": c.get("name") or sid,
-                    "missing": len(miss),
-                    "example": _label(miss[-1]),
-                })
+            scores = list(c.get("scores") or [])
+            labels = {str(x.get("label", "")).strip() for x in scores}
+            added = []
+            for t in rows:
+                lbl = _label(t)
+                if lbl in labels:
+                    continue
+                got, mx = t.get("score"), t.get("full_marks") or 100
+                if got is None:
+                    continue
+                entry = {"sub": t.get("subject") or "", "label": lbl,
+                         "got": got, "max": mx, "confidence": "signed"}
+                note = str(t.get("notes") or "").strip()
+                if note:
+                    entry["note"] = note[:200]
+                scores.append(entry)
+                labels.add(lbl)
+                added.append(lbl)
+            if added:
+                if not DRY:
+                    api("PATCH", f"/api/collections/codex_students/records/{c['id']}",
+                        {"scores": scores[-80:]})
+                filled.append({"student": c.get("name") or sid, "added": added})
     except Exception as e:  # noqa: BLE001
         pending.append({"error": f"月测对账失败：{e}"})
 
@@ -180,8 +198,9 @@ def main() -> int:
         "hidden": hidden, "shown": shown,
         "synced_fields": synced, "created": created,
         "orphan_no_student": orphan,
-        "pending_monthly_tests": pending[:20],
-        "pending_count": len(pending),
+        "monthly_tests_filled": filled[:40],
+        "monthly_tests_filled_count": len(filled),
+        "monthly_tests_errors": pending,
     }
     print(json.dumps(out, ensure_ascii=False))
     return 0
