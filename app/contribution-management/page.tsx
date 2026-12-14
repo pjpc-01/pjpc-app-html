@@ -18,12 +18,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useLanguage } from "@/contexts/language-context"
 import { withThumb, pbDateKey } from "@/lib/utils"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { AlertCircle, Gift, Heart, CheckCircle2, ImagePlus, Trophy,
   Percent,
   SlidersHorizontal,
   Lightbulb,
   History,
-  X
+  X, Plus, Settings2, ChevronDown, Download
 } from "lucide-react"
 
 const API = "/api/pocketbase-proxy/api/collections"
@@ -42,6 +43,12 @@ export default function ContributionManagementPage() {
   // 每个物品自己的贡献榜（列表里直接显示）+ 详情弹窗
   const [ranks, setRanks] = useState<Record<string, any>>({})
   const [detailItem, setDetailItem] = useState<any>(null)
+  // 低频操作收进弹窗，页面只留「今天要做的事」
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [itemFormOpen, setItemFormOpen] = useState(false)
+  const [rewardFormOpen, setRewardFormOpen] = useState(false)
+  // 物品卡上的贡献者明细默认收起
+  const [openRank, setOpenRank] = useState<Record<string, boolean>>({})
   const [targetDraft, setTargetDraft] = useState<string>("")
 
   useEffect(() => {
@@ -476,67 +483,46 @@ export default function ContributionManagementPage() {
           </CardContent></Card>
         ) : (
           <>
-            {/* 贡献积分规则（比率） */}
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-base"><Percent className="h-4 w-4" />{t("贡献积分比率")}</CardTitle>
-                <CardDescription>
-                  {t("现在")}{t("：")}{t("每投入 1 分得")} {rate} {t("贡献积分")}{rateBy ? ` · ${t("最后修改")} ${rateBy}` : ""}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="grid gap-1.5">
-                    <Label className="text-xs">{t("比率（1 = 1 分换 1 分）")}</Label>
-                    <Input className="h-9 w-28" value={rateInput} onChange={(e) => setRateInput(e.target.value)} inputMode="decimal" />
-                  </div>
-                  <div className="grid flex-1 gap-1.5">
-                    <Label className="text-xs">{t("说明（可选）")}</Label>
-                    <Input className="h-9" value={rateNote} onChange={(e) => setRateNote(e.target.value)} placeholder={t("例如：本月双倍贡献")} />
-                  </div>
-                  <Button className="h-9" disabled={busy} onClick={saveRate}>{t("保存比率")}</Button>
-                </div>
-                <p className="text-[11px] text-gray-500">{t("改了只影响之后的投入，已经入账的不会重算。")}</p>
-              </CardContent>
-            </Card>
+            {/* 页头：待办数字 + 设置（比率、手动调整都是低频，收进弹窗） */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 rounded-full border bg-white px-3 py-1.5 text-[13px]">
+                <span className="text-gray-500">{t("待批")}</span>
+                <span className="font-semibold text-gray-900">{pending.filter((x: any) => x.status === "pending").length}</span>
+                <span className="text-gray-300">·</span>
+                <span className="text-gray-500">{t("待审提议")}</span>
+                <span className="font-semibold text-gray-900">{reqs.filter((x: any) => x.status === "pending").length}</span>
+              </div>
+              <p className="text-[12.5px] text-gray-500">
+                {t("现在")} 1 {t("投入")} = {rate} {t("贡献积分")}{rateBy ? ` · ${t("最后修改")} ${rateBy}` : ""}
+              </p>
+              <button
+                onClick={() => setSettingsOpen(true)}
+                className="ml-auto inline-flex items-center gap-1.5 rounded-md border bg-white px-3 py-1.5 text-[13px] text-gray-600 hover:bg-gray-50"
+              >
+                <Settings2 className="h-4 w-4" />{t("设置")}
+              </button>
+            </div>
 
-            {/* 手动调整贡献积分 */}
+            {/* 待办：学生提议 + 兑换申请合成一块（都是「等你批」的同类事） */}
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-base"><SlidersHorizontal className="h-4 w-4" />{t("调整贡献积分")}</CardTitle>
-                <CardDescription>{t("奖励或扣减某位学生的贡献积分，会记进流水")}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="grid gap-2 md:grid-cols-4">
-                  <div className="md:col-span-2 grid min-w-0 gap-1.5">
-                    <Label className="text-xs">{t("学生")}</Label>
-                    <select className="h-9 w-full min-w-0 rounded-md border px-2 text-sm" value={adjStudent} onChange={(e) => setAdjStudent(e.target.value)}>
-                      <option value="">{t("选学生")}</option>
-                      {students.map((x: any) => (
-                        <option key={x.id} value={x.id}>{x.name}{t("（")}{x.student_id || "-"}{x.center ? ` · ${x.center}` : ""}{t("）")}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label className="text-xs">{t("加减（负数为扣）")}</Label>
-                    <Input className="h-9" value={adjAmount} onChange={(e) => setAdjAmount(e.target.value)} inputMode="numeric" placeholder="+50 / -20" />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label className="text-xs">{t("原因")}</Label>
-                    <Input className="h-9" value={adjNote} onChange={(e) => setAdjNote(e.target.value)} placeholder={t("例如：帮忙搬桌椅奖励")} />
-                  </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2 text-[15px]"><CheckCircle2 className="h-4 w-4" />{t("待办")}</CardTitle>
+                  <span className="text-[12.5px] text-gray-500">
+                    {t("待审批")} {pending.filter((x: any) => x.status === "pending").length} {t("条")} · {t("待审提议")} {reqs.filter((x: any) => x.status === "pending").length} {t("条")}
+                  </span>
                 </div>
-                <Button disabled={busy} onClick={adjustPoints}>{t("确定调整")}</Button>
-              </CardContent>
-            </Card>
-
-            {/* 学生提议的物品 */}
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-base"><Lightbulb className="h-4 w-4" />{t("学生提议的物品")}</CardTitle>
-                <CardDescription>{t("待审")} {reqs.filter((x: any) => x.status === "pending").length} {t("条")} · {t("通过后自动建成正式物品")}</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className="space-y-4">
+                {reqs.length === 0 && pending.length === 0 && (
+                  <p className="py-1 text-[13px] text-gray-500">{t("没有待处理的事")}</p>
+                )}
+                {(reqs.length > 0 || pending.length > 0) && (<>
+                <div className={reqs.length === 0 ? "hidden" : "space-y-2"}>
+                  <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-gray-600">
+                    <Lightbulb className="h-3.5 w-3.5 text-gray-400" />{t("学生提议的物品")}
+                    <span className="font-normal text-gray-400">· {t("通过后自动建成正式物品")}</span>
+                  </p>
                 {reqs.length === 0 ? (
                   <p className="text-sm text-gray-500 py-2">{t("还没有学生提议")}</p>
                 ) : reqs.map((rc: any) => (
@@ -582,17 +568,13 @@ export default function ContributionManagementPage() {
                     )}
                   </div>
                 ))}
-              </CardContent>
-            </Card>
+                </div>
 
-            {/* 待审批 */}
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-base"><CheckCircle2 className="h-4 w-4" />{t("兑换申请")}</CardTitle>
-                <CardDescription>{t("待审批")} {pending.filter((x: any) => x.status === "pending").length} {t("条")}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {pending.length === 0 ? <p className="text-sm text-gray-500 py-2">{t("还没有兑换申请")}</p> : (
+                <div className={pending.length === 0 ? "hidden" : "space-y-2 border-t pt-3"}>
+                  <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-gray-600">
+                    <Gift className="h-3.5 w-3.5 text-gray-400" />{t("兑换申请")}
+                  </p>
+                {pending.length === 0 ? <p className="text-[13px] text-gray-400">{t("还没有兑换申请")}</p> : (
                   <ul className="divide-y">
                     {pending.map((x: any) => (
                       <li key={x.id} className="py-3 flex items-center justify-between gap-3">
@@ -616,92 +598,26 @@ export default function ContributionManagementPage() {
                     ))}
                   </ul>
                 )}
-              </CardContent>
-            </Card>
-
-            {/* 学生贡献榜（按中心分） */}
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-base"><Trophy className="h-4 w-4" />{t("学生贡献榜")}</CardTitle>
-                <CardDescription>
-                  {(() => {
-                    const v = rankCenter ? (rank.groups || []).find((g: any) => g.center === rankCenter) : rank.overall
-                    const total = v?.total_points || 0
-                    const count = v?.students || 0
-                    return `${rankCenter ? rankCenter : t("全校")} · ${t("共")} ${count} ${t("人参与")} · ${t("合计")} ${total} ${t("分")}`
-                  })()}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={() => setRankCenter("")}
-                    className={`rounded-md px-3 py-1.5 text-sm ${rankCenter === "" ? "bg-gray-900 text-white" : "border text-gray-600 hover:bg-gray-50"}`}
-                  >{t("全校")}</button>
-                  {(rank.groups || []).map((g: any) => (
-                    <button
-                      key={g.center}
-                      onClick={() => setRankCenter(g.center)}
-                      className={`rounded-md px-3 py-1.5 text-sm ${rankCenter === g.center ? "bg-gray-900 text-white" : "border text-gray-600 hover:bg-gray-50"}`}
-                    >{g.center} <span className="text-xs opacity-70">{g.total_points}</span></button>
-                  ))}
-                  <button
-                    onClick={exportRank}
-                    className="ml-auto rounded-md border px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50"
-                  >{t("导出")}</button>
                 </div>
-
-                {(() => {
-                  const v = rankCenter ? (rank.groups || []).find((g: any) => g.center === rankCenter) : rank.overall
-                  const list = v?.list || []
-                  if (list.length === 0) return <p className="text-sm text-gray-500 py-2">{t("还没有学生贡献积分")}</p>
-                  return (
-                    <div className="w-full min-w-0 overflow-x-auto">
-                      <table className="w-full min-w-[560px] text-sm">
-                        <thead>
-                          <tr className="border-b text-left text-xs text-gray-500">
-                            <th className="py-2 pr-2 w-10">#</th>
-                            <th className="py-2 pr-2">{t("学生")}</th>
-                            {!rankCenter && <th className="py-2 pr-2">{t("中心")}</th>}
-                            <th className="py-2 pr-2 text-right">{t("累计贡献")}</th>
-                            <th className="py-2 pr-2 w-40">{t("占比")}</th>
-                            <th className="py-2 text-right">{t("次数")}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {list.map((x: any, i: number) => (
-                            <tr key={x.student_id_record} className="border-b last:border-0">
-                              <td className="py-2 pr-2 text-gray-400">{i + 1}</td>
-                              <td className="py-2 pr-2 font-medium">{x.name}</td>
-                              {!rankCenter && <td className="py-2 pr-2 text-gray-500">{x.center || "-"}</td>}
-                              <td className="py-2 pr-2 text-right font-semibold text-orange-600">{x.points}</td>
-                              <td className="py-2 pr-2">
-                                <div className="flex items-center gap-2">
-                                  <div className="h-1.5 flex-1 overflow-hidden rounded bg-gray-100">
-                                    <div className="h-full bg-orange-500" style={{ width: `${Math.min(100, x.percent)}%` }} />
-                                  </div>
-                                  <span className="w-12 text-right text-xs text-gray-600">{x.percent}%</span>
-                                </div>
-                              </td>
-                              <td className="py-2 text-right text-gray-500">{x.times}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )
-                })()}
+                </>)}
               </CardContent>
             </Card>
 
             {/* 中心升级物品 */}
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-base"><Heart className="h-4 w-4" />{t("中心的升级物品")}</CardTitle>
-                <CardDescription>{t("学生把积分投到这些物品上")}</CardDescription>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-[15px]"><Heart className="h-4 w-4" />{t("中心的升级物品")}</CardTitle>
+                    <CardDescription>{t("学生把积分投到这些物品上")}</CardDescription>
+                  </div>
+                  <Button size="sm" variant="outline" className="h-8 gap-1 text-xs" onClick={() => setItemFormOpen((v) => !v)}>
+                    <Plus className="h-3.5 w-3.5" />{itemFormOpen ? t("收起") : t("新增物品")}
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2 rounded-lg border bg-gray-50/60 p-3">
+                <div className={`space-y-2 rounded-lg border bg-gray-50/60 p-3 ${itemFormOpen ? "" : "hidden"}`}>
                   <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
                     <div className="grid gap-1.5 md:col-span-2">
                       <Label>{t("名称")}</Label>
@@ -788,24 +704,24 @@ export default function ContributionManagementPage() {
 
                         {/* 贡献榜：名字与所需积分之后才显示 */}
                         <div className="border-t bg-gray-50/60 px-3 py-2">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <p className="text-[11px] font-medium text-gray-600">{t("贡献榜")}</p>
-                            <p className="text-[11px] text-gray-400">
-                              {rows.length > 0 ? `${rows.length} ${t("人")} · ${rk?.raised || 0} ${t("分")}` : t("还没有人投入")}
-                            </p>
-                          </div>
-                          {rows.slice(0, 3).map((r: any) => (
+                          <button
+                            className="flex w-full items-center justify-between gap-2 text-[11.5px]"
+                            onClick={() => setOpenRank((m) => ({ ...m, [x.id]: !m[x.id] }))}
+                          >
+                            <span className="font-medium text-gray-600">
+                              {rows.length > 0 ? `${rows.length} ${t("人")} ${t("参与")} · ${rk?.raised || 0} ${t("分")}` : t("还没有人投入")}
+                            </span>
+                            <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-gray-400 transition-transform ${openRank[x.id] ? "rotate-180" : ""}`} />
+                          </button>
+                          {openRank[x.id] && rows.slice(0, 3).map((r: any) => (
                             <div key={r.studentId} className="mt-1.5">
                               <div className="flex items-baseline justify-between gap-2 text-[11px]">
                                 <span className="min-w-0 truncate text-gray-700">{r.rank}. {r.studentName || "-"}</span>
                                 <span className="shrink-0 text-orange-600">{r.points} · {r.share}%</span>
                               </div>
-                              <div className="mt-0.5 h-1 w-full overflow-hidden rounded bg-gray-200">
-                                <div className="h-full bg-orange-400" style={{ width: `${Math.min(100, Number(r.share) || 0)}%` }} />
-                              </div>
                             </div>
                           ))}
-                          {rows.length > 3 && (
+                          {openRank[x.id] && rows.length > 3 && (
                             <button className="mt-2 w-full rounded border bg-white px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50"
                               onClick={() => openDetail(x)}>{t("看全部")} {rows.length} {t("人")}</button>
                           )}
@@ -821,11 +737,18 @@ export default function ContributionManagementPage() {
 
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-base"><Gift className="h-4 w-4" />{t("可兑换的私人物品")}</CardTitle>
-                <CardDescription>{t("学生用贡献积分换这些")}</CardDescription>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-[15px]"><Gift className="h-4 w-4" />{t("可兑换的私人物品")}</CardTitle>
+                    <CardDescription>{t("学生用贡献积分换这些")}</CardDescription>
+                  </div>
+                  <Button size="sm" variant="outline" className="h-8 gap-1 text-xs" onClick={() => setRewardFormOpen((v) => !v)}>
+                    <Plus className="h-3.5 w-3.5" />{rewardFormOpen ? t("收起") : t("新增物品")}
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2 rounded-lg border bg-gray-50/60 p-3">
+                <div className={`space-y-2 rounded-lg border bg-gray-50/60 p-3 ${rewardFormOpen ? "" : "hidden"}`}>
                   <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
                     <div className="grid gap-1.5 md:col-span-2">
                       <Label>{t("名称")}</Label>
@@ -894,12 +817,81 @@ export default function ContributionManagementPage() {
                 )}
               </CardContent>
             </Card>
-            {/* 贡献积分流水 */}
+            {/* 学生贡献榜（按中心分） */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-base"><Trophy className="h-4 w-4" />{t("学生贡献榜")}</CardTitle>
+                <CardDescription>
+                  {(() => {
+                    const v = rankCenter ? (rank.groups || []).find((g: any) => g.center === rankCenter) : rank.overall
+                    const total = v?.total_points || 0
+                    const count = v?.students || 0
+                    return `${rankCenter ? rankCenter : t("全校")} · ${t("共")} ${count} ${t("人参与")} · ${t("合计")} ${total} ${t("分")}`
+                  })()}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => setRankCenter("")}
+                    className={`rounded-md px-3 py-1.5 text-sm ${rankCenter === "" ? "bg-gray-900 text-white" : "border text-gray-600 hover:bg-gray-50"}`}
+                  >{t("全校")}</button>
+                  {(rank.groups || []).map((g: any) => (
+                    <button
+                      key={g.center}
+                      onClick={() => setRankCenter(g.center)}
+                      className={`rounded-md px-3 py-1.5 text-sm ${rankCenter === g.center ? "bg-gray-900 text-white" : "border text-gray-600 hover:bg-gray-50"}`}
+                    >{g.center} <span className="text-xs opacity-70">{g.total_points}</span></button>
+                  ))}
+                  <button
+                    onClick={exportRank}
+                    title={t("导出")}
+                    className="ml-auto inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs text-gray-600 hover:bg-gray-50"
+                  ><Download className="h-3.5 w-3.5" />{t("导出")}</button>
+                </div>
+
+                {(() => {
+                  const v = rankCenter ? (rank.groups || []).find((g: any) => g.center === rankCenter) : rank.overall
+                  const list = v?.list || []
+                  if (list.length === 0) return <p className="text-sm text-gray-500 py-2">{t("还没有学生贡献积分")}</p>
+                  return (
+                    <div className="w-full min-w-0 overflow-x-auto">
+                      <table className="w-full min-w-[560px] text-sm">
+                        <thead>
+                          <tr className="border-b text-left text-xs text-gray-500">
+                            <th className="py-2 pr-2 w-10">#</th>
+                            <th className="py-2 pr-2">{t("学生")}</th>
+                            {!rankCenter && <th className="py-2 pr-2">{t("中心")}</th>}
+                            <th className="py-2 pr-2 text-right">{t("累计贡献")}</th>
+                            <th className="py-2 text-right">{t("次数")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {list.map((x: any, i: number) => (
+                            <tr key={x.student_id_record} className="border-b last:border-0">
+                              <td className="py-2 pr-2 text-gray-400">{i + 1}</td>
+                              <td className="py-2 pr-2 font-medium">{x.name}</td>
+                              {!rankCenter && <td className="py-2 pr-2 text-gray-500">{x.center || "-"}</td>}
+                              <td className="py-2 pr-2 text-right font-semibold text-orange-600">{x.points}</td>
+                              <td className="py-2 text-right text-gray-500">{x.times}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )
+                })()}
+              </CardContent>
+            </Card>
+
+            {/* 记录 · 贡献积分流水 */}
             <Card>
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle className="flex items-center gap-2 text-base"><History className="h-4 w-4" />{t("贡献积分流水")}</CardTitle>
-                  <button onClick={exportLogs} className="rounded-md border px-2 py-1 text-xs text-gray-600 hover:bg-gray-50">{t("导出")}</button>
+                  <button onClick={exportLogs} title={t("导出")} className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs text-gray-600 hover:bg-gray-50">
+                    <Download className="h-3.5 w-3.5" />{t("导出")}
+                  </button>
                 </div>
                 <CardDescription>{t("最近")} {logs.length} {t("笔（投入按比率入账、兑换扣减、退回、手动调整）")}</CardDescription>
               </CardHeader>
@@ -916,8 +908,7 @@ export default function ContributionManagementPage() {
                           <th className="py-2 pr-2">{t("类型")}</th>
                           <th className="py-2 pr-2 text-right">{t("变动")}</th>
                           <th className="py-2 pr-2 text-right">{t("余额")}</th>
-                          <th className="py-2 pr-2">{t("说明")}</th>
-                          <th className="py-2">{t("操作人")}</th>
+                          <th className="py-2">{t("说明")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -934,8 +925,7 @@ export default function ContributionManagementPage() {
                               {x.donate_points ? <span className="ml-1 text-[11px] font-normal text-gray-400">{t("（投")} {x.donate_points}×{x.rate}{t("）")}</span> : null}
                             </td>
                             <td className="py-2 pr-2 text-right text-gray-600">{x.balance_after}</td>
-                            <td className="py-2 pr-2 text-xs text-gray-600 max-w-[220px] truncate">{x.note || "-"}</td>
-                            <td className="py-2 text-xs text-gray-500">{x.operator || "-"}</td>
+                            <td className="py-2 text-xs text-gray-600 max-w-[220px] truncate" title={x.operator ? `${t("操作人")}：${x.operator}` : ""}>{x.note || "-"}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -948,6 +938,68 @@ export default function ContributionManagementPage() {
           </>
         )}
       </div>
+
+      {/* 设置：比率 + 手动调整（一个月动一两次的东西，不占主画面） */}
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("贡献积分设置")}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-5 py-1">
+            <div className="space-y-2">
+              <p className="flex items-center gap-1.5 text-[13px] font-medium">
+                <Percent className="h-3.5 w-3.5 text-gray-400" />{t("投入换算比率")}
+              </p>
+              <p className="text-[12px] text-gray-500">
+                {t("现在")} 1 {t("投入")} = {rate} {t("贡献积分")}{rateBy ? ` · ${t("最后修改")} ${rateBy}` : ""}
+              </p>
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="grid gap-1.5">
+                  <Label className="text-xs">{t("比率")}</Label>
+                  <Input className="h-9 w-24" value={rateInput} onChange={(e) => setRateInput(e.target.value)} inputMode="decimal" />
+                </div>
+                <div className="grid flex-1 gap-1.5">
+                  <Label className="text-xs">{t("说明（可选）")}</Label>
+                  <Input className="h-9" value={rateNote} onChange={(e) => setRateNote(e.target.value)} placeholder={t("例如：本月双倍贡献")} />
+                </div>
+                <Button className="h-9" disabled={busy} onClick={saveRate}>{t("保存比率")}</Button>
+              </div>
+              <p className="text-[11px] text-gray-500">{t("改了只影响之后的投入，已经入账的不会重算。")}</p>
+            </div>
+
+            <div className="space-y-2 border-t pt-4">
+              <p className="flex items-center gap-1.5 text-[13px] font-medium">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-gray-400" />{t("手动调整贡献积分")}
+              </p>
+              <p className="text-[12px] text-gray-500">{t("奖励或扣减某位学生的贡献积分，会记进流水")}</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid min-w-0 gap-1.5 sm:col-span-2">
+                  <Label className="text-xs">{t("学生")}</Label>
+                  <select className="h-9 w-full min-w-0 rounded-md border px-2 text-sm" value={adjStudent} onChange={(e) => setAdjStudent(e.target.value)}>
+                    <option value="">{t("选学生")}</option>
+                    {students.map((x: any) => (
+                      <option key={x.id} value={x.id}>{x.name}{t("（")}{x.student_id || "-"}{x.center ? ` · ${x.center}` : ""}{t("）")}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label className="text-xs">{t("加减（负数为扣）")}</Label>
+                  <Input className="h-9" value={adjAmount} onChange={(e) => setAdjAmount(e.target.value)} inputMode="numeric" placeholder="+50 / -20" />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label className="text-xs">{t("原因")}</Label>
+                  <Input className="h-9" value={adjNote} onChange={(e) => setAdjNote(e.target.value)} placeholder={t("例如：帮忙搬桌椅奖励")} />
+                </div>
+              </div>
+              <Button variant="outline" disabled={busy} onClick={adjustPoints}>{t("确定调整")}</Button>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSettingsOpen(false)}>{t("关闭")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* 物品详情：点物品进来（大图 + 完整贡献榜 + 动作都在这里） */}
       {detailItem && (() => {
         const rk = ranks[detailItem.id]
