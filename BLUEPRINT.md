@@ -4,7 +4,7 @@
 > 一句话：**一所安亲班的完整操作系统** — 从学生入学到毕业、从收费到出粮、从打卡到家长通知，全流程覆盖
 
 > 🆕 **2026-12-14 每周体检（只读，全站）**：45 页 0 控制台错 · 0 失败请求 · 0 卡「加载中」 · 0 横向溢出；3001+8090 正常。
-> 本周新发现 4 类：① **孤儿组件回到 4 个** —— 12-01/12-06 重构后 `components/teacher/TodayPanel.tsx`、`components/teacher/TeacherQuickActions.tsx` 全库 0 引用（`ui/use-toast.ts`、`ui/tooltip.tsx` 是老账）② **工作区又挂未提交改动**：`app/contribution-management/page.tsx`（185 行）+ `lib/plan-templates.ts`（172 行）没提交没推（上周是干净的）③ **12-13 白天 4 次重启**（12:09 / 15:55 / 16:02 / 21:28，每次停约 3 分）—— build 仍在营业时段；12-14 06:30/06:37 两次在开店前，无害 ④ **12-13 凌晨 02:45~04:14 连删 6 个学生 + 4 个学习计划 + 3 条成绩 + 2 个账号**，`audit_logs` 全是「系统/API（无账号）」→ 是脚本清理还是误删查不出。
+> 本周新发现 4 类：① **孤儿组件回到 4 个** —— 12-01/12-06 重构后 `components/teacher/TodayPanel.tsx`、`components/teacher/TeacherQuickActions.tsx` 全库 0 引用（`ui/use-toast.ts`、`ui/tooltip.tsx` 是老账）② **工作区又挂未提交改动**：`app/contribution-management/page.tsx`（185 行）+ `lib/plan-templates.ts`（172 行）没提交没推（上周是干净的）③ **12-13 白天 4 次重启**（12:09 / 15:55 / 16:02 / 21:28，每次停约 3 分）—— build 仍在营业时段；12-14 09:09 体检后 10 分钟又来一次（3001 从 09:09 到 09:12 返回 000，约 3 分）；12-14 06:30/06:37 两次在开店前，无害 ④ **12-13 凌晨 02:45~04:14 连删 6 个学生 + 4 个学习计划 + 3 条成绩 + 2 个账号**，`audit_logs` 全是「系统/API（无账号）」→ 是脚本清理还是误删查不出。
 > 本周上线新功能零数据：`daily_logs` 仍 **0 条** —— 12-13 刚上「老师手机写每日日志」，`/daily-logs` 与 `/teacher-workspace/daily-logs` 两个页面都空。
 > 账务：开票 275,621.00 / 实收 262,758.50 / **未收 12,862.50**（34 张未缴清；上周 33,846.50，是 12 月正常回款）；收付不一致 15 → 14 张；本月薪资未生成（月中，正常）；多收未抵 9 笔 RM1,098 → **6 笔 RM630.50**（`student_credits` 16 笔，另有 4 笔已作废/软删）。
 > 沿用未动：`bank_transactions`/`suggestions`/`reward_items`/`activity_registrations`/`messages`/`homework_submissions` 仍 0 条；`users` 仍无 `lastLogin`；删除审计仍不记人（本周 798 笔审计 523 笔无操作人，71 笔删除全无操作人）。
