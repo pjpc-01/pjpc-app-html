@@ -25,6 +25,7 @@ export const SCHOOL_CANONICAL = [
   'SMK PU1',
   'SMK Batu 14',
   'SMK Puchong Permai',
+  'SMK Puchong Perdana',
   'SJKC Yak Chee',
   'Bright Robin',
 ] as const
@@ -49,6 +50,8 @@ const SCHOOL_CORE_MAP: Record<string, string> = {
   batu14: 'SMK Batu 14',
   batu: 'SMK Batu 14',
   puchongpermai: 'SMK Puchong Permai',
+  puchongperdana: 'SMK Puchong Perdana',
+  perdana: 'SMK Puchong Perdana',
   yakchee: 'SJKC Yak Chee',
   brightrobin: 'Bright Robin',
 }
