@@ -24,6 +24,8 @@ systemctl --user stop pjpc-nextjs
 rm -rf .next.bak
 [ -d .next ] && mv .next .next.bak
 
+# 2026-12-14：heap 默认给 4G（原来靠调用方传 3072，构建时容易 swap 拖慢）
+export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=4096}"
 npm run build > /tmp/pjpc-build.log 2>&1
 ec=$?
 

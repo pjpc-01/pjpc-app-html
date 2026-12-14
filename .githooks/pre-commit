@@ -19,4 +19,18 @@ if [ -n "$hits" ]; then
   exit 1
 fi
 
+# 只 lint 这次改动的前端文件（build 里的全量 eslint 已关，见 next.config.mjs）
+# 只拦 error，warning 不拦 —— 存量 1900+ 条 warning 是历史债，不该挡提交
+files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(ts|tsx|js|jsx)$' \
+  | grep -vE '^(scripts|mobile|pb_hooks|pb_migrations|public)/' \
+  | grep -vE '\.config\.(mjs|js|ts)$' || true)
+if [ -n "$files" ] && [ -x node_modules/.bin/eslint ]; then
+  lint_out=$(npx --no-install eslint --quiet $files 2>&1) || {
+    echo "$lint_out" | head -30
+    echo "拒绝提交：上面是改动文件里的 lint error（warning 不拦）。"
+    echo "修掉再提交；确实要绕过：git commit --no-verify（会记进 reflog）"
+    exit 1
+  }
+fi
+
 echo "pre-commit: 通过"

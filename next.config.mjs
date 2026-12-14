@@ -9,10 +9,14 @@ const nextConfig = {
     distDir: 'out',
   }),
 
-  // lint 重新进构建（2026-12-03）：原来这里 ignoreDuringBuilds: true，等于全站没 lint。
-  // 现在有了 eslint.config.mjs，存量风格问题一律 warn 不拦，error 真会挡 —— 当前 0 error。
+  // lint 不再进构建（2026-12-14）：全量 eslint 在这套 113 页 + 145 路由的仓库里
+  // 一次要吃掉 40-60 秒，而它平时只是跑一遍 1911 条存量 warning（0 error）。
+  // 换成更快也更密的放法：
+  //   · commit 时只 lint 本次改动的文件 —— .githooks/pre-commit（npx eslint --quiet，2-5 秒）
+  //   · 每周一体检 cron 跑一次全量 lint —— 防止有人绕过 commit 直接改文件
+  // 真要临时在构建里跑：BUILD_LINT=1 npm run build
   eslint: {
-    ignoreDuringBuilds: false,
+    ignoreDuringBuilds: process.env.BUILD_LINT !== '1',
   },
   // 生产构建把 console.log/info/debug 全剥掉（331 处存量，不改代码也能保证线上不刷控制台）。
   // error / warn 保留：排障还要看。
