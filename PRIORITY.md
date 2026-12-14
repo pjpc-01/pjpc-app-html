@@ -244,6 +244,36 @@
     ③ 2 门课程标题尾随空格 → 已 trim（`'Form 2 BC '`→`Form 2 BC`、`'STANDARD 3 BC '`→`STANDARD 3 BC`）
 - ✅ 已解决：凭证编号体系、资产负债表简版、26 张发票补账期、票号重复已重编 + 唯一索引
 
+### 🆕 2026-12-14 每周体检新发现（待处理）
+
+**只读全站体检（dev-check + 45 页真浏览器 + Back/筛选 + 智能会计师 + 死代码 + 用法扫描）**
+
+- 🟢 **页面层全绿**：45 页 0 控制台错 / 0 失败请求 / 0 stuckLoading / 0 横向溢出；3001+8090 正常；Back 唯一报警仍是 `/finance/expenses` about:blank（脚本点到凭证图片的假阳性，已确认两次）。
+- 🟡 **孤儿组件 2 → 4**
+  - 新增：`components/teacher/TodayPanel.tsx`（12-01 重构后）、`components/teacher/TeacherQuickActions.tsx`（12-06「教师快速入口」提交后），全库 grep 0 引用。
+  - 老账：`components/ui/use-toast.ts`、`components/ui/tooltip.tsx`（初始提交起就没人用）。
+  - 注：上周点名的 `components/motion/KineticHeadings.tsx` 其实在用（`contexts/theme-context.tsx:107`），不是孤儿。
+  - 建议：两个老师面板要么接回 `/teacher-workspace`，要么连 `ui/use-toast`、`ui/tooltip` 一起删。
+- 🟡 **工作区又挂未提交改动**
+  - `git status`：`app/contribution-management/page.tsx`（185 行改动）+ `lib/plan-templates.ts`（+172 行）；`origin/adrian-branch` 之后 0 个提交。
+  - 上周体检时工作区是干净的；11-24 出过 git 对象损坏丢过改动，这批再丢一次就白做。
+- 🟡 **12-13（周日）白天 4 次重启，每次停约 3 分钟**
+  - `systemd`：12:09:46 停 / 12:12:13 起（2.5 分）、15:55:37 / 15:58:15、16:02:35 / 16:05:15、21:28:52 / 21:31:24。
+  - 12-14 06:30 / 06:37 两次也在跑 build，但都在开店前，无实害。
+  - 老建议不变：白天（09:00~18:00）不 build，或独立 `distDir` 原子切换。
+- 🟡 **12-13 凌晨连删 6 个学生，审计没记人**
+  - 02:45 / 02:46 / 02:48 / 03:46 / 04:14 各删 1 个学生（`ggjcmab6yv1roba`、`bt50e05jbwng2gc`、`r78ida85fsol0nb`、`yszlmza9ste6q3z`、`qvlsq6hs0i5ou1z`、`maotagmpa0shtii`），同批删 4 个 `study_plans`、3 条 `grades`、2 个账号。
+  - `audit_logs` 全是「系统/API（无账号）」→ 是脚本清理测试数据还是误删真档案，现在查不出来。
+  - 根因：删除走的是服务端直连 PB（超管 token，没带 `x-actor`）；`lib/auth-fetch.ts` 已经会带，但服务端路由调用处没补。
+  - 建议：服务端删除路由统一注入 `x-actor`（登录人邮箱），或一律改成软删。
+- 🟡 **12-13 刚上「老师手机写每日日志」，`daily_logs` 还是 0 条**
+  - `/daily-logs`（后台）与 `/teacher-workspace/daily-logs`（老师手机）都空；30 天内只有 `create:daily_logs` 2 条 + `delete:daily_logs` 2 条（自己试完就删了）。
+  - 建议：找 1 个老师真写一条，确认移动端保存不是静默失败（家长端每日日志一直是「老师还没填」）。
+- 🟢 **账务好转**
+  - 未收 **33,846.50 → 12,862.50**（34 张未缴清）；收付不一致 **15 → 14 张**；多收未抵 **9 笔 RM1,098 → 6 笔 RM630.50**（`student_credits` 16 笔：used 5、unused 5、void 2，另 4 笔软删）。
+  - 12 月薪资未生成（月中，正常）；`teacher_salary_records` 仍无 `centerId`（65 单全空）；银行流水 0 条、无现金账户 —— 沿用。
+- ℹ️ **用法扫描口径**：近 30 天 `audit_logs` 13,448 条；本周 798 条里 523 条无操作人（`sara wong` 189 / `院长助理（AI）` 49 / `管理员` 10），71 笔删除**全部**无操作人。仍 0 条的集合：`bank_transactions`/`suggestions`/`reward_items`/`reward_redemptions`/`activity_registrations`/`messages`/`homework_submissions`/`inventory_transactions`/`item_requests`/`student_achievements`/`parent_payments`/`monthly_closings`/`debt_payments`/`system_flags`。
+
 ### 🆕 2026-12-07 每周体检新发现（待处理）
 
 **只读全站体检（dev-check + 45 页真浏览器 + Back/筛选 + 智能会计师 + 死代码 + 用法扫描）**
