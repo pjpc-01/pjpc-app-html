@@ -8,7 +8,8 @@ import { useLanguage } from "@/contexts/language-context"
  * 免登录：家长/老师/学生扫桌上二维码就能用，提交后厨房屏（/cafe-kitchen）立刻看到。
  * 菜单在 cafe_menu 集合，价格由服务端按菜单重算，前端传的数字不算。
  */
-type Item = { id: string; name: string; price: number; category?: string; available?: boolean }
+const CAT_KEY: Record<string, string> = { "Main Course": "主食", "Drinks": "饮料", "Desserts": "甜点" }
+type Item = { id: string; name: string; price: number; category?: string; available?: boolean; desc?: string; photo?: string }
 
 export default function CafeOrderPage() {
   const { t } = useLanguage()
@@ -18,13 +19,17 @@ export default function CafeOrderPage() {
   const [customer, setCustomer] = useState("")
   const [note, setNote] = useState("")
   const [table, setTable] = useState("")
+  const [tableFromQr, setTableFromQr] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState("")
   const [done, setDone] = useState<{ code: string; total: number; lines: { name: string; qty: number; price: number }[] } | null>(null)
 
   useEffect(() => {
     // 桌上二维码带 ?t=A1，下单时一起送到厨房屏
-    try { setTable(new URLSearchParams(window.location.search).get("t") || "") } catch {}
+    try {
+      const t0 = (new URLSearchParams(window.location.search).get("t") || "").trim()
+      if (t0) { setTable(t0); setTableFromQr(true) }
+    } catch {}
     fetch("/api/cafe/menu", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setItems((d?.items || []).filter((x: Item) => x.available !== false)))
@@ -35,11 +40,11 @@ export default function CafeOrderPage() {
   const groups = useMemo(() => {
     const g: Record<string, Item[]> = {}
     items.forEach((x) => {
-      const k = (x.category || "").trim() || t("其他")
+      const k = (x.category || "").trim() || "其他"
       ;(g[k] = g[k] || []).push(x)
     })
     return Object.entries(g)
-  }, [items, t])
+  }, [items])
 
   const lines = useMemo(
     () => items.filter((x) => (cart[x.id] || 0) > 0).map((x) => ({ id: x.id, name: x.name, price: Number(x.price), qty: cart[x.id] })),
@@ -59,6 +64,7 @@ export default function CafeOrderPage() {
 
   const submit = async () => {
     if (!lines.length) return
+    if (!table.trim()) { setErr(t("先填桌号")); return }
     setBusy(true); setErr("")
     try {
       const r = await fetch("/api/cafe/orders", {
@@ -108,9 +114,20 @@ export default function CafeOrderPage() {
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-md px-4 pb-28 pt-5" style={{ background: "#fffaf3" }}>
-      <div className="text-[20px] font-bold text-neutral-900">{t("PJPC 小小咖啡馆")}</div>
+      <div className="text-[20px] font-bold text-neutral-900">{t("Warm Little Home Café")}</div>
       <div className="mt-0.5 text-[12.5px] text-neutral-500">{t("选好之后按「下单」，拿到号码去柜台付款")}</div>
-      {table && <div className="mt-2 inline-block rounded-full bg-neutral-900 px-3 py-1 text-[12px] font-medium text-white">{t("桌")} {table}</div>}
+      {tableFromQr && (
+        <div className="mt-2 inline-block rounded-full bg-neutral-900 px-3 py-1 text-[12px] font-medium text-white">{t("桌")} {table}</div>
+      )}
+      {!tableFromQr && (
+        <input
+          value={table}
+          onChange={(e) => setTable(e.target.value)}
+          placeholder={t("桌号（扫桌上的二维码会自动填）")}
+          inputMode="numeric"
+          className="mt-3 h-11 w-full rounded-xl bg-white px-3 text-[13.5px] outline-none ring-1 ring-neutral-200 focus:ring-neutral-900"
+        />
+      )}
 
       {loading ? (
         <div className="mt-6 space-y-3">
@@ -124,14 +141,23 @@ export default function CafeOrderPage() {
         <>
           {groups.map(([cat, arr]) => (
             <div key={cat} className="mt-5">
-              <div className="text-[12px] font-semibold uppercase tracking-wide text-neutral-400">{cat}</div>
+              <div className="text-[12px] font-semibold uppercase tracking-wide text-neutral-400">{t(CAT_KEY[cat] || cat)}</div>
               <div className="mt-1.5 divide-y divide-neutral-100 rounded-2xl bg-white px-4 ring-1 ring-neutral-200/70">
                 {arr.map((x) => {
                   const q = cart[x.id] || 0
                   return (
                     <div key={x.id} className="flex items-center justify-between gap-3 py-3">
+                      {x.photo && (
+                        <img
+                          src={x.photo}
+                          alt={x.name}
+                          loading="lazy"
+                          className="h-16 w-16 shrink-0 rounded-xl bg-neutral-100 object-cover"
+                        />
+                      )}
                       <div className="min-w-0 flex-1">
                         <div className="text-[14px] font-medium text-neutral-900">{x.name}</div>
+                        {x.desc && <div className="mt-0.5 text-[11.5px] leading-snug text-neutral-400">{x.desc}</div>}
                         <div className="mt-0.5 text-[12.5px] tabular-nums text-neutral-500">RM {Number(x.price).toFixed(2)}</div>
                       </div>
                       {q === 0 ? (
@@ -186,7 +212,7 @@ export default function CafeOrderPage() {
             </div>
             <button
               type="button"
-              disabled={busy || !count}
+              disabled={busy || !count || !table.trim()}
               onClick={submit}
               className="h-12 flex-1 rounded-full bg-neutral-900 text-[14px] font-medium text-white disabled:bg-neutral-300"
             >

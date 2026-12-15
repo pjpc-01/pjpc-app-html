@@ -100,15 +100,22 @@ export default function MyPage() {
         </div>
       )}
 
-      <div className="flex items-center gap-3">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[14px] font-semibold text-neutral-700 ring-1 ring-neutral-200">
-          {initials(s?.name || "")}
-        </div>
-        <div className="min-w-0">
-          <div className="truncate text-[17px] font-semibold text-neutral-900">{s?.name || "-"}</div>
-          <div className="mt-0.5 text-[12px] text-neutral-500">
-            {[s?.student_id, formatGrade(s?.grade, s?.is_peralihan), s?.center].filter(Boolean).join(" · ")}
+      {/* 学生卡（2026-12-15 老板：student card 要放首页） */}
+      <div className="rounded-3xl bg-white p-4 ring-1 ring-neutral-200/70">
+        <div className="flex items-center gap-3">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-neutral-900 text-[16px] font-semibold text-white">
+            {initials(s?.name || "")}
           </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[18px] font-semibold leading-tight text-neutral-900">{s?.name || "-"}</div>
+            <div className="mt-1 text-[12.5px] text-neutral-500">
+              {[formatGrade(s?.grade, s?.is_peralihan), s?.center].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 flex items-center justify-between border-t border-dashed border-neutral-200 pt-2.5">
+          <span className="text-[11px] tracking-wide text-neutral-400">{t("学号")}</span>
+          <span className="text-[13.5px] font-semibold tabular-nums text-neutral-800">{s?.student_id || "—"}</span>
         </div>
       </div>
 

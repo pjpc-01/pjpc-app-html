@@ -3,18 +3,43 @@ import { pbFetch, pbList, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 
 /**
- * 学生咖啡馆订单（2026-12-15 建）
+ * 学生咖啡馆订单（2026-12-15 建；同日晚加：按天重编号 / 并发不撞号 / 限速 / 删除）
  *  - POST 免登录：扫码点餐页直接下单（价格一律由服务端按菜单算，不信前端传的金额）
- *  - GET / PATCH：登录后厨房屏用（学生 / 老师 / 管理员）
+ *  - GET / PATCH / DELETE：登录后厨房屏用（学生 / 老师 / 管理员）
+ *
+ * 号码规则：每天从 #001 重新数（`day` = 吉隆坡日期）。
+ * 并发：`cafe_orders` 上有唯一索引 (day, seq)，插入撞号就拿新号重试，不会两张桌同一个号。
  */
 const STAFF = ['admin', 'office_admin', 'teacher', 'student']
 const STATUSES = ['new', 'making', 'ready', 'done']
+
+function klDay(d = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(d)
+}
+
+// 公开接口限速：同一个「IP + 桌号」2 秒内不能连下两单；同一个 IP 1 小时最多 120 单。
+// 全校可能共用一个公网 IP，所以按桌号分开算，别把邻桌正常下单也挡了。
+const HITS = new Map<string, number>()
+const BUCKET = new Map<string, number[]>()
+function rateLimited(ip: string, table: string): boolean {
+  const now = Date.now()
+  const key = `${ip}|${table}`
+  if (now - (HITS.get(key) || 0) < 2000) return true
+  const arr = (BUCKET.get(ip) || []).filter((t) => now - t < 3600_000)
+  if (arr.length >= 120) return true
+  arr.push(now)
+  HITS.set(key, now)
+  BUCKET.set(ip, arr)
+  return false
+}
 
 export async function GET(request: NextRequest) {
   const gate = await requireRoles(request, STAFF)
   if ('error' in gate) return gate.error
   try {
-    const rows = await pbListAll<any>('cafe_orders', 'sort=-seq', { pageSize: 200 })
+    const rows = await pbListAll<any>('cafe_orders', 'sort=-day,-seq', { pageSize: 200 })
     return NextResponse.json({ success: true, orders: rows.slice(0, 120) })
   } catch (e: any) {
     return NextResponse.json({ success: false, error: String(e?.message || e), orders: [] })
@@ -22,9 +47,15 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const ip = request.headers.get('cf-connecting-ip') || (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown'
   const b = await request.json().catch(() => ({}))
   const rawItems: any[] = Array.isArray(b.items) ? b.items : []
   if (!rawItems.length) return NextResponse.json({ success: false, error: '还没有选东西' }, { status: 400 })
+  const table = String(b.table || '').trim().slice(0, 20)
+  if (!table) return NextResponse.json({ success: false, error: '缺桌号' }, { status: 400 })
+  if (rateLimited(ip, table)) {
+    return NextResponse.json({ success: false, error: '下单太快了，等一下再试' }, { status: 429 })
+  }
 
   try {
     const menu = await pbList<any>('cafe_menu', 'perPage=200')
@@ -40,22 +71,38 @@ export async function POST(request: NextRequest) {
     if (!lines.length) return NextResponse.json({ success: false, error: '选的物品已经不卖了' }, { status: 400 })
     const total = lines.reduce((a, l) => a + l.price * l.qty, 0)
 
-    const last = await pbList<any>('cafe_orders', 'perPage=1&sort=-seq&fields=seq')
-    const seq = Number(last[0]?.seq || 0) + 1
-
-    const rec = await pbFetch('/api/collections/cafe_orders/records', {
-      method: 'POST',
-      body: {
-        seq,
-        table: String(b.table || '').trim().slice(0, 20),
-        customer: String(b.customer || '').trim().slice(0, 30),
-        items: lines,
-        total,
-        note: String(b.note || '').trim().slice(0, 120),
-        status: 'new',
-      },
-    })
-    return NextResponse.json({ success: true, order: rec, code: `#${String(seq).padStart(3, '0')}` })
+    const day = klDay()
+    let rec: any = null
+    let seqUsed = 0
+    // 撞号就重试（唯一索引 day+seq）
+    for (let attempt = 0; attempt < 6 && !rec; attempt++) {
+      const last = await pbList<any>(
+        'cafe_orders',
+        `filter=${encodeURIComponent(`day="${day}"`)}&perPage=1&sort=-seq&fields=seq`,
+      )
+      const seq = Number(last[0]?.seq || 0) + 1
+      try {
+        rec = await pbFetch('/api/collections/cafe_orders/records', {
+          method: 'POST',
+          body: {
+            seq,
+            day,
+            table,
+            customer: String(b.customer || '').trim().slice(0, 30),
+            items: lines,
+            total,
+            note: String(b.note || '').trim().slice(0, 120),
+            status: 'new',
+          },
+        })
+        seqUsed = seq
+      } catch (e: any) {
+        // 只对唯一索引冲突重试；其它错误直接往外抛
+        if (!/unique|UNIQUE|constraint/i.test(String(e?.message || e))) throw e
+      }
+    }
+    if (!rec) return NextResponse.json({ success: false, error: '下单的人太多了，再按一次' }, { status: 409 })
+    return NextResponse.json({ success: true, order: rec, code: `#${String(seqUsed).padStart(3, '0')}` })
   } catch (e: any) {
     return NextResponse.json({ success: false, error: String(e?.message || e) }, { status: 500 })
   }
@@ -71,6 +118,19 @@ export async function PATCH(request: NextRequest) {
   try {
     const rec = await pbFetch(`/api/collections/cafe_orders/records/${id}`, { method: 'PATCH', body: { status } })
     return NextResponse.json({ success: true, order: rec })
+  } catch (e: any) {
+    return NextResponse.json({ success: false, error: String(e?.message || e) }, { status: 400 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const gate = await requireRoles(request, STAFF)
+  if ('error' in gate) return gate.error
+  const id = String(new URL(request.url).searchParams.get('id') || '')
+  if (!id) return NextResponse.json({ success: false, error: '缺 id' }, { status: 400 })
+  try {
+    await pbFetch(`/api/collections/cafe_orders/records/${id}`, { method: 'DELETE' })
+    return NextResponse.json({ success: true })
   } catch (e: any) {
     return NextResponse.json({ success: false, error: String(e?.message || e) }, { status: 400 })
   }

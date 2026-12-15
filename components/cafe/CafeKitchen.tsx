@@ -1,15 +1,18 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useLanguage } from "@/contexts/language-context"
 
 /**
  * 咖啡馆厨房屏（2026-12-15 建）—— 需要登录（学生/老师/管理员都行）。
  * 每 5 秒拉一次订单，新单 → 开始做 → 好了 → 拿走。
+ *
+ * 2026-12-15 晚补：跨天没做完的单照样显示（带日期）、新单提示音、屏幕常亮、
+ * 切回页面立刻刷新、单子可以删掉。
  */
 type Line = { name: string; price: number; qty: number }
 type Order = {
-  id: string; seq: number; table?: string; customer?: string
+  id: string; seq: number; day?: string; table?: string; customer?: string
   items: Line[]; total: number; note?: string; status: string; created: string
 }
 
@@ -26,25 +29,107 @@ export default function CafeKitchen() {
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState("")
   const [busy, setBusy] = useState("")
+  const [refreshing, setRefreshing] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState("")
+  const [sound, setSound] = useState(false)
+  const seen = useRef<Set<string>>(new Set())
+  const firstLoad = useRef(true)
+  const audio = useRef<AudioContext | null>(null)
+  const soundRef = useRef(sound)
 
-  const load = async () => {
+  // 提示音（浏览器要用户点一下才能出声，所以做成开关）
+  const beep = () => {
+    try {
+      type AudioCtor = typeof AudioContext
+      const Ctor: AudioCtor | undefined =
+        window.AudioContext || (window as unknown as { webkitAudioContext?: AudioCtor }).webkitAudioContext
+      if (!Ctor) return
+      const ctx = audio.current || new Ctor()
+      audio.current = ctx
+      ctx.resume().catch(() => {})
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = "sine"
+      osc.frequency.value = 880
+      const now = ctx.currentTime
+      gain.gain.setValueAtTime(0.0001, now)
+      gain.gain.exponentialRampToValueAtTime(0.25, now + 0.03)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now)
+      osc.stop(now + 0.6)
+    } catch { /* 没声音不影响接单 */ }
+  }
+
+  useEffect(() => {
+    try { setSound(localStorage.getItem("pjpc_cafe_sound") === "1") } catch {}
+  }, [])
+
+  const toggleSound = () => {
+    setSound((v) => {
+      const next = !v
+      try { localStorage.setItem("pjpc_cafe_sound", next ? "1" : "0") } catch {}
+      if (next) beep()
+      return next
+    })
+  }
+
+  const load = async (manual = false) => {
+    if (manual) setRefreshing(true)
     try {
       const r = await fetch("/api/cafe/orders", { cache: "no-store" })
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d?.success) { setErr(String(d?.error || t("加载失败"))); return }
-      setOrders(Array.isArray(d.orders) ? d.orders : [])
+      const list: Order[] = Array.isArray(d.orders) ? d.orders : []
+      setOrders(list)
       setErr("")
+      // 新单提示音：只在已经装载过之后、且是新出现的 new 单才响
+      const fresh = list.filter((o) => o.status === "new" && !seen.current.has(o.id))
+      list.forEach((o) => seen.current.add(o.id))
+      if (!firstLoad.current && fresh.length > 0 && soundRef.current) beep()
+      firstLoad.current = false
     } catch {
       setErr(t("加载失败"))
     } finally {
       setLoading(false)
+      setUpdatedAt(new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Kuala_Lumpur" }))
+      if (manual) setRefreshing(false)
     }
   }
+
+  useEffect(() => { soundRef.current = sound }, [sound])
 
   useEffect(() => {
     load()
     const id = setInterval(load, 5000)
     return () => clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 屏幕常亮 + 切回页面立刻刷新（手机锁屏后定时器会被浏览器暂停）
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null
+    const wake = async () => {
+      try {
+        const wl = (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<any> } }).wakeLock
+        if (wl && document.visibilityState === "visible") {
+          lock = await wl.request("screen")
+        }
+      } catch { /* 不支持就算了 */ }
+    }
+    wake()
+    const onVis = () => {
+      if (document.visibilityState === "visible") {
+        wake()
+        load()
+      }
+    }
+    document.addEventListener("visibilitychange", onVis)
+    return () => {
+      document.removeEventListener("visibilitychange", onVis)
+      try { lock?.release() } catch {}
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -62,27 +147,61 @@ export default function CafeKitchen() {
     }
   }
 
+  const remove = async (o: Order) => {
+    if (!window.confirm(`${t("删掉这单")} #${String(o.seq).padStart(3, "0")}？`)) return
+    setBusy(o.id)
+    try {
+      await fetch(`/api/cafe/orders?id=${encodeURIComponent(o.id)}`, { method: "DELETE" })
+      await load()
+    } finally {
+      setBusy("")
+    }
+  }
+
   // 只算马来西亚「今天」的单（created 是 UTC 字串，不能直接 slice）
   const dayKey = (v: string) =>
     new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" })
       .format(new Date(String(v).replace(" ", "T")))
   const today = dayKey(new Date().toISOString())
-  const todays = orders.filter((o) => o.created && dayKey(o.created) === today)
-  const active = todays.filter((o) => o.status !== "done").sort((a, b) => a.seq - b.seq)
+  const dayOf = (o: Order) => o.day || (o.created ? dayKey(o.created) : today)
+  const todays = orders.filter((o) => dayOf(o) === today)
+  // 没做完的单不分日期都显示（昨晚没点「拿走」的，今天还在）
+  const active = orders
+    .filter((o) => o.status !== "done")
+    .sort((a, b) => (dayOf(a) === dayOf(b) ? a.seq - b.seq : dayOf(a) < dayOf(b) ? -1 : 1))
   const completed = todays.filter((o) => o.status === "done").sort((a, b) => b.seq - a.seq)
   const revenue = todays.reduce((a, o) => a + Number(o.total || 0), 0)
 
   return (
     <div className="w-full">
       <div className="mx-auto max-w-3xl">
-        <div className="flex items-end justify-between">
-          <div>
+        <div className="flex items-end justify-between gap-2">
+          <div className="min-w-0">
             <div className="text-[18px] font-semibold text-neutral-900">{t("咖啡馆厨房")}</div>
-            <div className="mt-0.5 text-[12px] text-neutral-500">{t("每 5 秒自动刷新")}</div>
+            <div className="mt-0.5 text-[12px] text-neutral-500">
+              {t("每 5 秒自动刷新")}{updatedAt ? ` · ${t("上次")} ${updatedAt}` : ""}
+            </div>
           </div>
-          <button type="button" onClick={load} className="rounded-full bg-white px-4 py-1.5 text-[12.5px] text-neutral-700 ring-1 ring-neutral-200">
-            {t("刷新")}
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleSound}
+              className={
+                "rounded-full px-3 py-1.5 text-[12.5px] ring-1 " +
+                (sound ? "bg-neutral-900 text-white ring-neutral-900" : "bg-white text-neutral-700 ring-neutral-200")
+              }
+            >
+              {sound ? t("提示音开") : t("提示音关")}
+            </button>
+            <button
+              type="button"
+              onClick={() => load(true)}
+              disabled={refreshing}
+              className="rounded-full bg-white px-4 py-1.5 text-[12.5px] text-neutral-700 ring-1 ring-neutral-200 disabled:opacity-60"
+            >
+              {refreshing ? t("刷新中...") : t("刷新")}
+            </button>
+          </div>
         </div>
 
         <div className="mt-3 grid grid-cols-3 gap-2">
@@ -114,11 +233,19 @@ export default function CafeKitchen() {
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {active.map((o) => {
               const nx = NEXT[o.status]
+              const old = dayOf(o) !== today
               return (
                 <div key={o.id} className="rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="text-[26px] font-bold leading-none tabular-nums text-neutral-900">
-                      #{String(o.seq).padStart(3, "0")}
+                    <div className="flex items-baseline gap-2">
+                      <div className="text-[26px] font-bold leading-none tabular-nums text-neutral-900">
+                        #{String(o.seq).padStart(3, "0")}
+                      </div>
+                      {old && (
+                        <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">
+                          {dayOf(o).slice(5)}
+                        </span>
+                      )}
                     </div>
                     <span className={
                       "rounded-full px-2 py-0.5 text-[11px] font-medium " +
@@ -161,6 +288,14 @@ export default function CafeKitchen() {
                       {t(nx.label)}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    disabled={busy === o.id}
+                    onClick={() => remove(o)}
+                    className="mt-1.5 w-full rounded-full py-1.5 text-[12px] text-neutral-400"
+                  >
+                    {t("删掉这单")}
+                  </button>
                 </div>
               )
             })}

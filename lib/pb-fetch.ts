@@ -60,7 +60,10 @@ function buildInit(opts: PbFetchOptions, token: string): RequestInit {
   }
   let body: BodyInit | undefined
   if (opts.body !== undefined) {
-    if (typeof opts.body === 'string' || opts.body instanceof Uint8Array) {
+    if (typeof FormData !== 'undefined' && opts.body instanceof FormData) {
+      // 文件上传：Content-Type 交给 fetch 自己带 boundary，别手动写
+      body = opts.body
+    } else if (typeof opts.body === 'string' || opts.body instanceof Uint8Array) {
       body = opts.body as BodyInit
     } else {
       headers['Content-Type'] = headers['Content-Type'] || 'application/json'
