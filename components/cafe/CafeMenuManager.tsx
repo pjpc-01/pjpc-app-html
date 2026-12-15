@@ -7,7 +7,7 @@ import { useLanguage } from "@/contexts/language-context"
  * 咖啡馆菜单管理（2026-12-15 建）—— 学生自己加/改/下架。
  * 加完立即出现在 /cafe 点单页。
  */
-type Item = { id: string; name: string; price: number; category?: string; desc?: string; available?: boolean; sort?: number }
+type Item = { id: string; name: string; price: number; category?: string; desc?: string; photo?: string; available?: boolean; sort?: number }
 
 export default function CafeMenuManager() {
   const { t } = useLanguage()
@@ -105,6 +105,7 @@ export default function CafeMenuManager() {
           <div className="mt-4 divide-y divide-neutral-100 rounded-2xl bg-white px-4 ring-1 ring-neutral-200/70">
             {items.map((x) => (
               <div key={x.id} className="flex items-center gap-3 py-3">
+                {x.photo && <img src={x.photo} alt={x.name} className="h-10 w-10 shrink-0 rounded-lg bg-neutral-100 object-cover" />}
                 <div className="min-w-0 flex-1">
                   <div className="text-[14px] font-medium text-neutral-900">
                     {x.name}

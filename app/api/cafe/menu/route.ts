@@ -34,6 +34,7 @@ export async function POST(request: NextRequest) {
         price,
         category: String(b.category || '').trim(),
         desc: String(b.desc || '').trim(),
+        photo: String(b.photo || '').trim(),
         available: b.available !== false,
         sort: Number(b.sort || 0),
       },
@@ -55,6 +56,7 @@ export async function PATCH(request: NextRequest) {
   if (b.price !== undefined) data.price = Number(b.price)
   if (b.category !== undefined) data.category = String(b.category || '').trim()
   if (b.desc !== undefined) data.desc = String(b.desc || '').trim()
+  if (b.photo !== undefined) data.photo = String(b.photo || '').trim()
   if (b.available !== undefined) data.available = Boolean(b.available)
   if (b.sort !== undefined) data.sort = Number(b.sort || 0)
   try {

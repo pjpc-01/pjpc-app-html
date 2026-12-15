@@ -8,7 +8,7 @@ import { useLanguage } from "@/contexts/language-context"
  * 免登录：家长/老师/学生扫桌上二维码就能用，提交后厨房屏（/cafe-kitchen）立刻看到。
  * 菜单在 cafe_menu 集合，价格由服务端按菜单重算，前端传的数字不算。
  */
-type Item = { id: string; name: string; price: number; category?: string; available?: boolean; desc?: string }
+type Item = { id: string; name: string; price: number; category?: string; available?: boolean; desc?: string; photo?: string }
 
 export default function CafeOrderPage() {
   const { t } = useLanguage()
@@ -130,6 +130,14 @@ export default function CafeOrderPage() {
                   const q = cart[x.id] || 0
                   return (
                     <div key={x.id} className="flex items-center justify-between gap-3 py-3">
+                      {x.photo && (
+                        <img
+                          src={x.photo}
+                          alt={x.name}
+                          loading="lazy"
+                          className="h-16 w-16 shrink-0 rounded-xl bg-neutral-100 object-cover"
+                        />
+                      )}
                       <div className="min-w-0 flex-1">
                         <div className="text-[14px] font-medium text-neutral-900">{x.name}</div>
                         {x.desc && <div className="mt-0.5 text-[11.5px] leading-snug text-neutral-400">{x.desc}</div>}
