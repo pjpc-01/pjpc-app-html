@@ -60,7 +60,7 @@ function nowMin() {
 }
 
 export default function MyPhonePage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [today, setToday] = useState("")
   const [todayRow, setTodayRow] = useState<Row | null>(null)
   const [state, setState] = useState<"none" | "custody" | "using">("none")
@@ -134,7 +134,7 @@ export default function MyPhonePage() {
   const usingNow = state === "using" ? (toMin(outTime) === null ? null : nowMin() - toMin(outTime)!) : null
   const purposeLabel = (k?: string) => {
     const p = PURPOSE.find((x) => x.key === String(k || ""))
-    return p ? `${p.zh} ${p.en}` : ""
+    return p ? (language === "zh" ? p.zh : p.en) : ""
   }
 
   return (
@@ -208,7 +208,7 @@ export default function MyPhonePage() {
                     (purpose === p.key ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600")
                   }
                 >
-                  {p.zh} · {p.en}
+                  {language === "zh" ? p.zh : p.en}
                 </button>
               ))}
             </div>

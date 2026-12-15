@@ -23,7 +23,7 @@ function hm(v: string) {
 }
 
 export default function MyAttendancePage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [month, setMonth] = useState(() => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 7))
   const [items, setItems] = useState<Row[]>([])
   const [summary, setSummary] = useState({ present: 0, absent: 0, total: 0 })
@@ -70,7 +70,11 @@ export default function MyAttendancePage() {
           </SelectTrigger>
           <SelectContent>
             {months.map((m) => (
-              <SelectItem key={m} value={m}>{`${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月`}</SelectItem>
+              <SelectItem key={m} value={m}>
+                {language === "zh"
+                  ? `${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月`
+                  : new Date(Number(m.slice(0, 4)), Number(m.slice(5)) - 1, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" })}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>

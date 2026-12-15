@@ -89,11 +89,11 @@ export default function TimetableBoard({
             <GraduationCap className="h-7 w-7" />
           </div>
           <div className="min-w-0">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-indigo-600 md:text-sm">{centerName}</div>
+            <div className="text-[11px] font-medium uppercase tracking-wide text-indigo-600 md:text-sm">{t(centerName)}</div>
             <h1 className="text-[19px] font-bold leading-tight text-gray-900 md:text-3xl">{t("每周课程时间表")}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-gray-500 md:gap-3 md:text-sm">
               {gradeLabel && (
-                <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 font-semibold text-indigo-700">{gradeLabel}</span>
+                <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 font-semibold text-indigo-700">{t(gradeLabel)}</span>
               )}
               {subtitle && <span className="truncate">{subtitle}</span>}
               <span className="text-[11.5px] md:text-sm">
@@ -121,7 +121,7 @@ export default function TimetableBoard({
                   (d.key === todayKey ? "text-indigo-700" : "text-gray-800")
                 }
               >
-                {d.label}
+                {t(d.label)}
               </div>
             </div>
           ))}

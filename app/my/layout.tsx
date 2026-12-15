@@ -115,7 +115,7 @@ export default function MyLayout({ children }: { children: React.ReactNode }) {
                   style={on ? { color: "hsl(var(--primary))" } : undefined}
                 >
                   <Icon className="h-5 w-5" />
-                  {tab.label}
+                  {t(tab.label)}
                 </span>
               </Link>
             )

@@ -213,10 +213,10 @@ export function CodexGridCard({ s, onClick }: { s: CodexStudent; onClick: () => 
   const chips: React.ReactNode[] = []
   if (sm.tested === 0) chips.push(<span key="u" className="codex-chip">{t("未测")}</span>)
   else {
-    chips.push(<span key="t" className="codex-chip">{`已测 ${sm.tested}/7`}</span>)
-    if (sm.bad) chips.push(<span key="b" className="codex-chip bad">{`待补 ${sm.bad}`}</span>)
-    if (sm.ok) chips.push(<span key="o" className="codex-chip ok">{`达标 ${sm.ok}`}</span>)
-    if (sm.up) chips.push(<span key="p" className="codex-chip up">{`可加快 ${sm.up}`}</span>)
+    chips.push(<span key="t" className="codex-chip">{`${t("已测")} ${sm.tested}/7`}</span>)
+    if (sm.bad) chips.push(<span key="b" className="codex-chip bad">{`${t("待补")} ${sm.bad}`}</span>)
+    if (sm.ok) chips.push(<span key="o" className="codex-chip ok">{`${t("达标")} ${sm.ok}`}</span>)
+    if (sm.up) chips.push(<span key="p" className="codex-chip up">{`${t("可加快")} ${sm.up}`}</span>)
   }
   if (!(s.targets && Object.keys(s.targets).length)) chips.push(<span key="n" className="codex-chip">{t("未填目标")}</span>)
   const rk = rankOf(s)
@@ -236,7 +236,7 @@ export function CodexGridCard({ s, onClick }: { s: CodexStudent; onClick: () => 
       </div>
       <div className="codex-mini"><CodexRadar s={s} size={138} gid={`m-${s.id}`} /></div>
       <div className="codex-lvrow">
-        {exp === 0 ? <><b className="q">LV 1</b><span>{t("未交卷")}</span></> : <><b>{`Lv ${lvl}`}</b><span>{titleOf(lvl).split(" ")[1]}</span></>}
+        {exp === 0 ? <><b className="q">LV 1</b><span>{t("未交卷")}</span></> : <><b>{`Lv ${lvl}`}</b><span>{t(titleOf(lvl))}</span></>}
       </div>
       <div className="codex-expbar"><i style={{ width: `${expPct(exp)}%` }} /></div>
       <div className="codex-exptxt">{`EXP `}<b>{exp}</b>{` / ${needFor(lvl + 1)} · ${(s.scores || []).length} 份`}</div>
@@ -247,7 +247,7 @@ export function CodexGridCard({ s, onClick }: { s: CodexStudent; onClick: () => 
 
 /* ---------- 详情卡 ---------- */
 export function CodexSheet({ s, onClose, inline }: { s: CodexStudent; onClose?: () => void; inline?: boolean }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const col = FCOL[s.form] || "#888"
   const a = actual(s), tg = s.targets || {}
   const exp = expOf(s), lvl = lvOfExp(exp), sm = summary(s), rk = rankOf(s)
@@ -263,7 +263,7 @@ export function CodexSheet({ s, onClose, inline }: { s: CodexStudent; onClose?: 
             <div className="codex-sid">{s.student_id}</div>
             <div className="codex-srole">
               {`${s.role || "未观察 · UNSEEN"}　·　${vacOf(s)}　·　${rk.t}`}
-              {rk.v !== null ? `（近 5 份均分 ${rk.v}%）` : ""}
+              {rk.v !== null ? (language === "en" ? `(avg of last 5: ${rk.v}%)` : `（近 5 份均分 ${rk.v}%）`) : ""}
             </div>
           </div>
           <div className="codex-sf">
@@ -271,7 +271,7 @@ export function CodexSheet({ s, onClose, inline }: { s: CodexStudent; onClose?: 
             <div className="lvb">
               {(s.scores || []).length === 0
                 ? <><b className="codex-q3">LV 1</b><span> {t("未交卷")}</span></>
-                : <><b>{`Lv ${lvl}`}</b><span> {titleOf(lvl)}</span></>}
+                : <><b>{`Lv ${lvl}`}</b><span> {t(titleOf(lvl))}</span></>}
             </div>
           </div>
         </div>
@@ -284,7 +284,7 @@ export function CodexSheet({ s, onClose, inline }: { s: CodexStudent; onClose?: 
                 {o && o.likes && o.likes.length
                   ? o.likes.map((r, i) => (
                     <div key={i} style={{ display: "contents" }}>
-                      <div className="k">{r[0]}</div>
+                      <div className="k">{t(r[0])}</div>
                       <div>{r[1] === "???" ? <span className="codex-q3">???</span> : r[1]}</div>
                     </div>
                   ))
@@ -318,7 +318,7 @@ export function CodexSheet({ s, onClose, inline }: { s: CodexStudent; onClose?: 
             <div className="codex-radarbox"><CodexRadar s={s} size={250} gid={`p-${s.id}`} /></div>
             <div className="codex-expbar" style={{ margin: "8px 0 4px" }}><i style={{ width: `${expPct(exp)}%` }} /></div>
             <div className="codex-exptxt" style={{ textAlign: "left" }}>
-              {`EXP `}<b>{exp}</b>{` / ${needFor(lvl + 1)} · 共 ${(s.scores || []).length} 份答卷`}
+              {`EXP `}<b>{exp}</b>{` / ${needFor(lvl + 1)} · ${language === "en" ? `${(s.scores || []).length} papers` : `共 ${(s.scores || []).length} 份答卷`}`}
             </div>
           </div>
         </div>
@@ -339,7 +339,7 @@ export function CodexSheet({ s, onClose, inline }: { s: CodexStudent; onClose?: 
                       <td>{tt === undefined ? "–" : tt}</td>
                       <td>{at === undefined ? "–" : at}</td>
                       <td>{j.d === undefined ? "–" : (j.d > 0 ? `+${j.d}` : j.d)}</td>
-                      <td className={`j ${j.c}`}>{j.t}</td>
+                      <td className={`j ${j.c}`}>{t(j.t)}</td>
                     </tr>
                   )
                 })}
