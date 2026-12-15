@@ -1,7 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
-import { useRouter } from "next/navigation"
+import React, { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 import { useParentChild } from "@/hooks/useParentChild"
 import { useLanguage } from "@/contexts/language-context"
@@ -30,18 +29,63 @@ function days(a: string, b: string) {
   return Math.max(1, Math.round((e - s) / 86400000) + 1)
 }
 
+type HistoryRow = {
+  id: string
+  studentName: string
+  type: string
+  start: string
+  end: string
+  days: number
+  reason: string
+  status: string
+  appliedDate: string
+  approvedBy: string
+  rejectionReason: string
+}
+
+const TYPE_ZH: Record<string, string> = {
+  sick: "病假",
+  personal: "事假",
+  emergency: "紧急",
+  other: "其他",
+}
+
+const STATUS_ZH: Record<string, string> = {
+  pending: "等审批",
+  approved: "已批准",
+  rejected: "已驳回",
+}
+
 export default function ParentLeavePage() {
   const { kids, kid: current, loading } = useParentChild()
   const { t } = useLanguage()
-  const router = useRouter()
   const [pickId, setPickId] = useState("")
   const [type, setType] = useState("sick")
   const [start, setStart] = useState(todayStr())
   const [end, setEnd] = useState(todayStr())
   const [reason, setReason] = useState("")
   const [busy, setBusy] = useState(false)
+  /** 请假记录：以前提交完就看不到批没批 */
+  const [history, setHistory] = useState<HistoryRow[]>([])
+  const [hBusy, setHBusy] = useState(false)
 
   const studentId = pickId || current?.id || ""
+
+  const loadHistory = useCallback(async () => {
+    if (!studentId) return
+    setHBusy(true)
+    try {
+      const res = await fetch(`/api/parent/leave?studentId=${encodeURIComponent(studentId)}`, { cache: "no-store" })
+      const d = await res.json()
+      setHistory(Array.isArray(d?.items) ? d.items : [])
+    } catch {
+      setHistory([])
+    } finally {
+      setHBusy(false)
+    }
+  }, [studentId])
+
+  useEffect(() => { loadHistory() }, [loadHistory])
   const total = days(start, end)
 
   const submit = async () => {
@@ -66,7 +110,8 @@ export default function ParentLeavePage() {
       const data = await res.json()
       if (res.ok && data.success) {
         toast.success(t("已提交"))
-        router.push("/parent/attendance")
+        setReason("")
+        await loadHistory()
       } else {
         toast.error(data?.error || t("提交失败"))
       }
@@ -165,6 +210,52 @@ export default function ParentLeavePage() {
         >
           {busy ? t("提交中...") : t("提交请假")}
         </button>
+      </div>
+
+      <div className="mt-7">
+        <div className="flex items-baseline justify-between">
+          <div className="text-[13px] font-medium text-neutral-900">{t("请假记录")}</div>
+          <div className="text-[11.5px] text-neutral-400">{t("提交后在这里看批了没")}</div>
+        </div>
+        {hBusy ? (
+          <div className="mt-3 space-y-2">
+            {[1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-neutral-200/50" />)}
+          </div>
+        ) : history.length === 0 ? (
+          <div className="mt-3 rounded-2xl bg-white p-4 text-[12.5px] text-neutral-400 ring-1 ring-neutral-200/70">
+            {t("还没有请假记录")}
+          </div>
+        ) : (
+          <div className="mt-2 divide-y divide-neutral-100">
+            {history.map((h) => (
+              <div key={h.id} className="py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 text-[13.5px] text-neutral-900">
+                    {h.start === h.end ? h.start : `${h.start} – ${h.end}`}
+                    <span className="ml-1.5 text-[11.5px] text-neutral-400">
+                      {TYPE_ZH[h.type] || h.type} · {h.days} {t("天")}
+                    </span>
+                  </div>
+                  <span
+                    className={
+                      "shrink-0 text-[11.5px] " +
+                      (h.status === "approved" ? "text-emerald-600" : h.status === "rejected" ? "text-rose-600" : "text-amber-600")
+                    }
+                  >
+                    {t(STATUS_ZH[h.status] || h.status)}
+                  </span>
+                </div>
+                {h.reason ? <div className="mt-0.5 truncate text-[11.5px] text-neutral-400">{h.reason}</div> : null}
+                {h.status === "rejected" && h.rejectionReason ? (
+                  <div className="mt-1 text-[11.5px] text-rose-600">{t("原因")}{t("：")}{h.rejectionReason}</div>
+                ) : null}
+                {h.status === "approved" && h.approvedBy ? (
+                  <div className="mt-1 text-[11.5px] text-neutral-400">{t("批准")}{t("：")}{h.approvedBy}</div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import { ChevronLeft } from "lucide-react"
 import { useParentPortal } from "@/hooks/useParentPortal"
 import { useLanguage } from "@/contexts/language-context"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 /**
  * 家长端「消息」（2026-12-06 改成合并收件箱）
@@ -29,6 +30,23 @@ type Item = {
   read: boolean
   link: string
   high: boolean
+  /** 分类：缴费 / 成绩 / 考勤 / 请假 / 活动 / 其他（公告 = notice） */
+  kind: string
+}
+
+const KIND_ZH: Record<string, string> = {
+  payment: "缴费",
+  invoice: "缴费",
+  grade: "成绩",
+  attendance: "考勤",
+  leave: "请假",
+  activity: "活动",
+  achievement: "成就",
+  contribution: "积分",
+  redemption: "积分",
+  suggestion: "建议",
+  system: "系统",
+  notice: "公告",
 }
 
 export default function ParentMessagesPage() {
@@ -39,6 +57,8 @@ export default function ParentMessagesPage() {
   const [unread, setUnread] = useState(0)
   const [busy, setBusy] = useState(true)
   const [open, setOpen] = useState<Item | null>(null)
+  /** 分类筛选：付款、成绩、活动以前全混在一条线，翻起来靠运气 */
+  const [kind, setKind] = useState("all")
 
   const load = useCallback(async () => {
     setBusy(true)
@@ -60,6 +80,7 @@ export default function ParentMessagesPage() {
         read: !!x.read,
         link: x.link || "",
         high: false,
+        kind: String(x.kind || "system"),
       }))
 
       const payload: any = aData?.data || aData
@@ -74,6 +95,7 @@ export default function ParentMessagesPage() {
         read: true,
         link: "",
         high: a.priority === "high",
+        kind: "notice",
       }))
 
       setRows([...personal, ...notices].sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : 0)))
@@ -117,6 +139,10 @@ export default function ParentMessagesPage() {
 
   const md = (d: string) => (d ? d.slice(5).replace("-", "/") : "—")
 
+  // 只摆数据里真的有的分类
+  const kindOptions = Array.from(new Set(rows.map((r) => r.kind).filter(Boolean)))
+  const shown = kind === "all" ? rows : rows.filter((r) => r.kind === kind)
+
   if (open) {
     return (
       <div className="pt-3">
@@ -152,6 +178,22 @@ export default function ParentMessagesPage() {
         )}
       </div>
 
+      {rows.length > 0 && kindOptions.length > 1 && (
+        <div className="mt-2">
+          <Select value={kind} onValueChange={setKind}>
+            <SelectTrigger className="h-8 w-auto min-w-[7rem] border-neutral-300 text-[12.5px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("全部分类")}</SelectItem>
+              {kindOptions.map((k) => (
+                <SelectItem key={k} value={k}>{t(KIND_ZH[k] || k)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
       {loading || busy ? (
         <div className="mt-4 space-y-3">
           {[1, 2, 3, 4].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-neutral-200/50" />)}
@@ -160,7 +202,7 @@ export default function ParentMessagesPage() {
         <div className="py-12 text-center text-[13px] text-neutral-400">{t("还没有消息")}</div>
       ) : (
         <div className="mt-2 divide-y divide-neutral-100">
-          {rows.map((a) => (
+          {shown.map((a) => (
             <button
               key={a.key}
               type="button"

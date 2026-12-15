@@ -84,7 +84,10 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     success: true,
-    activities: acts.map((a: any) => ({
+    activities: acts.map((a: any) => {
+      // 已经过去的日子不该让家长选（以前 12/7 开始的营，13 号还让你给 7 号选档）
+      const futureDays = activityDays(a.date, a.end_date).filter((d: string) => d >= t)
+      return {
       id: a.id,
       title: a.title || '',
       date: String(a.date || '').slice(0, 10),
@@ -99,16 +102,16 @@ export async function GET(request: NextRequest) {
       photos: Array.isArray(a.photos) ? a.photos.filter(Boolean) : (a.photos ? [a.photos] : []),
       posters: Array.isArray(a.image) ? a.image.filter(Boolean) : (a.image ? [a.image] : []),
       poster: Array.isArray(a.image) ? (a.image[0] || '') : (a.image || ''),
-      // 要选档的每一天（跨天活动跳过周末，跟假期营名单口径一致）
-      dayList: activityDays(a.date, a.end_date),
+      // 要选档的每一天（跨天活动跳过周末，跟假期营名单口径一致）；已过去的日子不列
+      dayList: futureDays,
       // 老板建活动时勾的档位/截止日/说明（不勾就默认 5 档全开）
       regEnabled: a.reg_enabled !== false,
       regOptions: optionsFor(a),
       regDeadline: String(a.reg_deadline || '').slice(0, 10),
-      regOpen: registrationOpen(a, t),
+      regOpen: registrationOpen(a, t) && futureDays.length > 0,
       regInstructions: a.reg_instructions || '',
       regCountsHint: '',
-    })),
+    }}),
     registrations: regs.map((r: any) => ({
       id: r.id,
       activityId: String(r.activity_id || ''),
@@ -151,13 +154,15 @@ export async function POST(request: NextRequest) {
   const actRes = await adminPath(`/api/collections/activities/records/${activityId}`)
   if (!actRes.ok) return NextResponse.json({ success: false, error: '活动不存在' }, { status: 404 })
   const act = await actRes.json()
-  if (String(act?.date || '').slice(0, 10) < today()) {
+  // 活动最后一天过了才算过了（跨天营进行中家长仍可报名后面的日子）
+  const lastDay = String(act?.end_date || act?.date || '').slice(0, 10)
+  if (lastDay < today()) {
     return NextResponse.json({ success: false, error: '活动已经过了' }, { status: 400 })
   }
   if (!registrationOpen(act, today())) {
     return NextResponse.json({ success: false, error: '这个活动的报名已经截止了' }, { status: 400 })
   }
-  const allowed = activityDays(act?.date, act?.end_date)
+  const allowed = activityDays(act?.date, act?.end_date).filter((d: string) => d >= today())
   const parsed = normalizeDays(body.days, allowed, optionsFor(act))
   if (!parsed.ok) return NextResponse.json({ success: false, error: parsed.error }, { status: 400 })
 

@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Loader2, Trash2, ArrowLeft, Users, ShieldOff, Shield,
-  CheckCircle2, MailCheck, MailX, UserCog, UserPlus,
+  CheckCircle2, MailCheck, MailX, UserCog, UserPlus, Search,
 } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import PermissionEditor from "@/components/admin/PermissionEditor"
@@ -34,6 +34,9 @@ export default function UserManagementPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [newUser, setNewUser] = useState({ email: "", password: "", name: "", role: "teacher", student_id: "" })
+  // 173 个账号混在一张表里，按角色分类 + 关键字找人
+  const [q, setQ] = useState("")
+  const [roleFilter, setRoleFilter] = useState("all")
 
   const isAdmin = userProfile?.role === "admin"
 
@@ -50,7 +53,7 @@ export default function UserManagementPage() {
   const fetchUsers = async () => {
     try {
       setLoading(true)
-      const res = await fetch("/api/users")
+      const res = await fetch("/api/users?perPage=500")
       const data = await res.json()
       setUsers(data.users || [])
     } finally { setLoading(false) }
@@ -186,6 +189,27 @@ export default function UserManagementPage() {
     return null
   }
 
+  // 角色计数（筛选下拉里直接带人数，一眼看出哪类账号多）
+  const roleCounts = users.reduce<Record<string, number>>((acc: Record<string, number>, u: any) => {
+    const k = u.role || "unknown"
+    acc[k] = (acc[k] || 0) + 1
+    return acc
+  }, {})
+  // 只摆真的有人用的角色，并按人数从多到少排（0 人的角色不占位）
+  const filterRoles = Object.keys(roleCounts).sort((a, b) => (roleCounts[b] || 0) - (roleCounts[a] || 0))
+  const ROLE_ZH: Record<string, string> = {
+    student: "学生", parent: "家长", teacher: "老师", admin: "管理员",
+    office_admin: "行政人员", accountant: "会计", supervisor: "主任", boss: "老板",
+  }
+  const roleLabel = (v: string) => roleOptions.find((o) => o.value === v)?.label || ROLE_ZH[v] || v
+
+  const keyword = q.trim().toLowerCase()
+  const filtered = users.filter((u) => {
+    if (roleFilter !== "all" && (u.role || "") !== roleFilter) return false
+    if (!keyword) return true
+    return [u.name, u.email].some((v) => String(v || "").toLowerCase().includes(keyword))
+  })
+
   if (!isAdmin) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -229,14 +253,39 @@ export default function UserManagementPage() {
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <Users className="h-4 w-4" />{t("所有用户")}
-                {!loading && <span className="text-sm font-normal text-muted-foreground">{t("（")}{users.length} {t("人）")}</span>}
+                {!loading && (
+                  <span className="text-sm font-normal text-muted-foreground">
+                    {filtered.length === users.length ? `(${users.length})` : `(${filtered.length} / ${users.length})`}
+                  </span>
+                )}
               </CardTitle>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder={t("搜索姓名或邮箱")}
+                    className="pl-8"
+                  />
+                </div>
+                <select
+                  value={roleFilter}
+                  onChange={(e) => setRoleFilter(e.target.value)}
+                  className="h-9 rounded-md border border-gray-200 bg-white px-3 text-sm"
+                >
+                  <option value="all">{`${t("全部角色")} (${users.length})`}</option>
+                  {filterRoles.map((v) => (
+                    <option key={v} value={v}>{`${roleLabel(v)} (${roleCounts[v] || 0})`}</option>
+                  ))}
+                </select>
+              </div>
             </CardHeader>
             <CardContent className="p-0">
               {loading ? (
                 <div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin" /></div>
-              ) : users.length === 0 ? (
-                <div className="text-center py-12 text-muted-foreground">{t('admin.no_users')}</div>
+              ) : filtered.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">{t("没有符合条件的账号")}</div>
               ) : (
                 <div className="overflow-x-auto">
                   <Table>
@@ -252,7 +301,7 @@ export default function UserManagementPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {users.map((user) => (
+                      {filtered.map((user) => (
                         <TableRow key={user.id}>
                           <TableCell className="font-medium">{user.name || "—"}</TableCell>
                           <TableCell className="text-muted-foreground">{user.email}</TableCell>

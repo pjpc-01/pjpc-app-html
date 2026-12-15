@@ -27,17 +27,19 @@ type Act = {
 }
 
 const f = (v: string) => (v ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : "")
-const weekday = (v: string) => {
+const weekday = (v: string, lang?: string) => {
   if (!v) return ""
   const names = ["日", "一", "二", "三", "四", "五", "六"]
   const d = new Date(`${v.slice(0, 10)}T00:00:00+08:00`)
-  return Number.isNaN(d.getTime()) ? "" : `星期${names[d.getDay()]}`
+  if (Number.isNaN(d.getTime())) return ""
+  if (lang === "en") return d.toLocaleDateString("en-US", { weekday: "long", timeZone: "Asia/Kuala_Lumpur" })
+  return `星期${names[d.getDay()]}`
 }
 const fileUrl = (coll: string, recId: string, name: string, thumb?: string) =>
   `/api/pocketbase-proxy/api/files/${coll}/${recId}/${encodeURIComponent(name)}${thumb ? `?thumb=${thumb}` : ""}`
 
 export default function MyActivitiesPage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [rows, setRows] = useState<Act[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -95,7 +97,7 @@ export default function MyActivitiesPage() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-medium text-neutral-900">{a.title}</div>
                     <div className="mt-0.5 text-[11.5px] text-neutral-500">
-                      {span}{weekday(a.date) ? ` · ${weekday(a.date)}` : ""}
+                      {span}{weekday(a.date, language) ? ` · ${weekday(a.date, language)}` : ""}
                       {a.dayCount > 1 ? ` · ${a.dayCount} ${t("天")}` : ""}
                     </div>
                     <div className="mt-0.5 text-[11.5px] text-neutral-400">

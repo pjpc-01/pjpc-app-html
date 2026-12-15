@@ -314,6 +314,36 @@ export default function ParentActivityDetailPage() {
         <div className="mt-2 rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
           <div className="text-[12.5px] text-neutral-500">{t("每天选一档")}</div>
 
+          {/* 一键全选：10 天的营以前要一天一天点 10 次 */}
+          {dayList.length > 1 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const mode = act.regOptions?.[0] || "full_programme"
+                  const next: Record<string, string> = {}
+                  for (const d of dayList) next[d] = mode
+                  setModes(next)
+                }}
+                className="inline-flex h-9 items-center rounded-full bg-neutral-900 px-3.5 text-[12.5px] text-white"
+              >
+                {t("全部全天参加")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next: Record<string, string> = {}
+                  for (const d of dayList) next[d] = "absent"
+                  setModes(next)
+                }}
+                className="inline-flex h-9 items-center rounded-full bg-white px-3.5 text-[12.5px] text-neutral-700 ring-1 ring-neutral-200"
+              >
+                {t("全部不参加")}
+              </button>
+              <span className="self-center text-[11.5px] text-neutral-400">{t("点一次全套用，之后还能单天改")}</span>
+            </div>
+          )}
+
           <div className="mt-2 divide-y divide-neutral-100">
             {dayList.map((d) => (
               <div key={d} className="py-2.5">

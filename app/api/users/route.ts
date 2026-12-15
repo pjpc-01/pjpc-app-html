@@ -24,7 +24,12 @@ export async function GET(request: NextRequest) {
 
     // 获取用户数据
     try {
-      const usersResult = await pb.collection('users').getList(1, 100, {
+      // 原来写死 100：账号过百以后第 101 个之后的人（含家长、老师）整批从页面消失，
+      // 看起来像「账号丢了」。PB 上限 500，够用；再多就上 perPage/page。
+      const sp = request.nextUrl.searchParams
+      const perPage = Math.min(500, Math.max(1, Number(sp.get('perPage')) || 500))
+      const page = Math.max(1, Number(sp.get('page')) || 1)
+      const usersResult = await pb.collection('users').getList(page, perPage, {
         sort: '-created'
       })
       

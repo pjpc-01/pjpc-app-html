@@ -147,10 +147,11 @@ function addMinutes(time: string, minutes: number): string {
 }
 
 function getTimeOptions() {
+  // 5 分钟一格（原来是 15 分钟一格，10:40 这种时间选不到）
   const options: string[] = []
   for (let h = 7; h <= 19; h++) {
-    for (const m of ['00', '15', '30', '45']) {
-      const t = `${String(h).padStart(2, '0')}:${m}`
+    for (let m = 0; m < 60; m += 5) {
+      const t = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
       options.push(t)
     }
   }
