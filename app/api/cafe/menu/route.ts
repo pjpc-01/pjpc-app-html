@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { pbFetch, pbList } from '@/lib/pb-fetch'
+import { pbFetch, pbFetchRaw, pbList } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 
 /**
@@ -11,7 +11,9 @@ const EDIT_ROLES = ['admin', 'office_admin', 'teacher', 'student']
 
 export async function GET() {
   try {
-    const items = await pbList<any>('cafe_menu', 'perPage=200&sort=sort,name')
+    const rows = await pbList<any>('cafe_menu', 'perPage=200&sort=sort,name')
+    // 有上传过照片（image 文件字段）的，photo 统一指向站内图片路由
+    const items = rows.map((r) => (r.image ? { ...r, photo: `/api/cafe/photo/${r.id}?v=${encodeURIComponent(String(r.image))}` } : r))
     return NextResponse.json({ success: true, items })
   } catch (e: any) {
     return NextResponse.json({ success: false, error: String(e?.message || e), items: [] })
@@ -60,6 +62,18 @@ export async function PATCH(request: NextRequest) {
   if (b.available !== undefined) data.available = Boolean(b.available)
   if (b.sort !== undefined) data.sort = Number(b.sort || 0)
   try {
+    // 照片上传：前端传 data URL（已压到 420px），存进 PB 的 image 文件字段
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.photoData || ''))
+    if (m) {
+      const buf = Buffer.from(m[2], 'base64')
+      if (buf.length > 480 * 1024) return NextResponse.json({ success: false, error: '照片太大' }, { status: 400 })
+      const form = new FormData()
+      form.append('image', new Blob([buf], { type: m[1] }), 'photo.jpg')
+      const up = await pbFetchRaw(`/api/collections/cafe_menu/records/${id}`, { method: 'PATCH', body: form })
+      if (!up.ok) throw new Error('照片上传失败')
+      const uploaded = await up.json()
+      if (uploaded?.image) data.photo = `/api/cafe/photo/${id}?v=${encodeURIComponent(String(uploaded.image))}`
+    }
     const rec = await pbFetch(`/api/collections/cafe_menu/records/${id}`, { method: 'PATCH', body: data })
     return NextResponse.json({ success: true, item: rec })
   } catch (e: any) {
@@ -68,7 +82,8 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const gate = await requireRoles(request, EDIT_ROLES)
+  // 删菜只给老师/管理员；学生可以加菜、改价、上下架，但不能删
+  const gate = await requireRoles(request, ['admin', 'office_admin', 'teacher'])
   if ('error' in gate) return gate.error
   const id = String(new URL(request.url).searchParams.get('id') || '')
   if (!id) return NextResponse.json({ success: false, error: '缺 id' }, { status: 400 })
