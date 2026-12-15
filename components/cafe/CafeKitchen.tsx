@@ -12,7 +12,7 @@ import { useLanguage } from "@/contexts/language-context"
  */
 type Line = { name: string; price: number; qty: number }
 type Order = {
-  id: string; seq: number; day?: string; table?: string; customer?: string
+  id: string; seq: number; code?: string; day?: string; table?: string; customer?: string
   items: Line[]; total: number; note?: string; status: string; created: string
 }
 
@@ -148,7 +148,7 @@ export default function CafeKitchen() {
   }
 
   const remove = async (o: Order) => {
-    if (!window.confirm(`${t("删掉这单")} #${String(o.seq).padStart(3, "0")}？`)) return
+    if (!window.confirm(`${t("删掉这单")} #${codeOf(o)}？`)) return
     setBusy(o.id)
     try {
       await fetch(`/api/cafe/orders?id=${encodeURIComponent(o.id)}`, { method: "DELETE" })
@@ -164,12 +164,14 @@ export default function CafeKitchen() {
       .format(new Date(String(v).replace(" ", "T")))
   const today = dayKey(new Date().toISOString())
   const dayOf = (o: Order) => o.day || (o.created ? dayKey(o.created) : today)
+  // 号码 = 桌号 + 当桌当天序号（#801 = 桌 8 第一单），老单没有 code 字段就按这个拼
+  const codeOf = (o: Order) => o.code || `${o.table || ""}${String(o.seq).padStart(2, "0")}`
   const todays = orders.filter((o) => dayOf(o) === today)
   // 没做完的单不分日期都显示（昨晚没点「拿走」的，今天还在）
   const active = orders
     .filter((o) => o.status !== "done")
-    .sort((a, b) => (dayOf(a) === dayOf(b) ? a.seq - b.seq : dayOf(a) < dayOf(b) ? -1 : 1))
-  const completed = todays.filter((o) => o.status === "done").sort((a, b) => b.seq - a.seq)
+    .sort((a, b) => (String(a.created) < String(b.created) ? -1 : 1))
+  const completed = todays.filter((o) => o.status === "done").sort((a, b) => (String(a.created) > String(b.created) ? -1 : 1))
   const revenue = todays.reduce((a, o) => a + Number(o.total || 0), 0)
 
   return (
@@ -239,7 +241,7 @@ export default function CafeKitchen() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-baseline gap-2">
                       <div className="text-[26px] font-bold leading-none tabular-nums text-neutral-900">
-                        #{String(o.seq).padStart(3, "0")}
+                        #{codeOf(o)}
                       </div>
                       {old && (
                         <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">
@@ -308,7 +310,7 @@ export default function CafeKitchen() {
             <div className="mt-1.5 divide-y divide-neutral-100 rounded-2xl bg-white px-4 ring-1 ring-neutral-200/70">
               {completed.map((o) => (
                 <div key={o.id} className="flex items-center gap-3 py-2.5">
-                  <span className="w-12 text-[13px] font-semibold tabular-nums text-neutral-400">#{String(o.seq).padStart(3, "0")}</span>
+                  <span className="min-w-[2.75rem] text-[13px] font-semibold tabular-nums text-neutral-400">#{codeOf(o)}</span>
                   {o.table && <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[11.5px] text-neutral-600">{t("桌")} {o.table}</span>}
                   <span className="min-w-0 flex-1 truncate text-[13px] text-neutral-700">
                     {o.items.map((l) => `${l.name}×${l.qty}`).join("、")}

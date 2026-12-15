@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { pbFetch, pbList, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
+import { pbEsc } from '@/lib/pb-filter'
 
 /**
  * 学生咖啡馆订单（2026-12-15 建；同日晚加：按天重编号 / 并发不撞号 / 限速 / 删除）
@@ -73,19 +74,22 @@ export async function POST(request: NextRequest) {
 
     const day = klDay()
     let rec: any = null
-    let seqUsed = 0
-    // 撞号就重试（唯一索引 day+seq）
+    let codeUsed = ''
+    // 号码 = 桌号 + 当桌当天序号（桌 8 的第一单 #801、第二单 #802）
+    // 撞号就重取号重试（唯一索引 day+table+seq）
     for (let attempt = 0; attempt < 6 && !rec; attempt++) {
       const last = await pbList<any>(
         'cafe_orders',
-        `filter=${encodeURIComponent(`day="${day}"`)}&perPage=1&sort=-seq&fields=seq`,
+        `filter=${encodeURIComponent(`day="${day}" && table="${pbEsc(table)}"`)}&perPage=1&sort=-seq&fields=seq`,
       )
       const seq = Number(last[0]?.seq || 0) + 1
+      const code = `${table}${String(seq).padStart(2, '0')}`
       try {
         rec = await pbFetch('/api/collections/cafe_orders/records', {
           method: 'POST',
           body: {
             seq,
+            code,
             day,
             table,
             customer: String(b.customer || '').trim().slice(0, 30),
@@ -95,14 +99,14 @@ export async function POST(request: NextRequest) {
             status: 'new',
           },
         })
-        seqUsed = seq
+        codeUsed = code
       } catch (e: any) {
         // 只对唯一索引冲突重试；其它错误直接往外抛
         if (!/unique|UNIQUE|constraint/i.test(String(e?.message || e))) throw e
       }
     }
     if (!rec) return NextResponse.json({ success: false, error: '下单的人太多了，再按一次' }, { status: 409 })
-    return NextResponse.json({ success: true, order: rec, code: `#${String(seqUsed).padStart(3, '0')}` })
+    return NextResponse.json({ success: true, order: rec, code: `#${codeUsed}` })
   } catch (e: any) {
     return NextResponse.json({ success: false, error: String(e?.message || e) }, { status: 500 })
   }
