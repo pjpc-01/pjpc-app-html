@@ -29,7 +29,7 @@ interface DashboardLayoutProps {
 // 免登录页：只有登录页、安装引导、学生打卡机、电视看板。
 // /claim-form 以前也在这里，导致「老师报销单」整页没有侧边栏和导航（2026-12-06 老板反馈）。
 // 那页本来就要登录才能取数据，所以从这个名单里拿掉。
-const PUBLIC_PATHS = ["/login", "/install", "/student-kiosk", "/tv-board"]
+const PUBLIC_PATHS = ["/login", "/install", "/student-kiosk", "/tv-board", "/cafe"]
 
 function LoadingShell() {
   const { t } = useLanguage()
@@ -89,6 +89,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   // 老师端：手机用老师自己的外壳（顶栏+底栏），电脑照旧套后台侧栏（2026-12-10 老板要求）
   const isDesktop = useIsDesktop()
   const isFullscreenRoute = p === "/dashboard/slideshow"
+  // 咖啡馆厨房屏：平板挂在厨房，不要后台侧栏（登录仍然要）
+  const isCafeKitchen = p === "/cafe-kitchen"
   const isPublic = PUBLIC_PATHS.some((x) => p === x || p.startsWith(x + "/"))
 
   // 未登录 → 回登录页（免登录页除外）。不加这段，67 个页面不登录也能看遍后台骨架。
@@ -121,7 +123,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           children
         ) : !sessionReady ? (
           <LoadingShell />
-        ) : isParentPortal || isStudentPortal || (isTeacherPortal && !isDesktop) ? (
+        ) : isParentPortal || isStudentPortal || isCafeKitchen || (isTeacherPortal && !isDesktop) ? (
           // 家长门户不要包 ThemeRouteTransition：
           // 那层动画带 transform（translateY + scale），会给 fixed/100dvh 造出新的包含块，
           // 底栏因此被顶下去 6-8px，要滑一下才看得到（2026-12-07 老板为这事骂过三次）。
