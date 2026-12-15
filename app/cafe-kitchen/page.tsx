@@ -109,8 +109,15 @@ export default function CafeKitchenPage() {
                       {t(STATUS_LABEL[o.status] || o.status)}
                     </span>
                   </div>
-                  {(o.customer || o.table) && (
-                    <div className="mt-1 text-[13px] text-neutral-600">{o.customer || o.table}</div>
+                  {(o.table || o.customer) && (
+                    <div className="mt-1.5 flex items-center gap-2">
+                      {o.table && (
+                        <span className="rounded-lg bg-neutral-900 px-2.5 py-1 text-[13px] font-semibold text-white">
+                          {t("桌")} {o.table}
+                        </span>
+                      )}
+                      {o.customer && <span className="text-[13px] text-neutral-600">{o.customer}</span>}
+                    </div>
                   )}
                   <div className="mt-2 divide-y divide-neutral-100">
                     {o.items.map((l, i) => (
