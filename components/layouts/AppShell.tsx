@@ -48,6 +48,9 @@ import {
   MessageSquarePlus,
   Smartphone,
   ListChecks,
+  Coffee,
+  ChefHat,
+  UtensilsCrossed,
 } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
@@ -170,6 +173,12 @@ const EDU_PARENTS_GROUP: NavItem[] = [
   { label: "接送管理", href: "/pickup", icon: Truck },
 ]
 
+const EDU_CAFE_GROUP: NavItem[] = [
+  { label: "咖啡馆点单", href: "/cafe", icon: Coffee },
+  { label: "咖啡馆厨房", href: "/cafe-kitchen", icon: ChefHat },
+  { label: "咖啡馆菜单", href: "/cafe-menu", icon: UtensilsCrossed },
+]
+
 const EDU_TEACHING_GROUP: NavItem[] = [
   { label: "课程管理", href: "/course-management", icon: BookOpen },
   { label: "作业管理", href: "/homework", icon: FileEdit },
@@ -198,6 +207,7 @@ const EDU_FULL_CHILDREN: NavItem[] = [
   { label: "学生", icon: Users, children: EDU_STUDENTS_GROUP },
   { label: "家长", icon: UserRound, children: EDU_PARENTS_GROUP },
   { label: "教学", icon: BookOpen, children: EDU_TEACHING_GROUP },
+  { label: "咖啡馆", icon: Coffee, children: EDU_CAFE_GROUP },
   { label: "教师", icon: UserCog, children: EDU_TEACHERS_GROUP },
   { label: "资源", icon: Package, children: EDU_RESOURCES_GROUP },
 ]

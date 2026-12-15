@@ -4547,4 +4547,6 @@ export const ZH_TO_EN: Record<string, string> = {
   "咖啡馆菜单": "Cafe menu",
   "还没有菜，上面加一个": "No items yet — add one above",
   "桌": "Table",
+  "咖啡馆": "Cafe",
+  "咖啡馆点单": "Cafe ordering",
 }
