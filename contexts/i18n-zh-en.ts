@@ -4519,6 +4519,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "ROOKIE 见习": "ROOKIE",
   // ── 学生咖啡馆（2026-12-15）──
   "PJPC 小小咖啡馆": "PJPC Little Cafe",
+  "Warm Little Home Café": "Warm Little Home Café",
   "选好之后按「下单」，拿到号码去柜台付款": "Pick what you want, tap Order, then pay at the counter with your number",
   "下单": "Order",
   "加": "Add",
@@ -4547,6 +4548,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "咖啡馆菜单": "Cafe menu",
   "还没有菜，上面加一个": "No items yet — add one above",
   "桌": "Table",
+  "说明（口味 / 配料，可不填）": "Options / ingredients (optional)",
   "厨房看单、菜单加菜，都在这一页": "Kitchen orders and the menu are both on this page",
   "今日订单": "Orders today",
   "今日营业额": "Revenue today",

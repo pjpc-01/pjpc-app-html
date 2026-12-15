@@ -8,7 +8,7 @@ import { useLanguage } from "@/contexts/language-context"
  * 免登录：家长/老师/学生扫桌上二维码就能用，提交后厨房屏（/cafe-kitchen）立刻看到。
  * 菜单在 cafe_menu 集合，价格由服务端按菜单重算，前端传的数字不算。
  */
-type Item = { id: string; name: string; price: number; category?: string; available?: boolean }
+type Item = { id: string; name: string; price: number; category?: string; available?: boolean; desc?: string }
 
 export default function CafeOrderPage() {
   const { t } = useLanguage()
@@ -108,7 +108,7 @@ export default function CafeOrderPage() {
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-md px-4 pb-28 pt-5" style={{ background: "#fffaf3" }}>
-      <div className="text-[20px] font-bold text-neutral-900">{t("PJPC 小小咖啡馆")}</div>
+      <div className="text-[20px] font-bold text-neutral-900">{t("Warm Little Home Café")}</div>
       <div className="mt-0.5 text-[12.5px] text-neutral-500">{t("选好之后按「下单」，拿到号码去柜台付款")}</div>
       {table && <div className="mt-2 inline-block rounded-full bg-neutral-900 px-3 py-1 text-[12px] font-medium text-white">{t("桌")} {table}</div>}
 
@@ -132,6 +132,7 @@ export default function CafeOrderPage() {
                     <div key={x.id} className="flex items-center justify-between gap-3 py-3">
                       <div className="min-w-0 flex-1">
                         <div className="text-[14px] font-medium text-neutral-900">{x.name}</div>
+                        {x.desc && <div className="mt-0.5 text-[11.5px] leading-snug text-neutral-400">{x.desc}</div>}
                         <div className="mt-0.5 text-[12.5px] tabular-nums text-neutral-500">RM {Number(x.price).toFixed(2)}</div>
                       </div>
                       {q === 0 ? (

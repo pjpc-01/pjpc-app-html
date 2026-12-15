@@ -7,7 +7,7 @@ import { useLanguage } from "@/contexts/language-context"
  * 咖啡馆菜单管理（2026-12-15 建）—— 学生自己加/改/下架。
  * 加完立即出现在 /cafe 点单页。
  */
-type Item = { id: string; name: string; price: number; category?: string; available?: boolean; sort?: number }
+type Item = { id: string; name: string; price: number; category?: string; desc?: string; available?: boolean; sort?: number }
 
 export default function CafeMenuManager() {
   const { t } = useLanguage()
@@ -17,6 +17,7 @@ export default function CafeMenuManager() {
   const [name, setName] = useState("")
   const [price, setPrice] = useState("")
   const [cat, setCat] = useState("")
+  const [desc, setDesc] = useState("")
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState("")
 
@@ -38,11 +39,11 @@ export default function CafeMenuManager() {
       const r = await fetch("/api/cafe/menu", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), price: Number(price || 0), category: cat.trim() }),
+        body: JSON.stringify({ name: name.trim(), price: Number(price || 0), category: cat.trim(), desc: desc.trim() }),
       })
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d?.success) throw new Error(d?.error || t("提交失败"))
-      setName(""); setPrice(""); setCat("")
+      setName(""); setPrice(""); setCat(""); setDesc("")
       await load()
     } catch (e: any) {
       setMsg(String(e?.message || e))
@@ -88,6 +89,7 @@ export default function CafeMenuManager() {
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("名称")} className="h-10 min-w-[8rem] flex-1 rounded-xl px-3 text-[13.5px] ring-1 ring-neutral-200 outline-none focus:ring-neutral-900" />
             <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder={t("价格")} inputMode="decimal" className="h-10 w-24 rounded-xl px-3 text-[13.5px] ring-1 ring-neutral-200 outline-none focus:ring-neutral-900" />
             <input value={cat} onChange={(e) => setCat(e.target.value)} placeholder={t("分类（饮料 / 小吃）")} className="h-10 w-40 rounded-xl px-3 text-[13.5px] ring-1 ring-neutral-200 outline-none focus:ring-neutral-900" />
+            <input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={t("说明（口味 / 配料，可不填）")} className="h-10 min-w-[10rem] flex-1 rounded-xl px-3 text-[13.5px] ring-1 ring-neutral-200 outline-none focus:ring-neutral-900" />
             <button type="button" onClick={add} disabled={busy} className="h-10 rounded-full bg-neutral-900 px-5 text-[13px] font-medium text-white disabled:opacity-50">
               {busy ? t("提交中…") : t("加上去")}
             </button>
@@ -108,7 +110,7 @@ export default function CafeMenuManager() {
                     {x.name}
                     {x.available === false && <span className="ml-2 rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] text-neutral-500">{t("已下架")}</span>}
                   </div>
-                  <div className="mt-0.5 text-[11.5px] text-neutral-400">{x.category || "—"}</div>
+                  <div className="mt-0.5 text-[11.5px] text-neutral-400">{x.category || "—"}{x.desc ? ` · ${x.desc}` : ""}</div>
                 </div>
                 <div className="flex items-center gap-1">
                   <span className="text-[12px] text-neutral-400">RM</span>
