@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { Home, CalendarDays, BookOpen, Trophy, X, LogOut, Bell, ChevronRight, Settings } from "lucide-react"
+import { Home, CalendarDays, BookOpen, Trophy, X, LogOut, Bell, ChevronRight, Settings, MessageSquarePlus } from "lucide-react"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
 
@@ -143,6 +143,17 @@ export default function MyLayout({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="mt-2 border-t border-neutral-100">
+              <Link
+                href="/my/suggestions"
+                onClick={() => setOpen(false)}
+                className="flex items-center justify-between px-5 py-3 text-[14px] text-neutral-800 active:bg-neutral-50"
+              >
+                <span className="flex items-center gap-3">
+                  <MessageSquarePlus className="h-4 w-4 text-neutral-400" />
+                  {t("建议")}
+                </span>
+                <ChevronRight className="h-4 w-4 text-neutral-300" />
+              </Link>
               <Link
                 href="/my/settings"
                 onClick={() => setOpen(false)}

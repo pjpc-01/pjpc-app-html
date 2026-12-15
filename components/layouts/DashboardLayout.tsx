@@ -29,7 +29,7 @@ interface DashboardLayoutProps {
 // 免登录页：只有登录页、安装引导、学生打卡机、电视看板。
 // /claim-form 以前也在这里，导致「老师报销单」整页没有侧边栏和导航（2026-12-06 老板反馈）。
 // 那页本来就要登录才能取数据，所以从这个名单里拿掉。
-const PUBLIC_PATHS = ["/login", "/install", "/student-kiosk", "/tv-board"]
+const PUBLIC_PATHS = ["/login", "/install", "/student-kiosk", "/tv-board", "/cafe"]
 
 function LoadingShell() {
   const { t } = useLanguage()
@@ -89,7 +89,12 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   // 老师端：手机用老师自己的外壳（顶栏+底栏），电脑照旧套后台侧栏（2026-12-10 老板要求）
   const isDesktop = useIsDesktop()
   const isFullscreenRoute = p === "/dashboard/slideshow"
-  const isPublic = PUBLIC_PATHS.some((x) => p === x || p.startsWith(x + "/"))
+  // 咖啡馆点单页：本来就是给扫码的人用的（免登录，没有侧栏）；
+  // 但后台账号自己点开时要能看到侧栏，不然从菜单过去像掉出后台（2026-12-15 老板说三个页面都没侧栏）
+  const [hasSession, setHasSession] = useState(false)
+  useEffect(() => { setHasSession(hasStoredSession()) }, [])
+  const isPublicPath = PUBLIC_PATHS.some((x) => p === x || p.startsWith(x + "/"))
+  const isPublic = isPublicPath && !(p === "/cafe" && hasSession)
 
   // 未登录 → 回登录页（免登录页除外）。不加这段，67 个页面不登录也能看遍后台骨架。
   const [sessionReady, setSessionReady] = useState(false)

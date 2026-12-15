@@ -18,7 +18,7 @@ const NAV_TREE: Record<string, { label: string; icon?: string; children?: string
   finance: { label: "财务", children: ["finance.overview", "finance.fees", "finance.student_fees", "finance.invoices", "finance.payments", "finance.payroll", "finance.expenses", "finance.bank", "finance.budget", "finance.debts", "finance.reports", "finance.inventory", "finance.check"] },
   system: { label: "系统", children: ["system.attendance", "system.cards", "system.points", "system.points_rules", "system.points_leaderboard", "system.users", "system.centers", "system.settings", "system.tv_board", "system.suggestions", "system.achievements"] },
   // 学生端（学生账号登入后能看的页面）
-  student_portal: { label: "学生端", children: ["my.home", "my.timetable", "my.homework", "my.points", "my.codex", "my.achievements", "my.contribution", "my.notices", "my.leave", "my.reports", "my.suggestions"] },
+  student_portal: { label: "学生端", children: ["my.home", "my.timetable", "my.homework", "my.points", "my.codex", "my.achievements", "my.contribution", "my.notices", "my.leave", "my.reports", "my.suggestions", "my.cafe"] },
 }
 
 const CHILD_LABELS: Record<string, string> = {
@@ -45,7 +45,7 @@ const CHILD_LABELS: Record<string, string> = {
   // 学生端
   "my.home": "我的首页", "my.timetable": "我的课表", "my.homework": "我的作业", "my.points": "我的积分", "my.codex": "我的学情",
   "my.achievements": "我的成就", "my.contribution": "我的贡献", "my.notices": "公告",
-  "my.leave": "请假", "my.reports": "我的报告", "my.suggestions": "我的建议",
+  "my.leave": "请假", "my.reports": "我的报告", "my.suggestions": "我的建议", "my.cafe": "咖啡馆",
 }
 
 // Default permission templates for new roles
