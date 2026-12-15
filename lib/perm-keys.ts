@@ -28,6 +28,7 @@ export const CHILD_PERM: Record<string, string> = {
   '/my/reports': 'my.reports', '/my/grades': 'my.grades', '/my/contribution': 'my.contribution',
   '/my/suggestions': 'my.suggestions', '/suggestions': 'system.suggestions',
   '/my/activities': 'my.activities',
+  '/my/cafe': 'my.cafe',
   '/my/achievements': 'my.achievements',
   '/': 'overview.dashboard', '/dashboard/slideshow': 'overview.slideshow',
   '/education': 'education.overview', '/student-management': 'education.students',
