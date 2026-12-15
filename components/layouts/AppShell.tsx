@@ -173,10 +173,10 @@ const EDU_PARENTS_GROUP: NavItem[] = [
   { label: "接送管理", href: "/pickup", icon: Truck },
 ]
 
-const EDU_CAFE_GROUP: NavItem[] = [
-  { label: "咖啡馆点单", href: "/cafe", icon: Coffee },
-  { label: "咖啡馆厨房", href: "/cafe-kitchen", icon: ChefHat },
-  { label: "咖啡馆菜单", href: "/cafe-menu", icon: UtensilsCrossed },
+const CAFE_NAV: NavItem[] = [
+  { label: "点单", href: "/cafe", icon: Coffee },
+  { label: "厨房", href: "/cafe-kitchen", icon: ChefHat },
+  { label: "菜单", href: "/cafe-menu", icon: UtensilsCrossed },
 ]
 
 const EDU_TEACHING_GROUP: NavItem[] = [
@@ -207,7 +207,6 @@ const EDU_FULL_CHILDREN: NavItem[] = [
   { label: "学生", icon: Users, children: EDU_STUDENTS_GROUP },
   { label: "家长", icon: UserRound, children: EDU_PARENTS_GROUP },
   { label: "教学", icon: BookOpen, children: EDU_TEACHING_GROUP },
-  { label: "咖啡馆", icon: Coffee, children: EDU_CAFE_GROUP },
   { label: "教师", icon: UserCog, children: EDU_TEACHERS_GROUP },
   { label: "资源", icon: Package, children: EDU_RESOURCES_GROUP },
 ]
@@ -301,6 +300,7 @@ const SYS_FULL_CHILDREN: NavItem[] = [
 const FULL_NAV: NavItem[] = [
   { label: "概览", href: "/", icon: LayoutDashboard, children: OVERVIEW_NAV },
   { label: "教务", href: "/education", icon: GraduationCap, children: EDU_FULL_CHILDREN },
+  { label: "Cafe", href: "/cafe-menu", icon: Coffee, children: CAFE_NAV },
   { label: "财务", href: "/finance/overview", icon: DollarSign, children: FIN_FULL_CHILDREN },
   { label: "系统", href: "/settings", icon: Settings, children: SYS_FULL_CHILDREN },
 ]
