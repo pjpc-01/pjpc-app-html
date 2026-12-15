@@ -62,8 +62,15 @@ export default function CafeKitchenPage() {
     }
   }
 
-  const active = orders.filter((o) => o.status !== "done").sort((a, b) => a.seq - b.seq)
-  const doneToday = orders.filter((o) => o.status === "done").length
+  // 只算马来西亚「今天」的单（created 是 UTC 字串，不能直接 slice）
+  const dayKey = (v: string) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" })
+      .format(new Date(String(v).replace(" ", "T")))
+  const today = dayKey(new Date().toISOString())
+  const todays = orders.filter((o) => o.created && dayKey(o.created) === today)
+  const active = todays.filter((o) => o.status !== "done").sort((a, b) => a.seq - b.seq)
+  const completed = todays.filter((o) => o.status === "done").sort((a, b) => b.seq - a.seq)
+  const revenue = todays.reduce((a, o) => a + Number(o.total || 0), 0)
 
   return (
     <div className="min-h-screen bg-neutral-50 px-4 py-4">
@@ -71,13 +78,26 @@ export default function CafeKitchenPage() {
         <div className="flex items-end justify-between">
           <div>
             <div className="text-[18px] font-semibold text-neutral-900">{t("咖啡馆厨房")}</div>
-            <div className="mt-0.5 text-[12px] text-neutral-500">
-              {active.length} {t("单在做")} · {doneToday} {t("单完成")} · {t("每 5 秒自动刷新")}
-            </div>
+            <div className="mt-0.5 text-[12px] text-neutral-500">{t("每 5 秒自动刷新")}</div>
           </div>
           <button type="button" onClick={load} className="rounded-full bg-white px-4 py-1.5 text-[12.5px] text-neutral-700 ring-1 ring-neutral-200">
             {t("刷新")}
           </button>
+        </div>
+
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-neutral-200/70">
+            <div className="text-[11px] text-neutral-500">{t("今日订单")}</div>
+            <div className="mt-0.5 text-[20px] font-bold tabular-nums text-neutral-900">{todays.length}</div>
+          </div>
+          <div className="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-neutral-200/70">
+            <div className="text-[11px] text-neutral-500">{t("今日营业额")}</div>
+            <div className="mt-0.5 text-[20px] font-bold tabular-nums text-neutral-900">RM {revenue.toFixed(2)}</div>
+          </div>
+          <div className="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-neutral-200/70">
+            <div className="text-[11px] text-neutral-500">{t("已完成")}</div>
+            <div className="mt-0.5 text-[20px] font-bold tabular-nums text-neutral-900">{completed.length}</div>
+          </div>
         </div>
 
         {err && <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[12.5px] text-red-600">{err}</div>}
@@ -129,7 +149,7 @@ export default function CafeKitchenPage() {
                   </div>
                   {o.note && <div className="mt-2 rounded-lg bg-amber-50 px-2 py-1.5 text-[12.5px] text-amber-800">{o.note}</div>}
                   <div className="mt-2 text-[12px] text-neutral-400 tabular-nums">
-                    RM {Number(o.total).toFixed(2)} · {(o.created || "").slice(11, 16)}
+                    RM {Number(o.total).toFixed(2)} · {new Date(String(o.created).replace(" ", "T")).toLocaleTimeString("en-GB", { timeZone: "Asia/Kuala_Lumpur", hour: "2-digit", minute: "2-digit" })}
                   </div>
                   {nx && (
                     <button
@@ -144,6 +164,24 @@ export default function CafeKitchenPage() {
                 </div>
               )
             })}
+          </div>
+        )}
+
+        {completed.length > 0 && (
+          <div className="mt-6">
+            <div className="text-[12px] font-semibold uppercase tracking-wide text-neutral-400">{t("今日已完成")}</div>
+            <div className="mt-1.5 divide-y divide-neutral-100 rounded-2xl bg-white px-4 ring-1 ring-neutral-200/70">
+              {completed.map((o) => (
+                <div key={o.id} className="flex items-center gap-3 py-2.5">
+                  <span className="w-12 text-[13px] font-semibold tabular-nums text-neutral-400">#{String(o.seq).padStart(3, "0")}</span>
+                  {o.table && <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[11.5px] text-neutral-600">{t("桌")} {o.table}</span>}
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-neutral-700">
+                    {o.items.map((l) => `${l.name}×${l.qty}`).join("、")}
+                  </span>
+                  <span className="text-[13px] tabular-nums text-neutral-900">RM {Number(o.total).toFixed(2)}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
