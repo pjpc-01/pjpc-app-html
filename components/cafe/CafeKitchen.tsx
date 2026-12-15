@@ -26,8 +26,11 @@ export default function CafeKitchen() {
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState("")
   const [busy, setBusy] = useState("")
+  const [refreshing, setRefreshing] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState("")
 
-  const load = async () => {
+  const load = async (manual = false) => {
+    if (manual) setRefreshing(true)
     try {
       const r = await fetch("/api/cafe/orders", { cache: "no-store" })
       const d = await r.json().catch(() => ({}))
@@ -38,6 +41,8 @@ export default function CafeKitchen() {
       setErr(t("加载失败"))
     } finally {
       setLoading(false)
+      setUpdatedAt(new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Kuala_Lumpur" }))
+      if (manual) setRefreshing(false)
     }
   }
 
@@ -78,10 +83,17 @@ export default function CafeKitchen() {
         <div className="flex items-end justify-between">
           <div>
             <div className="text-[18px] font-semibold text-neutral-900">{t("咖啡馆厨房")}</div>
-            <div className="mt-0.5 text-[12px] text-neutral-500">{t("每 5 秒自动刷新")}</div>
+            <div className="mt-0.5 text-[12px] text-neutral-500">
+              {t("每 5 秒自动刷新")}{updatedAt ? ` · ${t("上次")} ${updatedAt}` : ""}
+            </div>
           </div>
-          <button type="button" onClick={load} className="rounded-full bg-white px-4 py-1.5 text-[12.5px] text-neutral-700 ring-1 ring-neutral-200">
-            {t("刷新")}
+          <button
+            type="button"
+            onClick={() => load(true)}
+            disabled={refreshing}
+            className="rounded-full bg-white px-4 py-1.5 text-[12.5px] text-neutral-700 ring-1 ring-neutral-200 disabled:opacity-60"
+          >
+            {refreshing ? t("刷新中...") : t("刷新")}
           </button>
         </div>
 

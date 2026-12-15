@@ -4548,6 +4548,8 @@ export const ZH_TO_EN: Record<string, string> = {
   "咖啡馆菜单": "Cafe menu",
   "还没有菜，上面加一个": "No items yet — add one above",
   "桌": "Table",
+  "刷新中...": "Refreshing...",
+  "上次": "updated",
   "说明（口味 / 配料，可不填）": "Options / ingredients (optional)",
   "厨房看单、菜单加菜，都在这一页": "Kitchen orders and the menu are both on this page",
   "今日订单": "Orders today",
