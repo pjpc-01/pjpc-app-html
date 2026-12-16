@@ -317,6 +317,52 @@ export default function CafeKitchen() {
                       {o.customer && <span className="text-[13px] text-neutral-600">{o.customer}</span>}
                     </div>
                   )}
+                  {/* 收款挪到桌号下面 + 按钮加大到 44px 高，手机上别滑到卡底才按得到（2026-12-16） */}
+                  <div className="mt-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={"text-[13px] font-semibold " + (o.paid ? "text-emerald-600" : "text-rose-600")}>
+                        {o.paid ? `${t("已收")} · ${t(PAY_LABEL[o.payment_method || ""] || "")}` : t("未收款")}
+                      </span>
+                      {o.paid && (
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setReceipt(o)}
+                            className="rounded-lg px-2.5 py-2 text-[12.5px] text-neutral-500 underline underline-offset-2"
+                          >
+                            {t("收据")}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy === o.id}
+                            onClick={() => unpay(o)}
+                            className="rounded-lg px-2.5 py-2 text-[12.5px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
+                          >
+                            {t("取消收款")}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-3 gap-2">
+                      {PAY.map((pm) => {
+                        const on = !!o.paid && o.payment_method === pm.key
+                        return (
+                          <button
+                            key={pm.key}
+                            type="button"
+                            disabled={busy === o.id}
+                            onClick={() => pay(o, pm.key)}
+                            className={
+                              "h-11 rounded-xl text-[14px] font-medium ring-1 disabled:opacity-60 " +
+                              (on ? "bg-emerald-600 text-white ring-emerald-600" : "bg-white text-neutral-700 ring-neutral-200 active:bg-neutral-100")
+                            }
+                          >
+                            {t(pm.label)}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
                   <div className="mt-2 divide-y divide-neutral-100">
                     {o.items.map((l, i) => (
                       <div key={i} className="flex items-center justify-between py-1.5 text-[14px]">
@@ -337,47 +383,6 @@ export default function CafeKitchen() {
                     >
                       {t("详情")}
                     </button>
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                    <span className={"mr-0.5 text-[11.5px] " + (o.paid ? "text-emerald-600" : "text-rose-600")}>
-                      {o.paid ? t("已收") : t("未收款")}
-                    </span>
-                    {PAY.map((pm) => {
-                      const on = !!o.paid && o.payment_method === pm.key
-                      return (
-                        <button
-                          key={pm.key}
-                          type="button"
-                          disabled={busy === o.id}
-                          onClick={() => pay(o, pm.key)}
-                          className={
-                            "h-8 rounded-full px-3 text-[12px] font-medium ring-1 disabled:opacity-60 " +
-                            (on ? "bg-emerald-600 text-white ring-emerald-600" : "bg-white text-neutral-600 ring-neutral-200 active:bg-neutral-100")
-                          }
-                        >
-                          {t(pm.label)}
-                        </button>
-                      )
-                    })}
-                    {o.paid && (
-                      <button
-                        type="button"
-                        onClick={() => setReceipt(o)}
-                        className="ml-auto rounded-full px-2 py-1 text-[11.5px] text-neutral-500 underline underline-offset-2"
-                      >
-                        {t("收据")}
-                      </button>
-                    )}
-                    {o.paid && (
-                      <button
-                        type="button"
-                        disabled={busy === o.id}
-                        onClick={() => unpay(o)}
-                        className="rounded-full px-2 py-1 text-[11.5px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
-                      >
-                        {t("取消收款")}
-                      </button>
-                    )}
                   </div>
                   {nx && (
                     <button
@@ -424,7 +429,7 @@ export default function CafeKitchen() {
                   <button
                     type="button"
                     onClick={() => setDetailId(o.id)}
-                    className="shrink-0 text-[11.5px] text-neutral-500 underline underline-offset-2"
+                    className="shrink-0 rounded-lg px-1.5 py-1.5 text-[12px] text-neutral-500 underline underline-offset-2"
                   >
                     {t("详情")}
                   </button>
@@ -433,7 +438,7 @@ export default function CafeKitchen() {
                       type="button"
                       disabled={busy === o.id}
                       onClick={() => unpay(o)}
-                      className="shrink-0 text-[11.5px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
+                      className="shrink-0 rounded-lg px-1.5 py-1.5 text-[12px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
                     >
                       {t("取消收款")}
                     </button>
@@ -442,7 +447,7 @@ export default function CafeKitchen() {
                     <button
                       type="button"
                       onClick={() => setReceipt(o)}
-                      className="shrink-0 text-[11.5px] text-neutral-500 underline underline-offset-2"
+                      className="shrink-0 rounded-lg px-1.5 py-1.5 text-[12px] text-neutral-500 underline underline-offset-2"
                     >
                       {t("收据")}
                     </button>

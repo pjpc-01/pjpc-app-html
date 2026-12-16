@@ -109,35 +109,37 @@ export default function CafeOrderDetail({
           </div>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center gap-1.5">
-          <span className={"mr-0.5 text-[12px] " + (order.paid ? "text-emerald-600" : "text-rose-600")}>
+        <div className="mt-4">
+          <span className={"text-[12.5px] " + (order.paid ? "text-emerald-600" : "text-rose-600")}>
             {order.paid ? t("已收") : t("未收款")}
           </span>
-          {CAFE_PAY.map((pm) => {
-            const on = !!order.paid && order.payment_method === pm.key
-            return (
-              <button
-                key={pm.key}
-                type="button"
-                disabled={busy}
-                onClick={() => onPay(pm.key)}
-                className={
-                  "h-9 rounded-full px-4 text-[12.5px] font-medium ring-1 disabled:opacity-60 " +
-                  (on ? "bg-emerald-600 text-white ring-emerald-600" : "bg-white text-neutral-600 ring-neutral-200 active:bg-neutral-100")
-                }
-              >
-                {t(pm.label)}
-              </button>
-            )
-          })}
+          <div className="mt-1.5 grid grid-cols-3 gap-2">
+            {CAFE_PAY.map((pm) => {
+              const on = !!order.paid && order.payment_method === pm.key
+              return (
+                <button
+                  key={pm.key}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onPay(pm.key)}
+                  className={
+                    "h-11 rounded-xl text-[14px] font-medium ring-1 disabled:opacity-60 " +
+                    (on ? "bg-emerald-600 text-white ring-emerald-600" : "bg-white text-neutral-700 ring-neutral-200 active:bg-neutral-100")
+                  }
+                >
+                  {t(pm.label)}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         {order.paid && (
-          <div className="mt-2 flex items-center gap-3">
+          <div className="mt-2 flex items-center gap-2">
             <button
               type="button"
               onClick={onReceipt}
-              className="text-[12.5px] text-neutral-500 underline underline-offset-2"
+              className="rounded-lg px-2.5 py-2 text-[13px] text-neutral-500 underline underline-offset-2"
             >
               {t("收据")}
             </button>
@@ -145,7 +147,7 @@ export default function CafeOrderDetail({
               type="button"
               disabled={busy}
               onClick={onUnpay}
-              className="text-[12.5px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
+              className="rounded-lg px-2.5 py-2 text-[13px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
             >
               {t("取消收款")}
             </button>
