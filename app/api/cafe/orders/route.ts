@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { pbFetch, pbList, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { pbEsc } from '@/lib/pb-filter'
+import { cafeOptions } from '@/lib/cafe-options'
 
 /**
  * 学生咖啡馆订单（2026-12-15 建；同日晚加：按天重编号 / 并发不撞号 / 限速 / 删除）
@@ -62,13 +63,23 @@ export async function POST(request: NextRequest) {
   try {
     const menu = await pbList<any>('cafe_menu', 'perPage=200')
     const byId = new Map<string, any>(menu.map((m) => [String(m.id), m]))
-    const lines: { id: string; name: string; price: number; qty: number }[] = []
+    const lines: { id: string; name: string; price: number; qty: number; option?: string }[] = []
     for (const it of rawItems.slice(0, 30)) {
       const m = byId.get(String(it?.id || ''))
       const qty = Math.floor(Number(it?.qty || 0))
       if (!m || !m.available) continue
       if (!Number.isFinite(qty) || qty <= 0 || qty > 30) continue
-      lines.push({ id: m.id, name: m.name, price: Number(m.price || 0), qty })
+      // 有选项的菜（desc = "Cold / Warm / Hot"）必须带一个合法选项，名字里带上 (Cold) 方便厨房看
+      const opts = cafeOptions(m.desc)
+      const opt = String(it?.option || '').trim()
+      if (opts.length && !opts.includes(opt)) continue
+      lines.push({
+        id: m.id,
+        name: opt ? `${m.name} (${opt})` : m.name,
+        price: Number(m.price || 0),
+        qty,
+        ...(opt ? { option: opt } : {}),
+      })
     }
     if (!lines.length) return NextResponse.json({ success: false, error: '选的物品已经不卖了' }, { status: 400 })
     const total = lines.reduce((a, l) => a + l.price * l.qty, 0)
