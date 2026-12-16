@@ -154,6 +154,9 @@ export default function CafeKitchen() {
   }
 
   const pay = async (o: Order, method: string) => {
+    if (o.paid && o.payment_method === method) return
+    // 第一次收款要先确认，防手滑点错（已收过改方式不用再确认）
+    if (!o.paid && !window.confirm(`${t("确定收款")} RM ${Number(o.total).toFixed(2)} · ${t(PAY_LABEL[method] || method)}？`)) return
     setBusy(o.id)
     try {
       await fetch("/api/cafe/orders", {
@@ -167,8 +170,26 @@ export default function CafeKitchen() {
     }
   }
 
+  const unpay = async (o: Order) => {
+    if (!window.confirm(`${t("取消收款")} #${codeOf(o)}？`)) return
+    setBusy(o.id)
+    try {
+      await fetch("/api/cafe/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: o.id, paid: false }),
+      })
+      await load()
+    } finally {
+      setBusy("")
+    }
+  }
+
   const remove = async (o: Order) => {
-    if (!window.confirm(`${t("删掉这单")} #${codeOf(o)}？`)) return
+    const msg = o.paid
+      ? `${t("已收")} RM ${Number(o.total).toFixed(2)} · ${t("确定删掉")} #${codeOf(o)}？`
+      : `${t("删掉这单")} #${codeOf(o)}？`
+    if (!window.confirm(msg)) return
     setBusy(o.id)
     try {
       await fetch(`/api/cafe/orders?id=${encodeURIComponent(o.id)}`, { method: "DELETE" })
@@ -335,6 +356,16 @@ export default function CafeKitchen() {
                         {t("收据")}
                       </button>
                     )}
+                    {o.paid && (
+                      <button
+                        type="button"
+                        disabled={busy === o.id}
+                        onClick={() => unpay(o)}
+                        className="rounded-full px-2 py-1 text-[11.5px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
+                      >
+                        {t("取消收款")}
+                      </button>
+                    )}
                   </div>
                   {nx && (
                     <button
@@ -378,6 +409,16 @@ export default function CafeKitchen() {
                     {o.paid ? t(PAY_LABEL[o.payment_method || ""] || "已收") : t("未收款")}
                   </span>
                   <span className="text-[13px] tabular-nums text-neutral-900">RM {Number(o.total).toFixed(2)}</span>
+                  {o.paid && (
+                    <button
+                      type="button"
+                      disabled={busy === o.id}
+                      onClick={() => unpay(o)}
+                      className="shrink-0 text-[11.5px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
+                    >
+                      {t("取消收款")}
+                    </button>
+                  )}
                   {o.paid && (
                     <button
                       type="button"
