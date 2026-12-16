@@ -21,6 +21,17 @@ touch "$LOCK"
 systemctl --user stop pjpc-watchdog.timer pjpc-watchdog.service >/dev/null 2>&1 || true
 
 systemctl --user stop pjpc-nextjs
+# 2026-12-16：旧 next-server 偶发不理 SIGTERM，服务卡在 deactivating → 等 10 秒还不走就强杀
+for i in 1 2 3 4 5; do
+  st=$(systemctl --user is-active pjpc-nextjs)
+  case "$st" in inactive|failed) break;; esac
+  sleep 2
+done
+st=$(systemctl --user is-active pjpc-nextjs)
+case "$st" in
+  inactive|failed) ;;
+  *) echo "stop 卡在 $st，强杀旧 next-server"; systemctl --user kill -s SIGKILL pjpc-nextjs >/dev/null 2>&1 || pkill -9 -f "next-server" || true; sleep 1;;
+esac
 rm -rf .next.bak
 [ -d .next ] && mv .next .next.bak
 
@@ -40,6 +51,13 @@ else
 fi
 
 systemctl --user start pjpc-nextjs
-sleep 6
-curl -s -o /dev/null -w "login %{http_code}\n" http://127.0.0.1:3001/login
+# 起服务后轮询到 200（最多约 24 秒），别停一次 sleep 6 就报 000
+code=000
+for i in 1 2 3 4 5 6; do
+  sleep 4
+  code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3001/login)
+  [ "$code" = "200" ] && break
+done
+echo "login $code"
+[ "$code" = "200" ] || exit 1
 exit $ec

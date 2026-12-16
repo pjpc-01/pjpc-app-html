@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useLanguage } from "@/contexts/language-context"
 import CafeReceipt from "./CafeReceipt"
+import CafeOrderDetail from "./CafeOrderDetail"
 import { CAFE_PAY as PAY, CAFE_PAY_LABEL as PAY_LABEL } from "./cafe-pay"
 
 /**
@@ -38,6 +39,7 @@ export default function CafeKitchen() {
   const [updatedAt, setUpdatedAt] = useState("")
   const [sound, setSound] = useState(false)
   const [receipt, setReceipt] = useState<Order | null>(null)
+  const [detailId, setDetailId] = useState<string | null>(null)
   const seen = useRef<Set<string>>(new Set())
   const firstLoad = useRef(true)
   const audio = useRef<AudioContext | null>(null)
@@ -216,6 +218,7 @@ export default function CafeKitchen() {
   // 营业额只算已收款的单；没收的另列
   const revenue = todays.filter((o) => o.paid).reduce((a, o) => a + Number(o.total || 0), 0)
   const unpaidTotal = todays.filter((o) => !o.paid).reduce((a, o) => a + Number(o.total || 0), 0)
+  const detailOrder = detailId ? orders.find((o) => o.id === detailId) || null : null
 
   return (
     <div className="w-full">
@@ -323,8 +326,17 @@ export default function CafeKitchen() {
                     ))}
                   </div>
                   {o.note && <div className="mt-2 rounded-lg bg-amber-50 px-2 py-1.5 text-[12.5px] text-amber-800">{o.note}</div>}
-                  <div className="mt-2 text-[12px] text-neutral-400 tabular-nums">
-                    RM {Number(o.total).toFixed(2)} · {new Date(String(o.created).replace(" ", "T")).toLocaleTimeString("en-GB", { timeZone: "Asia/Kuala_Lumpur", hour: "2-digit", minute: "2-digit" })}
+                  <div className="mt-2 flex items-center justify-between gap-2 text-[12px] text-neutral-400 tabular-nums">
+                    <span>
+                      RM {Number(o.total).toFixed(2)} · {new Date(String(o.created).replace(" ", "T")).toLocaleTimeString("en-GB", { timeZone: "Asia/Kuala_Lumpur", hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDetailId(o.id)}
+                      className="shrink-0 text-[11.5px] text-neutral-500 underline underline-offset-2"
+                    >
+                      {t("详情")}
+                    </button>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
                     <span className={"mr-0.5 text-[11.5px] " + (o.paid ? "text-emerald-600" : "text-rose-600")}>
@@ -409,6 +421,13 @@ export default function CafeKitchen() {
                     {o.paid ? t(PAY_LABEL[o.payment_method || ""] || "已收") : t("未收款")}
                   </span>
                   <span className="text-[13px] tabular-nums text-neutral-900">RM {Number(o.total).toFixed(2)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDetailId(o.id)}
+                    className="shrink-0 text-[11.5px] text-neutral-500 underline underline-offset-2"
+                  >
+                    {t("详情")}
+                  </button>
                   {o.paid && (
                     <button
                       type="button"
@@ -434,6 +453,17 @@ export default function CafeKitchen() {
           </div>
         )}
       </div>
+      {detailOrder && (
+        <CafeOrderDetail
+          order={detailOrder}
+          statusLabel={t(STATUS_LABEL[detailOrder.status] || detailOrder.status)}
+          busy={busy === detailOrder.id}
+          onClose={() => setDetailId(null)}
+          onPay={(m) => pay(detailOrder, m)}
+          onUnpay={() => unpay(detailOrder)}
+          onReceipt={() => setReceipt(detailOrder)}
+        />
+      )}
       {receipt && <CafeReceipt order={receipt} onClose={() => setReceipt(null)} />}
     </div>
   )
