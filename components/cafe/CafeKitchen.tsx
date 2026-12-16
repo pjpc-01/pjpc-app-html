@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useLanguage } from "@/contexts/language-context"
+import CafeReceipt from "./CafeReceipt"
+import { CAFE_PAY as PAY, CAFE_PAY_LABEL as PAY_LABEL } from "./cafe-pay"
 
 /**
  * 咖啡馆厨房屏（2026-12-15 建）—— 需要登录（学生/老师/管理员都行）。
@@ -24,13 +26,7 @@ const NEXT: Record<string, { to: string; label: string }> = {
   ready: { to: "done", label: "拿走" },
 }
 const STATUS_LABEL: Record<string, string> = { new: "新单", making: "制作中", ready: "好了", done: "完成" }
-// 收款方式（2026-12-16）：店里只收现金 / TNG / 银行转账
-const PAY: { key: string; label: string }[] = [
-  { key: "cash", label: "现金" },
-  { key: "tng", label: "TNG" },
-  { key: "bank", label: "转账" },
-]
-const PAY_LABEL: Record<string, string> = { cash: "现金", tng: "TNG", bank: "转账" }
+// 收款方式（2026-12-16）在 ./cafe-pay，收据组件也用同一份
 
 export default function CafeKitchen() {
   const { t } = useLanguage()
@@ -41,6 +37,7 @@ export default function CafeKitchen() {
   const [refreshing, setRefreshing] = useState(false)
   const [updatedAt, setUpdatedAt] = useState("")
   const [sound, setSound] = useState(false)
+  const [receipt, setReceipt] = useState<Order | null>(null)
   const seen = useRef<Set<string>>(new Set())
   const firstLoad = useRef(true)
   const audio = useRef<AudioContext | null>(null)
@@ -329,6 +326,15 @@ export default function CafeKitchen() {
                         </button>
                       )
                     })}
+                    {o.paid && (
+                      <button
+                        type="button"
+                        onClick={() => setReceipt(o)}
+                        className="ml-auto rounded-full px-2 py-1 text-[11.5px] text-neutral-500 underline underline-offset-2"
+                      >
+                        {t("收据")}
+                      </button>
+                    )}
                   </div>
                   {nx && (
                     <button
@@ -372,12 +378,22 @@ export default function CafeKitchen() {
                     {o.paid ? t(PAY_LABEL[o.payment_method || ""] || "已收") : t("未收款")}
                   </span>
                   <span className="text-[13px] tabular-nums text-neutral-900">RM {Number(o.total).toFixed(2)}</span>
+                  {o.paid && (
+                    <button
+                      type="button"
+                      onClick={() => setReceipt(o)}
+                      className="shrink-0 text-[11.5px] text-neutral-500 underline underline-offset-2"
+                    >
+                      {t("收据")}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
           </div>
         )}
       </div>
+      {receipt && <CafeReceipt order={receipt} onClose={() => setReceipt(null)} />}
     </div>
   )
 }

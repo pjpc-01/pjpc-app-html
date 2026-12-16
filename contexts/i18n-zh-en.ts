@@ -4564,6 +4564,8 @@ export const ZH_TO_EN: Record<string, string> = {
   "说明（口味 / 配料，可不填）": "Options / ingredients (optional)",
   "厨房看单、菜单加菜，都在这一页": "Kitchen orders and the menu are both on this page",
   "今日订单": "Orders today",
+  "订单号": "Order No.",
+  "谢谢光临": "Thank you!",
   "今日营业额": "Revenue today",
   "现金": "Cash",
   "转账": "Transfer",
