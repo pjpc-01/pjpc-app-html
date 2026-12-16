@@ -88,7 +88,10 @@ export default function CafeOrderPage() {
       <div className="mx-auto flex min-h-screen w-full max-w-md flex-col items-center justify-center px-5 py-10 text-center" style={{ background: "#fffaf3" }}>
         <div className="text-[13px] text-neutral-500">{t("已经收到你的订单")}</div>
         <div className="mt-2 text-[52px] font-bold leading-none tabular-nums text-neutral-900">{done.code}</div>
-        <div className="mt-3 text-[13px] text-neutral-500">{t("拿着这个号码，等一下叫号")}</div>
+        <div className="mt-3 rounded-full bg-neutral-900 px-4 py-1.5 text-[13.5px] font-semibold text-white tabular-nums">
+          {t("去柜台付款")} RM {done.total.toFixed(2)}
+        </div>
+        <div className="mt-2 text-[12.5px] text-neutral-500">{t("现金 / TNG / 转账都可以，付了等叫号")}</div>
         <div className="mt-6 w-full rounded-2xl bg-white p-4 text-left ring-1 ring-neutral-200/70">
           {done.lines.map((l) => (
             <div key={l.name} className="flex items-center justify-between py-1 text-[13.5px]">

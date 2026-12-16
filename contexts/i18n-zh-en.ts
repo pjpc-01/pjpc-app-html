@@ -4564,6 +4564,8 @@ export const ZH_TO_EN: Record<string, string> = {
   "说明（口味 / 配料，可不填）": "Options / ingredients (optional)",
   "厨房看单、菜单加菜，都在这一页": "Kitchen orders and the menu are both on this page",
   "今日订单": "Orders today",
+  "去柜台付款": "Pay at the counter",
+  "现金 / TNG / 转账都可以，付了等叫号": "Cash / TNG / bank transfer — pay at the counter, then wait to be called",
   "确定收款": "Confirm payment",
   "取消收款": "Cancel payment",
   "确定删掉": "Delete",
