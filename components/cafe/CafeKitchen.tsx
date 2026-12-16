@@ -9,11 +9,13 @@ import { useLanguage } from "@/contexts/language-context"
  *
  * 2026-12-15 晚补：跨天没做完的单照样显示（带日期）、新单提示音、屏幕常亮、
  * 切回页面立刻刷新、单子可以删掉。
+ * 2026-12-16：每单记收款方式（现金 / TNG / 转账），营业额只算已收款的单。
  */
 type Line = { name: string; price: number; qty: number }
 type Order = {
   id: string; seq: number; code?: string; day?: string; table?: string; customer?: string
   items: Line[]; total: number; note?: string; status: string; created: string
+  paid?: boolean; payment_method?: string; paid_at?: string
 }
 
 const NEXT: Record<string, { to: string; label: string }> = {
@@ -22,6 +24,13 @@ const NEXT: Record<string, { to: string; label: string }> = {
   ready: { to: "done", label: "拿走" },
 }
 const STATUS_LABEL: Record<string, string> = { new: "新单", making: "制作中", ready: "好了", done: "完成" }
+// 收款方式（2026-12-16）：店里只收现金 / TNG / 银行转账
+const PAY: { key: string; label: string }[] = [
+  { key: "cash", label: "现金" },
+  { key: "tng", label: "TNG" },
+  { key: "bank", label: "转账" },
+]
+const PAY_LABEL: Record<string, string> = { cash: "现金", tng: "TNG", bank: "转账" }
 
 export default function CafeKitchen() {
   const { t } = useLanguage()
@@ -147,6 +156,20 @@ export default function CafeKitchen() {
     }
   }
 
+  const pay = async (o: Order, method: string) => {
+    setBusy(o.id)
+    try {
+      await fetch("/api/cafe/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: o.id, paid: true, payment_method: method }),
+      })
+      await load()
+    } finally {
+      setBusy("")
+    }
+  }
+
   const remove = async (o: Order) => {
     if (!window.confirm(`${t("删掉这单")} #${codeOf(o)}？`)) return
     setBusy(o.id)
@@ -172,7 +195,9 @@ export default function CafeKitchen() {
     .filter((o) => o.status !== "done")
     .sort((a, b) => (String(a.created) < String(b.created) ? -1 : 1))
   const completed = todays.filter((o) => o.status === "done").sort((a, b) => (String(a.created) > String(b.created) ? -1 : 1))
-  const revenue = todays.reduce((a, o) => a + Number(o.total || 0), 0)
+  // 营业额只算已收款的单；没收的另列
+  const revenue = todays.filter((o) => o.paid).reduce((a, o) => a + Number(o.total || 0), 0)
+  const unpaidTotal = todays.filter((o) => !o.paid).reduce((a, o) => a + Number(o.total || 0), 0)
 
   return (
     <div className="w-full">
@@ -212,8 +237,11 @@ export default function CafeKitchen() {
             <div className="mt-0.5 text-[20px] font-bold tabular-nums text-neutral-900">{todays.length}</div>
           </div>
           <div className="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-neutral-200/70">
-            <div className="text-[11px] text-neutral-500">{t("今日营业额")}</div>
+            <div className="text-[11px] text-neutral-500">{t("今日已收")}</div>
             <div className="mt-0.5 text-[20px] font-bold tabular-nums text-neutral-900">RM {revenue.toFixed(2)}</div>
+            {unpaidTotal > 0 && (
+              <div className="text-[11px] font-medium tabular-nums text-rose-600">{t("未收")} RM {unpaidTotal.toFixed(2)}</div>
+            )}
           </div>
           <div className="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-neutral-200/70">
             <div className="text-[11px] text-neutral-500">{t("已完成")}</div>
@@ -280,6 +308,28 @@ export default function CafeKitchen() {
                   <div className="mt-2 text-[12px] text-neutral-400 tabular-nums">
                     RM {Number(o.total).toFixed(2)} · {new Date(String(o.created).replace(" ", "T")).toLocaleTimeString("en-GB", { timeZone: "Asia/Kuala_Lumpur", hour: "2-digit", minute: "2-digit" })}
                   </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    <span className={"mr-0.5 text-[11.5px] " + (o.paid ? "text-emerald-600" : "text-rose-600")}>
+                      {o.paid ? t("已收") : t("未收款")}
+                    </span>
+                    {PAY.map((pm) => {
+                      const on = !!o.paid && o.payment_method === pm.key
+                      return (
+                        <button
+                          key={pm.key}
+                          type="button"
+                          disabled={busy === o.id}
+                          onClick={() => pay(o, pm.key)}
+                          className={
+                            "h-8 rounded-full px-3 text-[12px] font-medium ring-1 disabled:opacity-60 " +
+                            (on ? "bg-emerald-600 text-white ring-emerald-600" : "bg-white text-neutral-600 ring-neutral-200 active:bg-neutral-100")
+                          }
+                        >
+                          {t(pm.label)}
+                        </button>
+                      )
+                    })}
+                  </div>
                   {nx && (
                     <button
                       type="button"
@@ -314,6 +364,12 @@ export default function CafeKitchen() {
                   {o.table && <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[11.5px] text-neutral-600">{t("桌")} {o.table}</span>}
                   <span className="min-w-0 flex-1 truncate text-[13px] text-neutral-700">
                     {o.items.map((l) => `${l.name}×${l.qty}`).join("、")}
+                  </span>
+                  <span className={
+                    "shrink-0 rounded px-1.5 py-0.5 text-[10.5px] " +
+                    (o.paid ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")
+                  }>
+                    {o.paid ? t(PAY_LABEL[o.payment_method || ""] || "已收") : t("未收款")}
                   </span>
                   <span className="text-[13px] tabular-nums text-neutral-900">RM {Number(o.total).toFixed(2)}</span>
                 </div>

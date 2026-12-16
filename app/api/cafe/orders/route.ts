@@ -13,6 +13,7 @@ import { pbEsc } from '@/lib/pb-filter'
  */
 const STAFF = ['admin', 'office_admin', 'teacher', 'student']
 const STATUSES = ['new', 'making', 'ready', 'done']
+const PAY_METHODS = ['cash', 'tng', 'bank']
 
 function klDay(d = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -117,10 +118,30 @@ export async function PATCH(request: NextRequest) {
   if ('error' in gate) return gate.error
   const b = await request.json().catch(() => ({}))
   const id = String(b.id || '')
-  const status = String(b.status || '')
-  if (!id || !STATUSES.includes(status)) return NextResponse.json({ success: false, error: '参数不对' }, { status: 400 })
+  if (!id) return NextResponse.json({ success: false, error: '参数不对' }, { status: 400 })
+  const data: Record<string, any> = {}
+  if (b.status !== undefined) {
+    const status = String(b.status || '')
+    if (!STATUSES.includes(status)) return NextResponse.json({ success: false, error: '参数不对' }, { status: 400 })
+    data.status = status
+  }
+  // 收款（2026-12-16 老板要的）：记下已付 + 付款方式（现金 / TNG / 银行转账）
+  if (b.paid !== undefined) {
+    if (b.paid) {
+      const m = String(b.payment_method || '').trim()
+      if (!PAY_METHODS.includes(m)) return NextResponse.json({ success: false, error: '要选付款方式' }, { status: 400 })
+      data.paid = true
+      data.payment_method = m
+      data.paid_at = new Date().toISOString().replace('T', ' ').replace('Z', '') + 'Z'
+    } else {
+      data.paid = false
+      data.payment_method = ''
+      data.paid_at = ''
+    }
+  }
+  if (Object.keys(data).length === 0) return NextResponse.json({ success: false, error: '参数不对' }, { status: 400 })
   try {
-    const rec = await pbFetch(`/api/collections/cafe_orders/records/${id}`, { method: 'PATCH', body: { status } })
+    const rec = await pbFetch(`/api/collections/cafe_orders/records/${id}`, { method: 'PATCH', body: data })
     return NextResponse.json({ success: true, order: rec })
   } catch (e: any) {
     return NextResponse.json({ success: false, error: String(e?.message || e) }, { status: 400 })
