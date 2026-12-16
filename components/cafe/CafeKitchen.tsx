@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/language-context"
 import CafeReceipt from "./CafeReceipt"
 import CafeOrderDetail from "./CafeOrderDetail"
 import { CAFE_PAY as PAY, CAFE_PAY_LABEL as PAY_LABEL } from "./cafe-pay"
+import { CAFE_FROZEN } from "@/lib/cafe-config"
 
 /**
  * 咖啡馆厨房屏（2026-12-15 建）—— 需要登录（学生/老师/管理员都行）。
@@ -270,6 +271,12 @@ export default function CafeKitchen() {
           </div>
         </div>
 
+        {CAFE_FROZEN && (
+          <div className="mt-3 rounded-xl bg-neutral-200/70 px-3 py-2 text-[12.5px] text-neutral-600">
+            {t("今天已结束，数据已定格（只能看）")}
+          </div>
+        )}
+
         {err && <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[12.5px] text-red-600">{err}</div>}
 
         {loading ? (
@@ -332,17 +339,20 @@ export default function CafeKitchen() {
                           >
                             {t("收据")}
                           </button>
-                          <button
-                            type="button"
-                            disabled={busy === o.id}
-                            onClick={() => unpay(o)}
-                            className="rounded-lg px-2.5 py-2 text-[12.5px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
-                          >
-                            {t("取消收款")}
-                          </button>
+                          {!CAFE_FROZEN && (
+                            <button
+                              type="button"
+                              disabled={busy === o.id}
+                              onClick={() => unpay(o)}
+                              className="rounded-lg px-2.5 py-2 text-[12.5px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
+                            >
+                              {t("取消收款")}
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
+                    {!CAFE_FROZEN && (
                     <div className="mt-1.5 grid grid-cols-3 gap-2">
                       {PAY.map((pm) => {
                         const on = !!o.paid && o.payment_method === pm.key
@@ -362,6 +372,7 @@ export default function CafeKitchen() {
                         )
                       })}
                     </div>
+                    )}
                   </div>
                   <div className="mt-2 divide-y divide-neutral-100">
                     {o.items.map((l, i) => (
@@ -384,7 +395,7 @@ export default function CafeKitchen() {
                       {t("详情")}
                     </button>
                   </div>
-                  {nx && (
+                  {!CAFE_FROZEN && nx && (
                     <button
                       type="button"
                       disabled={busy === o.id}
@@ -394,14 +405,16 @@ export default function CafeKitchen() {
                       {t(nx.label)}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    disabled={busy === o.id}
-                    onClick={() => remove(o)}
-                    className="mt-1.5 w-full rounded-full py-1.5 text-[12px] text-neutral-400"
-                  >
-                    {t("删掉这单")}
-                  </button>
+                  {!CAFE_FROZEN && (
+                    <button
+                      type="button"
+                      disabled={busy === o.id}
+                      onClick={() => remove(o)}
+                      className="mt-1.5 w-full rounded-full py-1.5 text-[12px] text-neutral-400"
+                    >
+                      {t("删掉这单")}
+                    </button>
+                  )}
                 </div>
               )
             })}
@@ -433,7 +446,7 @@ export default function CafeKitchen() {
                   >
                     {t("详情")}
                   </button>
-                  {o.paid && (
+                  {!CAFE_FROZEN && o.paid && (
                     <button
                       type="button"
                       disabled={busy === o.id}
@@ -467,6 +480,7 @@ export default function CafeKitchen() {
           onPay={(m) => pay(detailOrder, m)}
           onUnpay={() => unpay(detailOrder)}
           onReceipt={() => setReceipt(detailOrder)}
+          readOnly={CAFE_FROZEN}
         />
       )}
       {receipt && <CafeReceipt order={receipt} onClose={() => setReceipt(null)} />}

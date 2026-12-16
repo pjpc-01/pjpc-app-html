@@ -3,6 +3,7 @@ import { pbFetch, pbList, pbListAll } from '@/lib/pb-fetch'
 import { requireRoles } from '@/lib/api-auth'
 import { pbEsc } from '@/lib/pb-filter'
 import { cafeOptions } from '@/lib/cafe-options'
+import { CAFE_FROZEN } from '@/lib/cafe-config'
 
 /**
  * 学生咖啡馆订单（2026-12-15 建；同日晚加：按天重编号 / 并发不撞号 / 限速 / 删除）
@@ -50,6 +51,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (CAFE_FROZEN) return NextResponse.json({ success: false, error: '咖啡馆今天已经结束了' }, { status: 403 })
   const ip = request.headers.get('cf-connecting-ip') || (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown'
   const b = await request.json().catch(() => ({}))
   const rawItems: any[] = Array.isArray(b.items) ? b.items : []
@@ -125,6 +127,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  if (CAFE_FROZEN) return NextResponse.json({ success: false, error: '咖啡馆今天已经结束了，数据已定格' }, { status: 403 })
   const gate = await requireRoles(request, STAFF)
   if ('error' in gate) return gate.error
   const b = await request.json().catch(() => ({}))
@@ -160,6 +163,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  if (CAFE_FROZEN) return NextResponse.json({ success: false, error: '咖啡馆今天已经结束了，数据已定格' }, { status: 403 })
   const gate = await requireRoles(request, STAFF)
   if ('error' in gate) return gate.error
   const id = String(new URL(request.url).searchParams.get('id') || '')

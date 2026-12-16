@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { useLanguage } from "@/contexts/language-context"
 import { cafeOptions } from "@/lib/cafe-options"
+import { CAFE_FROZEN } from "@/lib/cafe-config"
 
 /**
  * 学生咖啡馆 · 扫码点单（2026-12-15 建）
@@ -100,6 +101,19 @@ export default function CafeOrderPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  if (CAFE_FROZEN) {
+    return (
+      <div
+        className="mx-auto flex min-h-screen w-full max-w-md flex-col items-center justify-center px-6 text-center"
+        style={{ background: "#fffaf3" }}
+      >
+        <div className="text-[20px] font-bold text-neutral-900">{t("Warm Little Home Café")}</div>
+        <div className="mt-5 text-[17px] font-semibold text-neutral-800">{t("今天已经结束营业")}</div>
+        <div className="mt-1 text-[13px] text-neutral-500">{t("谢谢光临！")}</div>
+      </div>
+    )
   }
 
   if (done) {

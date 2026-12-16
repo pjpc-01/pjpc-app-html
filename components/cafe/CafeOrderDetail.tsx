@@ -23,6 +23,7 @@ export default function CafeOrderDetail({
   onPay,
   onUnpay,
   onReceipt,
+  readOnly,
 }: {
   order: DetailOrder
   statusLabel: string
@@ -31,6 +32,7 @@ export default function CafeOrderDetail({
   onPay: (method: string) => void
   onUnpay: () => void
   onReceipt: () => void
+  readOnly?: boolean
 }) {
   const { t } = useLanguage()
 
@@ -113,6 +115,7 @@ export default function CafeOrderDetail({
           <span className={"text-[12.5px] " + (order.paid ? "text-emerald-600" : "text-rose-600")}>
             {order.paid ? t("已收") : t("未收款")}
           </span>
+          {!readOnly && (
           <div className="mt-1.5 grid grid-cols-3 gap-2">
             {CAFE_PAY.map((pm) => {
               const on = !!order.paid && order.payment_method === pm.key
@@ -132,6 +135,7 @@ export default function CafeOrderDetail({
               )
             })}
           </div>
+          )}
         </div>
 
         {order.paid && (
@@ -143,14 +147,16 @@ export default function CafeOrderDetail({
             >
               {t("收据")}
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onUnpay}
-              className="rounded-lg px-2.5 py-2 text-[13px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
-            >
-              {t("取消收款")}
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onUnpay}
+                className="rounded-lg px-2.5 py-2 text-[13px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
+              >
+                {t("取消收款")}
+              </button>
+            )}
           </div>
         )}
       </div>
