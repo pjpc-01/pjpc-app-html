@@ -59,6 +59,7 @@ export const CHILD_PERM: Record<string, string> = {
   '/teacher-workspace/students': 'education.workspace', '/teacher-workspace/courses': 'education.workspace',
   '/teacher-workspace/attendance': 'education.workspace', '/teacher-workspace/leave': 'education.workspace',
   '/teacher-workspace/claim': 'education.workspace',
+  '/teacher-workspace/cafe': 'education.workspace', '/teacher-workspace/roll-call': 'education.workspace',
   '/contribution-management': 'education.contribution',
   '/achievement-management': 'system.achievements',
   '/teacher-teaching-report': 'education.teaching_report',

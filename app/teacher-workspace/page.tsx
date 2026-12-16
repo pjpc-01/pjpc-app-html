@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   AlertCircle, BookOpen, CalendarCheck, ChevronRight, FileEdit, Megaphone,
-  MessageSquare, Users, Wallet, Clock, Trophy, BookMarked,
+  MessageSquare, Users, Wallet, Clock, Trophy, BookMarked, Coffee, UserCheck,
 } from "lucide-react"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
@@ -30,6 +30,8 @@ type Today = {
 }
 
 const QUICK = [
+  { href: "/teacher-workspace/roll-call", label: "点名", icon: UserCheck },
+  { href: "/teacher-workspace/cafe", label: "咖啡馆", icon: Coffee },
   { href: "/daily-logs", label: "每日日志", icon: FileEdit },
   { href: "/teacher-workspace/grades", label: "月测成绩", icon: Trophy },
   { href: "/homework", label: "作业", icon: BookOpen },

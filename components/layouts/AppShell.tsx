@@ -328,6 +328,8 @@ const ROLE_CONFIGS: Record<string, RoleConfig> = {
           { label: "我的考勤与积分", href: "/teacher-workspace/attendance", icon: UserCheck },
           { label: "请假", href: "/teacher-workspace/leave", icon: CalendarCheck },
           { label: "报销单", href: "/teacher-workspace/claim", icon: Wallet },
+          { label: "点名", href: "/teacher-workspace/roll-call", icon: UserCheck },
+          { label: "咖啡馆", href: "/teacher-workspace/cafe", icon: Coffee },
         ],
       },
       {

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import {
   Home, Users, FileEdit, Trophy, X, LogOut, Bell, ChevronRight, Settings,
-  CalendarCheck, Megaphone, MessageSquare, Wallet, BookOpen,
+  CalendarCheck, Megaphone, MessageSquare, Wallet, BookOpen, Coffee, UserCheck,
 } from "lucide-react"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
@@ -28,6 +28,8 @@ const TABS = [
 ]
 
 const DRAWER = [
+  { href: "/teacher-workspace/roll-call", label: "点名", icon: UserCheck },
+  { href: "/teacher-workspace/cafe", label: "咖啡馆", icon: Coffee },
   { href: "/teacher-workspace/attendance", label: "我的出勤", icon: CalendarCheck },
   { href: "/teacher-workspace/leave", label: "请假", icon: BookOpen },
   { href: "/activities", label: "活动照片", icon: Megaphone },
