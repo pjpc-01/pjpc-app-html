@@ -1,9 +1,8 @@
 /**
  * 考勤打卡核心（2026-12-17 从 app/api/attendance/checkin/route.ts 抽出来）
  *
- * 为什么抽出：学生卡里新增「手机打卡」也要走一模一样的签到/签退 + 积分逻辑，
- * 复制一份 150 行肯定两边跑偏（积分去重、跨天签退、防误刷都是踩过坑的）。
- * 员工在柜台刷卡（route 调 performCheckin）和学生手机打卡（/api/student/checkin 调同一个）共用。
+ * 专门放签到/签退 + 积分逻辑（积分去重、跨天签退、防误刷都在这里），
+ * /api/attendance/checkin 只是薄壳。
  */
 import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
 import { formatGrade } from '@/lib/utils'

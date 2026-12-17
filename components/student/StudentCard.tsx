@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import Link from "next/link"
-import { X, Copy, Check, Palette, ImagePlus, Trash2, ChevronRight, SmartphoneNfc } from "lucide-react"
+import { X, Copy, Check, Palette, ImagePlus, Trash2, ChevronRight } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { formatGrade } from "@/lib/utils"
 import { CARD_THEMES, cardTheme, levelInfo, DEFAULT_CARD_THEME } from "@/lib/card-themes"
@@ -36,7 +36,6 @@ type CardDetail = {
   earned_count: number
   total: number
   nfc: { uid: string; status: string } | null
-  today: { state: "none" | "checked_in" | "done"; check_in: string; check_out: string }
 }
 
 type FaceProps = {
@@ -141,7 +140,7 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
   const [detail, setDetail] = useState<CardDetail | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
-  const [tab, setTab] = useState<"profile" | "design" | "wallet">("profile")
+  const [tab, setTab] = useState<"profile" | "design">("profile")
   const [pickTheme, setPickTheme] = useState<string>(DEFAULT_CARD_THEME)
   const [pendingBg, setPendingBg] = useState("")
   const [removeBg, setRemoveBg] = useState(false)
@@ -397,23 +396,6 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
                           {copied ? t("已复制") : t("复制卡号")}
                         </button>
                       </div>
-
-                      <div className="mt-3 text-[12px] text-white/60">
-                        {detail.today?.state === "checked_in"
-                          ? `${t("已签到")} ${detail.today.check_in} · ${t("还没签退")}`
-                          : detail.today?.state === "done"
-                            ? `${t("今天已完成")} ${detail.today.check_in}${detail.today.check_out ? " – " + detail.today.check_out : ""}`
-                            : t("今天还没打卡")}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => { setTab("wallet"); setError("") }}
-                        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[14px] font-semibold text-neutral-900"
-                      >
-                        <SmartphoneNfc className="h-4 w-4" />
-                        {t("手机当卡（放进手机钱包）")}
-                      </button>
                     </>
                   ) : (
                     <div className="mt-1.5 text-[12px] text-white/55">{t("还没有发卡，找老师登记")}</div>
@@ -426,41 +408,6 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
                   className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[14px] font-semibold text-neutral-900"
                 >
                   <Palette className="h-4 w-4" />{t("设计卡片")}
-                </button>
-              </div>
-            ) : tab === "wallet" ? (
-              <div className="mt-4 space-y-3 text-white">
-                <div className="rounded-2xl bg-white/10 p-4">
-                  <div className="text-[14px] font-semibold">{t("手机当卡（放进手机钱包）")}</div>
-                  <div className="mt-1.5 text-[12.5px] leading-relaxed text-white/70">
-                    {t("你的学生卡是普通门禁卡。把它放进手机自带的钱包后，手机贴读卡器就等于刷卡打卡，不用带实体卡。")}
-                  </div>
-                  <ol className="mt-3 space-y-2 text-[12.5px] leading-relaxed text-white/80">
-                    <li>{t("1. 打开手机自带的钱包：小米/红米 → 小米钱包；华为/荣耀 → 华为钱包；OPPO / vivo 也有门卡功能")}</li>
-                    <li>{t("2. 找「门禁卡 / 门卡 / 钥匙」→「模拟门卡」或「添加」")}</li>
-                    <li>{t("3. 把这张实体学生卡贴在手机背面，等它读完")}</li>
-                    <li>{t("4. 名字可以改成「温馨小屋」；之后手机贴读卡器就是打卡")}</li>
-                  </ol>
-                </div>
-
-                <div className="rounded-2xl bg-white/10 p-4">
-                  <div className="text-[13px] font-semibold">{t("要注意")}</div>
-                  <ul className="mt-2 space-y-2 text-[12.5px] leading-relaxed text-white/75">
-                    <li>{t("· 手机提示「卡片已加密，部分数据未能复制」不用慌，先去读卡器试一下，能响就说明能用")}</li>
-                    <li>{t("· 手机里读到的还是同一个卡号，学校这边不用重新登记，积分照算")}</li>
-                    <li>{t("· iPhone 的 Apple 钱包不能模拟门禁卡，只能用实体卡")}</li>
-                    <li>{t("· 手机没有钱包门卡功能的话，继续用实体卡")}</li>
-                  </ul>
-                </div>
-
-                {error && <div className="rounded-xl bg-rose-500/15 px-3 py-2 text-[12.5px] text-rose-200">{error}</div>}
-
-                <button
-                  type="button"
-                  onClick={() => { setTab("profile"); setError("") }}
-                  className="flex h-12 w-full items-center justify-center rounded-2xl bg-white text-[14px] font-semibold text-neutral-900"
-                >
-                  {t("返回")}
                 </button>
               </div>
             ) : (
