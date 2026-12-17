@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useLanguage } from "@/contexts/language-context"
+import { cafeOptions } from "@/lib/cafe-options"
+import { CAFE_FROZEN } from "@/lib/cafe-config"
 
 /**
  * 学生咖啡馆 · 扫码点单（2026-12-15 建）
@@ -15,7 +17,9 @@ export default function CafeOrderPage() {
   const { t } = useLanguage()
   const [items, setItems] = useState<Item[]>([])
   const [loading, setLoading] = useState(true)
+  // cart 的 key：没选项的菜 = id；有选项（Hot / Cold）的 = `id|选项`
   const [cart, setCart] = useState<Record<string, number>>({})
+  const [pick, setPick] = useState<Record<string, string>>({})
   const [customer, setCustomer] = useState("")
   const [note, setNote] = useState("")
   const [table, setTable] = useState("")
@@ -46,19 +50,35 @@ export default function CafeOrderPage() {
     return Object.entries(g)
   }, [items])
 
-  const lines = useMemo(
-    () => items.filter((x) => (cart[x.id] || 0) > 0).map((x) => ({ id: x.id, name: x.name, price: Number(x.price), qty: cart[x.id] })),
-    [items, cart]
-  )
+  const lines = useMemo(() => {
+    const out: { id: string; name: string; price: number; qty: number; option: string }[] = []
+    for (const x of items) {
+      const opts = cafeOptions(x.desc)
+      const keys = opts.length ? opts.map((o) => ({ key: `${x.id}|${o}`, opt: o })) : [{ key: x.id, opt: "" }]
+      for (const k of keys) {
+        const q = cart[k.key] || 0
+        if (q > 0) {
+          out.push({
+            id: x.id,
+            name: k.opt ? `${x.name} (${k.opt})` : x.name,
+            price: Number(x.price),
+            qty: q,
+            option: k.opt,
+          })
+        }
+      }
+    }
+    return out
+  }, [items, cart])
   const total = lines.reduce((a, l) => a + l.price * l.qty, 0)
   const count = lines.reduce((a, l) => a + l.qty, 0)
 
-  const bump = (id: string, d: number) =>
+  const bump = (key: string, d: number) =>
     setCart((c) => {
-      const n = Math.max(0, Math.min(30, (c[id] || 0) + d))
+      const n = Math.max(0, Math.min(30, (c[key] || 0) + d))
       const next = { ...c }
-      if (n === 0) delete next[id]
-      else next[id] = n
+      if (n === 0) delete next[key]
+      else next[key] = n
       return next
     })
 
@@ -70,7 +90,7 @@ export default function CafeOrderPage() {
       const r = await fetch("/api/cafe/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: lines.map((l) => ({ id: l.id, qty: l.qty })), customer, note, table }),
+        body: JSON.stringify({ items: lines.map((l) => ({ id: l.id, qty: l.qty, option: l.option })), customer, note, table }),
       })
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d?.success) throw new Error(d?.error || t("提交失败"))
@@ -83,12 +103,28 @@ export default function CafeOrderPage() {
     }
   }
 
+  if (CAFE_FROZEN) {
+    return (
+      <div
+        className="mx-auto flex min-h-screen w-full max-w-md flex-col items-center justify-center px-6 text-center"
+        style={{ background: "#fffaf3" }}
+      >
+        <div className="text-[20px] font-bold text-neutral-900">{t("Warm Little Home Café")}</div>
+        <div className="mt-5 text-[17px] font-semibold text-neutral-800">{t("今天已经结束营业")}</div>
+        <div className="mt-1 text-[13px] text-neutral-500">{t("谢谢光临！")}</div>
+      </div>
+    )
+  }
+
   if (done) {
     return (
       <div className="mx-auto flex min-h-screen w-full max-w-md flex-col items-center justify-center px-5 py-10 text-center" style={{ background: "#fffaf3" }}>
         <div className="text-[13px] text-neutral-500">{t("已经收到你的订单")}</div>
         <div className="mt-2 text-[52px] font-bold leading-none tabular-nums text-neutral-900">{done.code}</div>
-        <div className="mt-3 text-[13px] text-neutral-500">{t("拿着这个号码，等一下叫号")}</div>
+        <div className="mt-3 rounded-full bg-neutral-900 px-4 py-1.5 text-[13.5px] font-semibold text-white tabular-nums">
+          {t("去柜台付款")} RM {done.total.toFixed(2)}
+        </div>
+        <div className="mt-2 text-[12.5px] text-neutral-500">{t("现金 / TNG / 转账都可以，付了等叫号")}</div>
         <div className="mt-6 w-full rounded-2xl bg-white p-4 text-left ring-1 ring-neutral-200/70">
           {done.lines.map((l) => (
             <div key={l.name} className="flex items-center justify-between py-1 text-[13.5px]">
@@ -144,35 +180,60 @@ export default function CafeOrderPage() {
               <div className="text-[12px] font-semibold uppercase tracking-wide text-neutral-400">{t(CAT_KEY[cat] || cat)}</div>
               <div className="mt-1.5 divide-y divide-neutral-100 rounded-2xl bg-white px-4 ring-1 ring-neutral-200/70">
                 {arr.map((x) => {
-                  const q = cart[x.id] || 0
+                  const opts = cafeOptions(x.desc)
+                  const sel = opts.length ? pick[x.id] || opts[0] : ""
+                  const key = opts.length ? `${x.id}|${sel}` : x.id
+                  const q = cart[key] || 0
                   return (
-                    <div key={x.id} className="flex items-center justify-between gap-3 py-3">
-                      {x.photo && (
-                        <img
-                          src={x.photo}
-                          alt={x.name}
-                          loading="lazy"
-                          className="h-16 w-16 shrink-0 rounded-xl bg-neutral-100 object-cover"
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[14px] font-medium text-neutral-900">{x.name}</div>
-                        {x.desc && <div className="mt-0.5 text-[11.5px] leading-snug text-neutral-400">{x.desc}</div>}
-                        <div className="mt-0.5 text-[12.5px] tabular-nums text-neutral-500">RM {Number(x.price).toFixed(2)}</div>
+                    <div key={x.id} className="py-3">
+                      <div className="flex items-center justify-between gap-3">
+                        {x.photo && (
+                          <img
+                            src={x.photo}
+                            alt={x.name}
+                            loading="lazy"
+                            className="h-16 w-16 shrink-0 rounded-xl bg-neutral-100 object-cover"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[14px] font-medium text-neutral-900">{x.name}</div>
+                          {x.desc && opts.length === 0 && <div className="mt-0.5 text-[11.5px] leading-snug text-neutral-400">{x.desc}</div>}
+                          <div className="mt-0.5 text-[12.5px] tabular-nums text-neutral-500">RM {Number(x.price).toFixed(2)}</div>
+                        </div>
+                        {q === 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => bump(key, 1)}
+                            className="h-8 rounded-full bg-neutral-900 px-4 text-[13px] font-medium text-white active:scale-95"
+                          >
+                            {t("加")}
+                          </button>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <button type="button" onClick={() => bump(key, -1)} className="h-8 w-8 rounded-full bg-neutral-100 text-[16px] text-neutral-700">−</button>
+                            <span className="w-5 text-center text-[14px] font-semibold tabular-nums">{q}</span>
+                            <button type="button" onClick={() => bump(key, 1)} className="h-8 w-8 rounded-full bg-neutral-900 text-[16px] text-white">+</button>
+                          </div>
+                        )}
                       </div>
-                      {q === 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => bump(x.id, 1)}
-                          className="h-8 rounded-full bg-neutral-900 px-4 text-[13px] font-medium text-white active:scale-95"
-                        >
-                          {t("加")}
-                        </button>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <button type="button" onClick={() => bump(x.id, -1)} className="h-8 w-8 rounded-full bg-neutral-100 text-[16px] text-neutral-700">−</button>
-                          <span className="w-5 text-center text-[14px] font-semibold tabular-nums">{q}</span>
-                          <button type="button" onClick={() => bump(x.id, 1)} className="h-8 w-8 rounded-full bg-neutral-900 text-[16px] text-white">+</button>
+                      {opts.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {opts.map((o) => {
+                            const on = sel === o
+                            return (
+                              <button
+                                key={o}
+                                type="button"
+                                onClick={() => setPick((p) => ({ ...p, [x.id]: o }))}
+                                className={
+                                  "h-8 rounded-full px-3 text-[12.5px] font-medium ring-1 " +
+                                  (on ? "bg-neutral-900 text-white ring-neutral-900" : "bg-white text-neutral-600 ring-neutral-200")
+                                }
+                              >
+                                {o}
+                              </button>
+                            )
+                          })}
                         </div>
                       )}
                     </div>

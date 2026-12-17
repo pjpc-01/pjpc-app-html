@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useLanguage } from "@/contexts/language-context"
+import CafeReceipt from "./CafeReceipt"
+import CafeOrderDetail from "./CafeOrderDetail"
+import { CAFE_PAY as PAY, CAFE_PAY_LABEL as PAY_LABEL } from "./cafe-pay"
+import { CAFE_FROZEN, CAFE_FROZEN_DAY } from "@/lib/cafe-config"
 
 /**
  * 咖啡馆厨房屏（2026-12-15 建）—— 需要登录（学生/老师/管理员都行）。
@@ -9,11 +13,13 @@ import { useLanguage } from "@/contexts/language-context"
  *
  * 2026-12-15 晚补：跨天没做完的单照样显示（带日期）、新单提示音、屏幕常亮、
  * 切回页面立刻刷新、单子可以删掉。
+ * 2026-12-16：每单记收款方式（现金 / TNG / 转账），营业额只算已收款的单。
  */
 type Line = { name: string; price: number; qty: number }
 type Order = {
-  id: string; seq: number; day?: string; table?: string; customer?: string
+  id: string; seq: number; code?: string; day?: string; table?: string; customer?: string
   items: Line[]; total: number; note?: string; status: string; created: string
+  paid?: boolean; payment_method?: string; paid_at?: string
 }
 
 const NEXT: Record<string, { to: string; label: string }> = {
@@ -22,6 +28,7 @@ const NEXT: Record<string, { to: string; label: string }> = {
   ready: { to: "done", label: "拿走" },
 }
 const STATUS_LABEL: Record<string, string> = { new: "新单", making: "制作中", ready: "好了", done: "完成" }
+// 收款方式（2026-12-16）在 ./cafe-pay，收据组件也用同一份
 
 export default function CafeKitchen() {
   const { t } = useLanguage()
@@ -32,6 +39,8 @@ export default function CafeKitchen() {
   const [refreshing, setRefreshing] = useState(false)
   const [updatedAt, setUpdatedAt] = useState("")
   const [sound, setSound] = useState(false)
+  const [receipt, setReceipt] = useState<Order | null>(null)
+  const [detailId, setDetailId] = useState<string | null>(null)
   const seen = useRef<Set<string>>(new Set())
   const firstLoad = useRef(true)
   const audio = useRef<AudioContext | null>(null)
@@ -147,8 +156,43 @@ export default function CafeKitchen() {
     }
   }
 
+  const pay = async (o: Order, method: string) => {
+    if (o.paid && o.payment_method === method) return
+    // 第一次收款要先确认，防手滑点错（已收过改方式不用再确认）
+    if (!o.paid && !window.confirm(`${t("确定收款")} RM ${Number(o.total).toFixed(2)} · ${t(PAY_LABEL[method] || method)}？`)) return
+    setBusy(o.id)
+    try {
+      await fetch("/api/cafe/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: o.id, paid: true, payment_method: method }),
+      })
+      await load()
+    } finally {
+      setBusy("")
+    }
+  }
+
+  const unpay = async (o: Order) => {
+    if (!window.confirm(`${t("取消收款")} #${codeOf(o)}？`)) return
+    setBusy(o.id)
+    try {
+      await fetch("/api/cafe/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: o.id, paid: false }),
+      })
+      await load()
+    } finally {
+      setBusy("")
+    }
+  }
+
   const remove = async (o: Order) => {
-    if (!window.confirm(`${t("删掉这单")} #${String(o.seq).padStart(3, "0")}？`)) return
+    const msg = o.paid
+      ? `${t("已收")} RM ${Number(o.total).toFixed(2)} · ${t("确定删掉")} #${codeOf(o)}？`
+      : `${t("删掉这单")} #${codeOf(o)}？`
+    if (!window.confirm(msg)) return
     setBusy(o.id)
     try {
       await fetch(`/api/cafe/orders?id=${encodeURIComponent(o.id)}`, { method: "DELETE" })
@@ -162,15 +206,21 @@ export default function CafeKitchen() {
   const dayKey = (v: string) =>
     new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" })
       .format(new Date(String(v).replace(" ", "T")))
-  const today = dayKey(new Date().toISOString())
+  // 定格时按定格那天算「今天」，否则过了午夜统计会变空（2026-12-16 老板：怎么刷新变今天的了）
+  const today = CAFE_FROZEN ? CAFE_FROZEN_DAY : dayKey(new Date().toISOString())
   const dayOf = (o: Order) => o.day || (o.created ? dayKey(o.created) : today)
+  // 号码 = 桌号 + 当桌当天序号（#801 = 桌 8 第一单），老单没有 code 字段就按这个拼
+  const codeOf = (o: Order) => o.code || `${o.table || ""}${String(o.seq).padStart(2, "0")}`
   const todays = orders.filter((o) => dayOf(o) === today)
   // 没做完的单不分日期都显示（昨晚没点「拿走」的，今天还在）
   const active = orders
     .filter((o) => o.status !== "done")
-    .sort((a, b) => (dayOf(a) === dayOf(b) ? a.seq - b.seq : dayOf(a) < dayOf(b) ? -1 : 1))
-  const completed = todays.filter((o) => o.status === "done").sort((a, b) => b.seq - a.seq)
-  const revenue = todays.reduce((a, o) => a + Number(o.total || 0), 0)
+    .sort((a, b) => (String(a.created) < String(b.created) ? -1 : 1))
+  const completed = todays.filter((o) => o.status === "done").sort((a, b) => (String(a.created) > String(b.created) ? -1 : 1))
+  // 营业额只算已收款的单；没收的另列
+  const revenue = todays.filter((o) => o.paid).reduce((a, o) => a + Number(o.total || 0), 0)
+  const unpaidTotal = todays.filter((o) => !o.paid).reduce((a, o) => a + Number(o.total || 0), 0)
+  const detailOrder = detailId ? orders.find((o) => o.id === detailId) || null : null
 
   return (
     <div className="w-full">
@@ -210,14 +260,23 @@ export default function CafeKitchen() {
             <div className="mt-0.5 text-[20px] font-bold tabular-nums text-neutral-900">{todays.length}</div>
           </div>
           <div className="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-neutral-200/70">
-            <div className="text-[11px] text-neutral-500">{t("今日营业额")}</div>
+            <div className="text-[11px] text-neutral-500">{t("今日已收")}</div>
             <div className="mt-0.5 text-[20px] font-bold tabular-nums text-neutral-900">RM {revenue.toFixed(2)}</div>
+            {unpaidTotal > 0 && (
+              <div className="text-[11px] font-medium tabular-nums text-rose-600">{t("未收")} RM {unpaidTotal.toFixed(2)}</div>
+            )}
           </div>
           <div className="rounded-2xl bg-white px-3 py-2.5 ring-1 ring-neutral-200/70">
             <div className="text-[11px] text-neutral-500">{t("已完成")}</div>
             <div className="mt-0.5 text-[20px] font-bold tabular-nums text-neutral-900">{completed.length}</div>
           </div>
         </div>
+
+        {CAFE_FROZEN && (
+          <div className="mt-3 rounded-xl bg-neutral-200/70 px-3 py-2 text-[12.5px] text-neutral-600">
+            {t("今天已结束，数据已定格（只能看）")} · {CAFE_FROZEN_DAY}
+          </div>
+        )}
 
         {err && <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[12.5px] text-red-600">{err}</div>}
 
@@ -239,7 +298,7 @@ export default function CafeKitchen() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-baseline gap-2">
                       <div className="text-[26px] font-bold leading-none tabular-nums text-neutral-900">
-                        #{String(o.seq).padStart(3, "0")}
+                        #{codeOf(o)}
                       </div>
                       {old && (
                         <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-medium text-rose-700">
@@ -266,6 +325,56 @@ export default function CafeKitchen() {
                       {o.customer && <span className="text-[13px] text-neutral-600">{o.customer}</span>}
                     </div>
                   )}
+                  {/* 收款挪到桌号下面 + 按钮加大到 44px 高，手机上别滑到卡底才按得到（2026-12-16） */}
+                  <div className="mt-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={"text-[13px] font-semibold " + (o.paid ? "text-emerald-600" : "text-rose-600")}>
+                        {o.paid ? `${t("已收")} · ${t(PAY_LABEL[o.payment_method || ""] || "")}` : t("未收款")}
+                      </span>
+                      {o.paid && (
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setReceipt(o)}
+                            className="rounded-lg px-2.5 py-2 text-[12.5px] text-neutral-500 underline underline-offset-2"
+                          >
+                            {t("收据")}
+                          </button>
+                          {!CAFE_FROZEN && (
+                            <button
+                              type="button"
+                              disabled={busy === o.id}
+                              onClick={() => unpay(o)}
+                              className="rounded-lg px-2.5 py-2 text-[12.5px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
+                            >
+                              {t("取消收款")}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {!CAFE_FROZEN && (
+                    <div className="mt-1.5 grid grid-cols-3 gap-2">
+                      {PAY.map((pm) => {
+                        const on = !!o.paid && o.payment_method === pm.key
+                        return (
+                          <button
+                            key={pm.key}
+                            type="button"
+                            disabled={busy === o.id}
+                            onClick={() => pay(o, pm.key)}
+                            className={
+                              "h-11 rounded-xl text-[14px] font-medium ring-1 disabled:opacity-60 " +
+                              (on ? "bg-emerald-600 text-white ring-emerald-600" : "bg-white text-neutral-700 ring-neutral-200 active:bg-neutral-100")
+                            }
+                          >
+                            {t(pm.label)}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    )}
+                  </div>
                   <div className="mt-2 divide-y divide-neutral-100">
                     {o.items.map((l, i) => (
                       <div key={i} className="flex items-center justify-between py-1.5 text-[14px]">
@@ -275,10 +384,19 @@ export default function CafeKitchen() {
                     ))}
                   </div>
                   {o.note && <div className="mt-2 rounded-lg bg-amber-50 px-2 py-1.5 text-[12.5px] text-amber-800">{o.note}</div>}
-                  <div className="mt-2 text-[12px] text-neutral-400 tabular-nums">
-                    RM {Number(o.total).toFixed(2)} · {new Date(String(o.created).replace(" ", "T")).toLocaleTimeString("en-GB", { timeZone: "Asia/Kuala_Lumpur", hour: "2-digit", minute: "2-digit" })}
+                  <div className="mt-2 flex items-center justify-between gap-2 text-[12px] text-neutral-400 tabular-nums">
+                    <span>
+                      RM {Number(o.total).toFixed(2)} · {new Date(String(o.created).replace(" ", "T")).toLocaleTimeString("en-GB", { timeZone: "Asia/Kuala_Lumpur", hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDetailId(o.id)}
+                      className="shrink-0 text-[11.5px] text-neutral-500 underline underline-offset-2"
+                    >
+                      {t("详情")}
+                    </button>
                   </div>
-                  {nx && (
+                  {!CAFE_FROZEN && nx && (
                     <button
                       type="button"
                       disabled={busy === o.id}
@@ -288,14 +406,16 @@ export default function CafeKitchen() {
                       {t(nx.label)}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    disabled={busy === o.id}
-                    onClick={() => remove(o)}
-                    className="mt-1.5 w-full rounded-full py-1.5 text-[12px] text-neutral-400"
-                  >
-                    {t("删掉这单")}
-                  </button>
+                  {!CAFE_FROZEN && (
+                    <button
+                      type="button"
+                      disabled={busy === o.id}
+                      onClick={() => remove(o)}
+                      className="mt-1.5 w-full rounded-full py-1.5 text-[12px] text-neutral-400"
+                    >
+                      {t("删掉这单")}
+                    </button>
+                  )}
                 </div>
               )
             })}
@@ -308,18 +428,63 @@ export default function CafeKitchen() {
             <div className="mt-1.5 divide-y divide-neutral-100 rounded-2xl bg-white px-4 ring-1 ring-neutral-200/70">
               {completed.map((o) => (
                 <div key={o.id} className="flex items-center gap-3 py-2.5">
-                  <span className="w-12 text-[13px] font-semibold tabular-nums text-neutral-400">#{String(o.seq).padStart(3, "0")}</span>
+                  <span className="min-w-[2.75rem] text-[13px] font-semibold tabular-nums text-neutral-400">#{codeOf(o)}</span>
                   {o.table && <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[11.5px] text-neutral-600">{t("桌")} {o.table}</span>}
                   <span className="min-w-0 flex-1 truncate text-[13px] text-neutral-700">
                     {o.items.map((l) => `${l.name}×${l.qty}`).join("、")}
                   </span>
+                  <span className={
+                    "shrink-0 rounded px-1.5 py-0.5 text-[10.5px] " +
+                    (o.paid ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")
+                  }>
+                    {o.paid ? t(PAY_LABEL[o.payment_method || ""] || "已收") : t("未收款")}
+                  </span>
                   <span className="text-[13px] tabular-nums text-neutral-900">RM {Number(o.total).toFixed(2)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDetailId(o.id)}
+                    className="shrink-0 rounded-lg px-1.5 py-1.5 text-[12px] text-neutral-500 underline underline-offset-2"
+                  >
+                    {t("详情")}
+                  </button>
+                  {!CAFE_FROZEN && o.paid && (
+                    <button
+                      type="button"
+                      disabled={busy === o.id}
+                      onClick={() => unpay(o)}
+                      className="shrink-0 rounded-lg px-1.5 py-1.5 text-[12px] text-rose-600 underline underline-offset-2 disabled:opacity-60"
+                    >
+                      {t("取消收款")}
+                    </button>
+                  )}
+                  {o.paid && (
+                    <button
+                      type="button"
+                      onClick={() => setReceipt(o)}
+                      className="shrink-0 rounded-lg px-1.5 py-1.5 text-[12px] text-neutral-500 underline underline-offset-2"
+                    >
+                      {t("收据")}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
           </div>
         )}
       </div>
+      {detailOrder && (
+        <CafeOrderDetail
+          order={detailOrder}
+          statusLabel={t(STATUS_LABEL[detailOrder.status] || detailOrder.status)}
+          busy={busy === detailOrder.id}
+          onClose={() => setDetailId(null)}
+          onPay={(m) => pay(detailOrder, m)}
+          onUnpay={() => unpay(detailOrder)}
+          onReceipt={() => setReceipt(detailOrder)}
+          readOnly={CAFE_FROZEN}
+        />
+      )}
+      {receipt && <CafeReceipt order={receipt} onClose={() => setReceipt(null)} />}
     </div>
   )
 }

@@ -34,6 +34,8 @@ export default function ContributionBody() {
   const [data, setData] = useState<Any_ | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  // 中心升级物品：已完成的收进另一个 tab，默认只看进行中（2026-12-16 老板要的）
+  const [goalTab, setGoalTab] = useState<"active" | "done">("active")
 
   // 投入弹窗
   const [donateItem, setDonateItem] = useState<Any_ | null>(null)
@@ -217,17 +219,37 @@ export default function ContributionBody() {
 
       {msg && <div className="rounded-lg border bg-white px-3 py-2 text-sm text-gray-700">{msg}</div>}
 
-      {/* 中心升级物品 */}
+      {/* 中心升级物品（已完成的不混在列表里，去「已完成」tab） */}
       <section className="space-y-3">
         <div className="flex items-end justify-between">
           <h2 className="flex items-center gap-2 text-base font-semibold"><Heart className="h-4 w-4 text-orange-500" />{t("中心要升级的东西")}</h2>
           <p className="text-xs text-gray-500">{t("投进去的积分先从总积分扣掉并锁着，物品完成才发放贡献积分；物品下架会全数退回")}</p>
         </div>
 
-        {items.length === 0 ? (
-          <div className="rounded-xl border bg-white py-8 text-center text-sm text-gray-500">{t("中心还没有放物品")}</div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {achieved.length > 0 && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setGoalTab("active")}
+              className={"h-9 rounded-full px-4 text-[13px] font-medium " + (goalTab === "active" ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")}
+            >
+              {t("进行中")} {items.length}
+            </button>
+            <button
+              type="button"
+              onClick={() => setGoalTab("done")}
+              className={"h-9 rounded-full px-4 text-[13px] font-medium " + (goalTab === "done" ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")}
+            >
+              {t("已完成")} {achieved.length}
+            </button>
+          </div>
+        )}
+
+        {goalTab === "active" ? (
+          items.length === 0 ? (
+            <div className="rounded-xl border bg-white py-8 text-center text-sm text-gray-500">{t("中心还没有放物品")}</div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {items.map((x: Any_) => (
               <div key={x.id} className="flex flex-col overflow-hidden rounded-xl border bg-white transition-shadow hover:shadow-md">
                 <Thumb url={x.image_url} alt={x.name} />
@@ -264,6 +286,10 @@ export default function ContributionBody() {
                 </div>
               </div>
             ))}
+            </div>
+          )
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {achieved.map((x: Any_) => (
               <div key={x.id} className="flex flex-col overflow-hidden rounded-xl border bg-white">
                 <Thumb url={x.image_url} alt={x.name} badge={t("已完成")} />

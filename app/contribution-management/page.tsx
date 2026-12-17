@@ -32,6 +32,8 @@ const API = "/api/pocketbase-proxy/api/collections"
 export default function ContributionManagementPage() {
   const { t } = useLanguage()
   const [items, setItems] = useState<any[]>([])
+  // 中心的升级物品：已完成的收进另一个 tab（2026-12-16 老板要的）
+  const [itemTab, setItemTab] = useState<"active" | "done">("active")
   const [rewards, setRewards] = useState<any[]>([])
   const [pending, setPending] = useState<any[]>([])
   const [rank, setRank] = useState<any>({ overall: { list: [], total_points: 0, students: 0 }, groups: [] })
@@ -467,6 +469,10 @@ export default function ContributionManagementPage() {
     } catch (e: any) { setMsg(String(e?.message || e)) } finally { setBusy(false) }
   }
 
+  const activeItems = items.filter((x: any) => x.status !== "achieved")
+  const doneItems = items.filter((x: any) => x.status === "achieved")
+  const shownItems = itemTab === "done" ? doneItems : activeItems
+
   const KIND_LABEL: Record<string, string> = { donate: "投入", redeem: "兑换", refund: "退回", adjust: "手动调整" }
 
   const label = (s: string) =>
@@ -617,6 +623,22 @@ export default function ContributionManagementPage() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setItemTab("active")}
+                    className={"h-9 rounded-full px-4 text-[13px] font-medium " + (itemTab === "active" ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")}
+                  >
+                    {t("进行中")} {activeItems.length}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setItemTab("done")}
+                    className={"h-9 rounded-full px-4 text-[13px] font-medium " + (itemTab === "done" ? "bg-neutral-900 text-white" : "bg-white text-neutral-600 ring-1 ring-neutral-200")}
+                  >
+                    {t("已完成")} {doneItems.length}
+                  </button>
+                </div>
                 <div className={`space-y-2 rounded-lg border bg-gray-50/60 p-3 ${itemFormOpen ? "" : "hidden"}`}>
                   <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
                     <div className="grid gap-1.5 md:col-span-2">
@@ -660,9 +682,9 @@ export default function ContributionManagementPage() {
                     </div>
                   </div>
                 </div>
-                {items.length === 0 ? <p className="text-sm text-gray-500">{t("还没有物品")}</p> : (
+                {shownItems.length === 0 ? <p className="text-sm text-gray-500">{t("还没有物品")}</p> : (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {items.map((x: any) => {
+                    {shownItems.map((x: any) => {
                       const rk = ranks[x.id]
                       const rows: any[] = rk?.rows || []
                       return (
