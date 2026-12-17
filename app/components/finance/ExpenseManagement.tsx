@@ -59,6 +59,7 @@ import { useSearchParams } from "next/navigation"
 import { useCenters } from "@/hooks/useCenters"
 import { formatDate, toLocalMonthKey } from "@/lib/utils"
 import UtilityBillsCard from "./UtilityBillsCard"
+import BankStatementsCard from "./BankStatementsCard"
 import { useExpenseCategories } from "@/hooks/useExpenseCategories"
 import ExpenseCategoryManager from "./shared/ExpenseCategoryManager"
 
@@ -210,14 +211,6 @@ export default function ExpenseManagement() {
   }
 
   const safeExpenses = Array.isArray(expenses) ? expenses : []
-  const totalExpenses = safeExpenses.reduce((sum, e) => sum + (e.amount || 0), 0)
-
-  // Category breakdown
-  const categoryTotals = safeExpenses.reduce((acc, e) => {
-    const cat = e.category || "misc"
-    acc[cat] = (acc[cat] || 0) + (e.amount || 0)
-    return acc
-  }, {} as Record<string, number>)
 
   // Month filter
   const [monthFilter, setMonthFilter] = useState("all")
@@ -234,6 +227,16 @@ export default function ExpenseManagement() {
 
   const filteredTotal = filteredExpenses.reduce((sum, e) => sum + (e.amount || 0), 0)
 
+  // 2026-12-17 老板：总汇（总支出/笔数/最大单笔/分类汇总）要跟所选月份走，不是一直放全量
+  const totalExpenses = filteredTotal
+
+  // Category breakdown（跟着筛选后的月份算）
+  const categoryTotals = filteredExpenses.reduce((acc, e) => {
+    const cat = e.category || "misc"
+    acc[cat] = (acc[cat] || 0) + (e.amount || 0)
+    return acc
+  }, {} as Record<string, number>)
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap justify-between items-end gap-2">
@@ -242,7 +245,20 @@ export default function ExpenseManagement() {
             <ArrowDownCircle className="h-6 w-6 text-red-500" />
           </div>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {months.length > 0 && (
+            <Select value={monthFilter} onValueChange={setMonthFilter}>
+              <SelectTrigger className="w-36">
+                <SelectValue placeholder={t("全部月份")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("全部月份")}</SelectItem>
+                {months.map(m => (
+                  <SelectItem key={m} value={m}>{m}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <Button variant="outline" className="flex items-center gap-2" onClick={() => {
             const csv = "日期,类别,描述,分行,方式,金额\n" + filteredExpenses.map(e => {
               const catName = cat.labelOf(e.category)
@@ -468,16 +484,18 @@ export default function ExpenseManagement() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="bg-red-50 border-red-100">
           <CardHeader className="pb-2">
-            <CardDescription className="text-red-600 font-medium">{t('finance.total_expenses')}</CardDescription>
+            <CardDescription className="text-red-600 font-medium">
+              {t('finance.total_expenses')}{monthFilter !== "all" ? ` · ${monthFilter}` : ` · ${t("全部月份")}`}
+            </CardDescription>
             <CardTitle className="text-3xl font-bold text-red-900">RM {totalExpenses.toLocaleString()}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="text-slate-500 font-medium">{t("记录笔数")}</CardDescription>
-            <CardTitle className="text-3xl font-bold text-slate-900">{safeExpenses.length} {t("笔")}</CardTitle>
+            <CardTitle className="text-3xl font-bold text-slate-900">{filteredExpenses.length} {t("笔")}</CardTitle>
             {(() => {
-              const n = safeExpenses.filter(e => !e.receipt).length
+              const n = filteredExpenses.filter(e => !e.receipt).length
               return n > 0 ? (
                 <p className="text-xs text-red-600 mt-1 font-medium">{n} {t("笔缺收据凭证（报税要举证）")}</p>
               ) : (
@@ -490,7 +508,7 @@ export default function ExpenseManagement() {
           <CardHeader className="pb-2">
             <CardDescription className="text-slate-500 font-medium">{t("最大单笔支出")}</CardDescription>
             <CardTitle className="text-3xl font-bold text-slate-900">
-              RM {safeExpenses.length > 0 ? Math.max(...safeExpenses.map(e => e.amount || 0)).toLocaleString() : 0}
+              RM {filteredExpenses.length > 0 ? Math.max(...filteredExpenses.map(e => e.amount || 0)).toLocaleString() : 0}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -528,19 +546,6 @@ export default function ExpenseManagement() {
               <CardDescription>{t("所有已记录的经营支出明细")}</CardDescription>
             </div>
             <div className="flex items-center gap-2">
-              {months.length > 0 && (
-                <Select value={monthFilter} onValueChange={setMonthFilter}>
-                  <SelectTrigger className="w-32">
-                    <SelectValue placeholder={t("全部月份")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{t("全部月份")}</SelectItem>
-                    {months.map(m => (
-                      <SelectItem key={m} value={m}>{m}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
               {monthFilter !== "all" && (
                 <Badge variant="secondary">RM {filteredTotal.toLocaleString()}</Badge>
               )}
@@ -643,6 +648,7 @@ export default function ExpenseManagement() {
         </CardContent>
       </Card>
 
+      <BankStatementsCard />
       <UtilityBillsCard />
       <ExpenseCategoryManager
         open={isCategoryManagerOpen}
