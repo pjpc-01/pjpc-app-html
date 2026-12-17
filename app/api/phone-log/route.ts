@@ -4,6 +4,7 @@ import { getAdminToken } from '@/lib/pb-admin-token'
 import { pbFetchRaw, PB_URL } from '@/lib/pb-fetch'
 import { pbEsc } from '@/lib/pb-filter'
 import { isCourseOnly } from '@/lib/enrollment'
+import { applyPoints } from '@/lib/points'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -301,7 +302,64 @@ export async function POST(request: NextRequest) {
       const t = await r.text().catch(() => '')
       return NextResponse.json({ success: false, error: `保存失败（HTTP ${r.status}）${t.slice(0, 160)}` }, { status: 500 })
     }
-    return NextResponse.json({ success: true, record: await r.json() })
+    const saved = await r.json()
+
+    /**
+     * 积分（老板 2026-12-17）：
+     *   每日第一次交手机 +2
+     *   当天保管总时长 >6 小时 另加 3；>10 小时 另加 5（是 5 不是 3+5；先发了 3 的只补 2）
+     * 去重靠 point_logs（当天同关键词只发一次）；积分失败不许影响签到簿保存。
+     */
+    try {
+      // point_logs.created 是 UTC；马来西亚本地今天 = UTC 前一天 16:00 ~ 今天 16:00
+      const dayStartUtc = `${addDays(today, -1)} 16:00:00`
+      const dayEndUtc = `${today} 16:00:00`
+      const logs = await getOne(
+        `point_logs/records?perPage=50&sort=-created&filter=${encodeURIComponent(
+          `student="${pbEsc(sid)}" && created>="${dayStartUtc}" && created<"${dayEndUtc}" && reason~"手机"`
+        )}`
+      )
+      const reasons: string[] = (logs?.items || []).map((x: any) => String(x.reason || ''))
+      const has6 = reasons.some((x) => x.includes('超过6小时'))
+      const has10 = reasons.some((x) => x.includes('超过10小时'))
+
+      if (action === 'in') {
+        // 「第一次」= 今天之前没有任何一行有交手机时间（领回后又再交的不算）
+        const firstSubmitToday = !todays.some((x: any) => x.in_time)
+        if (firstSubmitToday && !reasons.some((x) => x.includes('交手机'))) {
+          await applyPoints({ studentId: sid, delta: 2, reason: '交手机（每日第一次）', dedupeTerms: ['交手机'], token })
+        }
+      } else if (action === 'out') {
+        const fresh = await getOne(
+          `phone_logs/records?perPage=50&filter=${encodeURIComponent(
+            `studentId="${pbEsc(sid)}" && log_date>="${today} 00:00:00" && log_date<"${today} 23:59:59"`
+          )}`
+        )
+        const totalMin = (fresh?.items || []).reduce(
+          (n: number, x: any) => n + (durationMin(x.in_time, x.out_time) || 0),
+          0
+        )
+        if (totalMin > 600) {
+          if (!has10) {
+            await applyPoints({
+              studentId: sid,
+              delta: has6 ? 2 : 5,
+              reason: has6 ? '手机保管超过10小时（补差额）' : '手机保管超过10小时',
+              dedupeTerms: ['手机保管超过10小时'],
+              token,
+            })
+          }
+        } else if (totalMin > 360) {
+          if (!has6 && !has10) {
+            await applyPoints({ studentId: sid, delta: 3, reason: '手机保管超过6小时', dedupeTerms: ['手机保管超过6小时'], token })
+          }
+        }
+      }
+    } catch (e) {
+      console.error('手机签到积分失败', e)
+    }
+
+    return NextResponse.json({ success: true, record: saved })
   } catch (e) {
     return NextResponse.json({ success: false, error: e instanceof Error ? e.message : '保存失败' }, { status: 500 })
   }
