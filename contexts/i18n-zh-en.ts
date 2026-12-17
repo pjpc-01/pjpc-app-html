@@ -4617,4 +4617,9 @@ export const ZH_TO_EN: Record<string, string> = {
   "金色": "Gold",
   "樱花": "Sakura",
   "抹茶": "Matcha",
+  "还没签退": "not checked out yet",
+  "今天已完成": "Done for today",
+  "今天还没打卡": "No check-in yet today",
+  "手机打卡": "Check in with phone",
+  "打卡中...": "Checking in...",
 }

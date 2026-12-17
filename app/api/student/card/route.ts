@@ -5,6 +5,7 @@ import { getAdminToken } from '@/lib/pb-admin-token'
 import { computeEarned, getAchievementDefs } from '@/lib/achievements'
 import { CARD_THEMES } from '@/lib/card-themes'
 import { pbEsc } from '@/lib/pb-filter'
+import { todayLocal } from '@/lib/attendance-checkin'
 
 /**
  * 学生卡（2026-12-17）—— 点开放大的卡片详情 + 卡面设计 + 游戏式 profile。
@@ -23,6 +24,13 @@ const ROLES = ['student', 'teacher', 'admin', 'office_admin']
 function fileUrl(sid: string, filename?: string) {
   if (!filename) return ''
   return `/api/pocketbase-proxy/api/files/students/${sid}/${encodeURIComponent(filename)}`
+}
+
+/** ISO → 本地 HH:MM（和考勤页、柜台打卡显示同一个口径） */
+function hhmm(iso: string) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
 async function resolveSid(gate: any, request: NextRequest): Promise<{ sid: string; error?: NextResponse }> {
@@ -48,13 +56,20 @@ export async function GET(request: NextRequest) {
     if (!sRes.ok) return NextResponse.json({ success: false, error: '找不到学生资料' }, { status: 404 })
     const student: any = await sRes.json()
 
-    const [earn, defs, nfcRes] = await Promise.all([
+    const todayStr = todayLocal()
+    const [earn, defs, nfcRes, attRes] = await Promise.all([
       computeEarned(token, sid).catch(() => null),
       getAchievementDefs(token).catch(() => []),
       pbFetchRaw(
         `/api/collections/nfc_cards/records?perPage=20&sort=-created&filter=${encodeURIComponent(`studentId="${pbEsc(sid)}"`)}`,
         { token }
       ),
+      pbFetchRaw(
+        `/api/collections/student_attendance/records?perPage=10&sort=-created&filter=${encodeURIComponent(
+          `student_id="${pbEsc(sid)}" && date >= "${todayStr} 00:00:00" && date <= "${todayStr} 23:59:59"`
+        )}`,
+        { token }
+      ).catch(() => null),
     ])
     const earnedSet: Set<string> = (earn as any)?.earned || new Set<string>()
     const badges = (defs || [])
@@ -68,8 +83,26 @@ export async function GET(request: NextRequest) {
       if (card && card.card_uid) nfc = { uid: String(card.card_uid), status: String(card.status || '') }
     } catch { /* 没卡不影响卡片 */ }
 
+    // 今天打卡状态（手机打卡按钮显示 打卡 / 签退 / 今天已完成）
+    let today: { state: 'none' | 'checked_in' | 'done'; check_in: string; check_out: string } = {
+      state: 'none', check_in: '', check_out: '',
+    }
+    try {
+      const rows: any[] = (await (attRes as any)?.json())?.items || []
+      const open = rows.find((r: any) => String(r.notes || '').startsWith('[签到]') && !r.check_out)
+      const done = rows.some((r: any) => !!r.check_out)
+      const ci = rows.find((r: any) => r.check_in)?.check_in
+      const co = rows.find((r: any) => r.check_out)?.check_out
+      today = {
+        state: open ? 'checked_in' : done ? 'done' : 'none',
+        check_in: ci ? hhmm(String(ci)) : '',
+        check_out: co ? hhmm(String(co)) : '',
+      }
+    } catch { /* 没考勤记录不影响卡片 */ }
+
     return NextResponse.json({
       success: true,
+      today,
       profile: {
         id: student.id,
         name: String(student.name || ''),

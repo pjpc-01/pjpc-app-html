@@ -1,0 +1,310 @@
+/**
+ * 考勤打卡核心（2026-12-17 从 app/api/attendance/checkin/route.ts 抽出来）
+ *
+ * 为什么抽出：学生卡里新增「手机打卡」也要走一模一样的签到/签退 + 积分逻辑，
+ * 复制一份 150 行肯定两边跑偏（积分去重、跨天签退、防误刷都是踩过坑的）。
+ * 员工在柜台刷卡（route 调 performCheckin）和学生手机打卡（/api/student/checkin 调同一个）共用。
+ */
+import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
+import { formatGrade } from '@/lib/utils'
+import { gradeCanon } from '@/lib/grades'
+import { applyPoints } from '@/lib/points'
+import { pbEqParam } from '@/lib/pb-filter'
+
+export type PerformCheckinArgs = {
+  token: string
+  personId: string
+  personName?: string
+  personType?: 'student' | 'teacher'
+  center?: string
+  method?: string
+  notes?: string
+}
+
+async function pbCreate(token: string, collection: string, data: any) {
+  const res = await pbFetchRaw(`/api/collections/${collection}/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
+  return res.json()
+}
+
+async function pbUpdate(token: string, collection: string, id: string, data: any) {
+  const res = await pbFetchRaw(`/api/collections/${collection}/records/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), token: token })
+  return res.json()
+}
+
+/** 本地日期 YYYY-MM-DD（不用 UTC） */
+export function todayLocal(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** 返回 { status, body } —— 调用方自己 NextResponse.json(body, { status }) */
+export async function performCheckin(args: PerformCheckinArgs): Promise<{ status: number; body: any }> {
+  const {
+    token,
+    personId,
+    personName,
+    personType = 'student',
+    center,
+    method = 'nfc',
+    notes = '',
+  } = args
+
+  const resolvedCenter = center || 'BATU14'
+  const isTeacher = personType === 'teacher'
+  const collectionName = isTeacher ? 'teacher_attendance' : 'student_attendance'
+  const idField = isTeacher ? 'teacher_id' : 'student_id'
+  const nameField = isTeacher ? 'teacher_name' : 'student_name'
+
+  const resolvedName = personName || personId
+
+  const now = new Date()
+  const today = todayLocal()
+
+  // ── Determine action ─────────────────────────
+  // 用 date 字段（todayLocal() 写入的本地日期）判断“今天已有的记录”。
+  // ⚠️ 不要用 created 比较：PB 的 created 是 UTC，本地 00:00-08:00 打卡的记录会被漏掉，
+  // 导致同一天被判定成两次“签到”（而不是签到+签退），积分也会重复发。
+  // ⚠️ date 是 PB 的 date 类型字段（存成 "2026-09-28 00:00:00.000Z"），
+  //    用 date = "2026-09-28" 永远查不到（实测 0 条）→ action 会永远判成「签到」。
+  //    必须用范围比较。
+  const dateFilter = `${idField}="${personId}" && date >= "${today} 00:00:00" && date <= "${today} 23:59:59"`
+  const prevRes = await pbFetchRaw(`/api/collections/${collectionName}/records?perPage=10&sort=-created&filter=${encodeURIComponent(dateFilter)}`, { token: token }).then(r => r.json())
+
+  const prev = prevRes.items?.[0]
+  // 今天那条「已签到、还没签退」的行 —— 签退要 PATCH 它
+  let openRow = (prevRes.items || []).find((r: any) =>
+    (r.notes || '').startsWith('[签到]') && !r.check_out
+  )
+  // 今天是否已完整走过一次「签到 + 签退」
+  const completedToday = (prevRes.items || []).some((r: any) => !!r.check_out)
+
+  let action: 'check_in' | 'check_out'
+  if (openRow) {
+    action = 'check_out'
+  } else if (!prev) {
+    action = 'check_in'
+  } else if (completedToday) {
+    // 已有完整一进一出 → 不再新建。以前这里会退回新建，产生 check_in=check_out 的脏行。
+    return {
+      status: 200,
+      body: {
+        success: false, action: 'none', action_key: 'none', error: '今天已完成签到和签退',
+        person_type: personType, person: { id: personId, name: resolvedName, type: personType },
+      },
+    }
+  } else {
+    // 今天还没记录：可能是跨天（昨晚来、现在凌晨走）→ 回看 24h 有没有「已签到未签退」的行
+    openRow = await findOpenRowWithin24h(token, collectionName, idField, personId)
+    action = openRow ? 'check_out' : 'check_in'
+  }
+
+  // ── 防误刷：同一人两次刷卡间隔过短 = 重复读卡，不写库（实测有 1.2 秒误刷被判签退 → 工时算 0）
+  const MIN_SCAN_GAP_MS = 60 * 1000
+  const lastStamp = action === 'check_out' && openRow
+    ? (openRow.check_in || openRow.created)
+    : (prev ? (prev.check_out || prev.check_in || prev.created) : null)
+  if (lastStamp) {
+    const gapMs = now.getTime() - new Date(lastStamp).getTime()
+    if (gapMs >= 0 && gapMs < MIN_SCAN_GAP_MS) {
+      return {
+        status: 200,
+        body: {
+          success: false, action: 'none', action_key: 'none',
+          message: `重复刷卡（间隔 ${Math.round(gapMs / 1000)} 秒），已忽略`,
+          person_type: personType, person: { id: personId, name: resolvedName, type: personType },
+        },
+      }
+    }
+  }
+
+  const actionLabel = action === 'check_in' ? '签到' : '签退'
+  const actionNotes = `[${actionLabel}] ${notes || `NFC打卡 - ${method}`}`
+
+  // ── Write record ─────────────────────────────
+  // 签到：新建一条记录。
+  // 签退：更新「今天那条还没签退的签到记录」的 check_out —— 以前无论签到签退都新建，
+  //       导致 check_out 永远为空、签退时间被塞进新行的 check_in，薪资按 check_out
+  //       算工时的老师因此算成 0。
+  const baseData: any = {
+    [idField]: personId,
+    [nameField]: resolvedName,
+    center: resolvedCenter,
+    date: today,
+    status: 'present',
+    method,
+    device_info: JSON.stringify({ method, action, source: 'nfc' }),
+  }
+  if (isTeacher) {
+    baseData.branch_code = resolvedCenter
+    baseData.branch_name = resolvedCenter
+  }
+
+  let record: any
+  if (action === 'check_out') {
+    // 今天没有开着的签到行 → 回看 24 小时（晚上来、凌晨走，签退落到新一天）
+    const target = openRow
+    if (target) {
+      record = await pbUpdate(token, collectionName, target.id, {
+        check_out: now.toISOString(),
+        notes: `${target.notes} | [签退] ${method}`,
+      })
+    } else {
+      // 历史脏数据：退回新建，绝不丢打卡
+      record = await pbCreate(token, collectionName, {
+        ...baseData,
+        check_in: now.toISOString(),
+        check_out: now.toISOString(),
+        notes: actionNotes,
+      })
+    }
+  } else {
+    record = await pbCreate(token, collectionName, {
+      ...baseData,
+      check_in: now.toISOString(),
+      check_out: '',
+      notes: actionNotes,
+    })
+  }
+
+  // ── Points integration ─────────────────────
+  let pointsResult: any = null
+  if (!isTeacher) {
+    try {
+      pointsResult = await handlePointsIntegration(token, personId, resolvedCenter, record, action)
+    } catch (e: any) {
+      // 以前这里是个空 catch —— 积分链坏了好几个月（2026-05→11 一条打卡流水都没有）都没人知道
+      console.error('[POINTS] 打卡积分失败:', e?.message || e)
+      pointsResult = { granted: false, error: String(e?.message || e) }
+    }
+  }
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      action: actionLabel,
+      action_key: action,
+      message: `${actionLabel}成功`,
+      person_type: personType,
+      data: record,
+      person: { id: personId, name: resolvedName, type: personType },
+      points: pointsResult,
+    },
+  }
+}
+
+// ─── Points Integration ──────────────────────────
+
+async function resolveGradeLines(token: string, studentId: string, settings: any) {
+  let deadline = settings.checkin_deadline
+  let minimum = settings.checkout_minimum
+  try {
+    const studentRes = await pbFetchRaw(`/api/collections/students/records/${studentId}?fields=grade`, { token: token }).then(r => r.json())
+    const raw = studentRes.grade
+    if (raw) {
+      const canon = gradeCanon(raw)
+      const go = (settings.grade_overrides || []).find((g: any) => {
+        const goGrade = g.grade
+        return goGrade === canon || goGrade === raw || gradeCanon(goGrade) === canon || formatGrade(goGrade) === canon
+      })
+      if (go) {
+        if (go.checkin_deadline) deadline = go.checkin_deadline
+        if (go.checkout_minimum) minimum = go.checkout_minimum
+      }
+    }
+  } catch { /* 用全局默认 */ }
+  return { deadline, minimum }
+}
+
+async function handlePointsIntegration(
+  token: string, studentId: string, center: string, record: any, action: 'check_in' | 'check_out' = 'check_in'
+) {
+  // Load settings
+  let settings: any = {
+    checkin_deadline: "14:00",
+    checkout_minimum: "17:00",
+    points_checkin: 2,
+    points_late: -1,
+    points_early: -1,
+    points_absent: -3,
+    enable_points: true,
+    grade_overrides: [] as any[],
+    teacher_overrides: [] as any[],
+  }
+  try {
+    // Try center-specific first
+    let settingsUrl = `${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=${pbEqParam('center', center)}`
+    let settingsRes = await pbFetchRaw(settingsUrl, { token: token }).then(r => r.json())
+    if (!settingsRes.items?.[0]?.config) {
+      // Fallback to default
+      settingsUrl = `${PB_URL}/api/collections/attendance_settings/records?perPage=1&filter=center="default"`
+      settingsRes = await pbFetchRaw(settingsUrl, { token: token }).then(r => r.json())
+    }
+    if (settingsRes.items?.[0]?.config) {
+      settings = { ...settings, ...settingsRes.items[0].config }
+    }
+  } catch { /* use defaults */ }
+
+  if (!settings.enable_points) return { skipped: true }
+
+  // 年级专属的截止 / 最低签退时间
+  const { deadline, minimum } = await resolveGradeLines(token, studentId, settings)
+
+  // ── 签退：早退扣分（points_early 以前从未被读过）──
+  if (action === 'check_out') {
+    if (!minimum) return { skipped: true, reason: '未配置最低签退时间' }
+    const outStr = hhmm(record.check_out || record.created)
+    if (!(outStr < minimum)) return { skipped: true, reason: `正常签退（${outStr} ≥ ${minimum}）` }
+    const pts = settings.points_early ?? -1
+    if (!pts) return { skipped: true, reason: '早退不扣分（points_early=0）' }
+    const reason = `考勤早退 (${outStr}, 线 ${minimum})`
+    return await applyAttendancePoints(token, studentId, pts, reason, ['考勤早退'])
+  }
+
+  // ── 签到：迟到 / 准时 ──
+  const timeStr = hhmm(record.check_in || record.created)
+  const isLate = !!deadline && timeStr > deadline
+  const points = isLate ? (settings.points_late ?? -1) : (settings.points_checkin ?? 2)
+  const reason = isLate ? `考勤迟到 (${timeStr}, 线 ${deadline})` : '考勤打卡签到'
+  const res = await applyAttendancePoints(token, studentId, points, reason,
+    isLate ? ['考勤迟到', '考勤打卡签到'] : ['考勤打卡签到', '考勤迟到'])
+  return { ...res, is_late: isLate }
+}
+
+/** 本地 HH:MM */
+function hhmm(iso: string): string {
+  const t = new Date(iso)
+  return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`
+}
+
+/**
+ * 写考勤积分：走唯一入口 lib/points.ts。
+ * 去重也搬进去了（锁内查当日同类），否则先查后写中间能被并发插队。
+ */
+async function applyAttendancePoints(
+  token: string, studentId: string, points: number, reason: string, dedupTerms: string[]
+) {
+  try {
+    const r = await applyPoints({
+      studentId,
+      delta: Number(points),
+      reason,
+      dedupeTerms: dedupTerms,
+      token,
+    })
+    if (r.skipped) return { skipped: true, reason: r.skipped }
+    return { granted: true, points: r.applied, reason, points_before: r.before, points_after: r.after }
+  } catch (e: any) {
+    return { skipped: true, reason: e?.message || '写积分失败' }
+  }
+}
+
+/** 找该人最近 24h 内「已签到未签退」的行（跨天签退） */
+async function findOpenRowWithin24h(token: string, collection: string, idField: string, personId: string) {
+  try {
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ')
+    const filter = `${idField}="${personId}" && created >= "${since}"`
+    const res = await pbFetchRaw(`/api/collections/${collection}/records?perPage=20&sort=-created&filter=${encodeURIComponent(filter)}`, { token: token }).then(r => r.json())
+    return (res.items || []).find((r: any) => (r.notes || '').startsWith('[签到]') && !r.check_out) || null
+  } catch { return null }
+}

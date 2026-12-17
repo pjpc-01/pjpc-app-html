@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import Link from "next/link"
-import { X, Copy, Check, Palette, ImagePlus, Trash2, ChevronRight } from "lucide-react"
+import { X, Copy, Check, Palette, ImagePlus, Trash2, ChevronRight, Nfc } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { formatGrade } from "@/lib/utils"
 import { CARD_THEMES, cardTheme, levelInfo, DEFAULT_CARD_THEME } from "@/lib/card-themes"
@@ -36,6 +36,7 @@ type CardDetail = {
   earned_count: number
   total: number
   nfc: { uid: string; status: string } | null
+  today: { state: "none" | "checked_in" | "done"; check_in: string; check_out: string }
 }
 
 type FaceProps = {
@@ -148,6 +149,8 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
   const [saved, setSaved] = useState(false)
   const [copied, setCopied] = useState(false)
   const [busyPhoto, setBusyPhoto] = useState(false)
+  const [punching, setPunching] = useState(false)
+  const [pinMsg, setPinMsg] = useState("")
 
   const sid = String(student?.id || "")
   const bgName = String(student?.card_bg || "")
@@ -213,6 +216,28 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
       setError(t("图片打不开"))
     } finally {
       setBusyPhoto(false)
+    }
+  }
+
+  // 手机打卡：拿卡片管理里本人那张 NFC 卡签到 / 签退（后端自己查卡，前端不传卡号）
+  const punch = async () => {
+    setPunching(true)
+    setPinMsg("")
+    try {
+      const r = await fetch("/api/student/checkin", { method: "POST" })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d?.success) {
+        setPinMsg(String(d?.error || d?.message || t("打卡失败")))
+        return
+      }
+      const pts = d?.points?.granted ? ` · +${d.points.points}` : ""
+      setPinMsg(`${String(d?.message || "")}${pts}`)
+      await loadDetail()
+      onUpdated?.()
+    } catch (e: any) {
+      setPinMsg(String(e?.message || t("打卡失败")))
+    } finally {
+      setPunching(false)
     }
   }
 
@@ -384,17 +409,47 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
                 <div className="rounded-2xl bg-white/10 p-4">
                   <div className="text-[13px] font-semibold">{t("门禁卡")}</div>
                   {detail?.nfc?.uid ? (
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <div className="truncate font-mono text-[15px] tracking-wide tabular-nums">{detail.nfc.uid}</div>
-                      <button
-                        type="button"
-                        onClick={copyUid}
-                        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-3 text-[12.5px] font-medium text-neutral-900"
-                      >
-                        {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                        {copied ? t("已复制") : t("复制卡号")}
-                      </button>
-                    </div>
+                    <>
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <div className="truncate font-mono text-[15px] tracking-wide tabular-nums">{detail.nfc.uid}</div>
+                        <button
+                          type="button"
+                          onClick={copyUid}
+                          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[12.5px] font-medium text-white"
+                        >
+                          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                          {copied ? t("已复制") : t("复制卡号")}
+                        </button>
+                      </div>
+
+                      <div className="mt-3 text-[12px] text-white/60">
+                        {detail.today?.state === "checked_in"
+                          ? `${t("已签到")} ${detail.today.check_in} · ${t("还没签退")}`
+                          : detail.today?.state === "done"
+                            ? `${t("今天已完成")} ${detail.today.check_in}${detail.today.check_out ? " – " + detail.today.check_out : ""}`
+                            : t("今天还没打卡")}
+                      </div>
+
+                      {detail.today?.state !== "done" && (
+                        <button
+                          type="button"
+                          onClick={() => { void punch() }}
+                          disabled={punching}
+                          className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-[14px] font-semibold text-white disabled:opacity-60"
+                        >
+                          <Nfc className="h-4 w-4" />
+                          {punching
+                            ? t("打卡中...")
+                            : detail.today?.state === "checked_in"
+                              ? t("签退")
+                              : t("手机打卡")}
+                        </button>
+                      )}
+
+                      {pinMsg && (
+                        <div className="mt-2 text-[12.5px] text-emerald-200">{pinMsg}</div>
+                      )}
+                    </>
                   ) : (
                     <div className="mt-1.5 text-[12px] text-white/55">{t("还没有发卡，找老师登记")}</div>
                   )}
