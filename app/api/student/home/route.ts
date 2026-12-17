@@ -154,6 +154,9 @@ export async function GET(request: NextRequest) {
         id: student.id, name: student.name, student_id: student.student_id,
         grade: student.grade, center: student.center, avatar: student.avatar,
         points: Number(student.points || 0), points_enabled: student.points_enabled !== false,
+        // 学生卡（2026-12-17）：首页小卡直接用主题/背景/称号，点开再从 /api/student/card 取完整 profile
+        title: student.title || '', title_icon: student.title_icon || '',
+        card_theme: student.card_theme || '', card_bg: student.card_bg || '',
       },
       today: { date: today, weekday: todayName, weekday_zh: DAY_ZH[todayName] || '', classes: todayClasses, next: nextClass },
       week_schedule: allMySchedule,
