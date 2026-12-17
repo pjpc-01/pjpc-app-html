@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import Link from "next/link"
-import { X, Copy, Check, Palette, ImagePlus, Trash2, ChevronRight, Nfc } from "lucide-react"
+import { X, Copy, Check, Palette, ImagePlus, Trash2, ChevronRight, SmartphoneNfc } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { formatGrade } from "@/lib/utils"
 import { CARD_THEMES, cardTheme, levelInfo, DEFAULT_CARD_THEME } from "@/lib/card-themes"
@@ -141,7 +141,7 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
   const [detail, setDetail] = useState<CardDetail | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
-  const [tab, setTab] = useState<"profile" | "design">("profile")
+  const [tab, setTab] = useState<"profile" | "design" | "wallet">("profile")
   const [pickTheme, setPickTheme] = useState<string>(DEFAULT_CARD_THEME)
   const [pendingBg, setPendingBg] = useState("")
   const [removeBg, setRemoveBg] = useState(false)
@@ -149,8 +149,6 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
   const [saved, setSaved] = useState(false)
   const [copied, setCopied] = useState(false)
   const [busyPhoto, setBusyPhoto] = useState(false)
-  const [punching, setPunching] = useState(false)
-  const [pinMsg, setPinMsg] = useState("")
 
   const sid = String(student?.id || "")
   const bgName = String(student?.card_bg || "")
@@ -216,28 +214,6 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
       setError(t("图片打不开"))
     } finally {
       setBusyPhoto(false)
-    }
-  }
-
-  // 手机打卡：拿卡片管理里本人那张 NFC 卡签到 / 签退（后端自己查卡，前端不传卡号）
-  const punch = async () => {
-    setPunching(true)
-    setPinMsg("")
-    try {
-      const r = await fetch("/api/student/checkin", { method: "POST" })
-      const d = await r.json().catch(() => ({}))
-      if (!r.ok || !d?.success) {
-        setPinMsg(String(d?.error || d?.message || t("打卡失败")))
-        return
-      }
-      const pts = d?.points?.granted ? ` · +${d.points.points}` : ""
-      setPinMsg(`${String(d?.message || "")}${pts}`)
-      await loadDetail()
-      onUpdated?.()
-    } catch (e: any) {
-      setPinMsg(String(e?.message || t("打卡失败")))
-    } finally {
-      setPunching(false)
     }
   }
 
@@ -430,25 +406,14 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
                             : t("今天还没打卡")}
                       </div>
 
-                      {detail.today?.state !== "done" && (
-                        <button
-                          type="button"
-                          onClick={() => { void punch() }}
-                          disabled={punching}
-                          className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-[14px] font-semibold text-white disabled:opacity-60"
-                        >
-                          <Nfc className="h-4 w-4" />
-                          {punching
-                            ? t("打卡中...")
-                            : detail.today?.state === "checked_in"
-                              ? t("签退")
-                              : t("手机打卡")}
-                        </button>
-                      )}
-
-                      {pinMsg && (
-                        <div className="mt-2 text-[12.5px] text-emerald-200">{pinMsg}</div>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => { setTab("wallet"); setError("") }}
+                        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[14px] font-semibold text-neutral-900"
+                      >
+                        <SmartphoneNfc className="h-4 w-4" />
+                        {t("手机当卡（放进手机钱包）")}
+                      </button>
                     </>
                   ) : (
                     <div className="mt-1.5 text-[12px] text-white/55">{t("还没有发卡，找老师登记")}</div>
@@ -461,6 +426,41 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
                   className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[14px] font-semibold text-neutral-900"
                 >
                   <Palette className="h-4 w-4" />{t("设计卡片")}
+                </button>
+              </div>
+            ) : tab === "wallet" ? (
+              <div className="mt-4 space-y-3 text-white">
+                <div className="rounded-2xl bg-white/10 p-4">
+                  <div className="text-[14px] font-semibold">{t("手机当卡（放进手机钱包）")}</div>
+                  <div className="mt-1.5 text-[12.5px] leading-relaxed text-white/70">
+                    {t("你的学生卡是普通门禁卡。把它放进手机自带的钱包后，手机贴读卡器就等于刷卡打卡，不用带实体卡。")}
+                  </div>
+                  <ol className="mt-3 space-y-2 text-[12.5px] leading-relaxed text-white/80">
+                    <li>{t("1. 打开手机自带的钱包：小米/红米 → 小米钱包；华为/荣耀 → 华为钱包；OPPO / vivo 也有门卡功能")}</li>
+                    <li>{t("2. 找「门禁卡 / 门卡 / 钥匙」→「模拟门卡」或「添加」")}</li>
+                    <li>{t("3. 把这张实体学生卡贴在手机背面，等它读完")}</li>
+                    <li>{t("4. 名字可以改成「温馨小屋」；之后手机贴读卡器就是打卡")}</li>
+                  </ol>
+                </div>
+
+                <div className="rounded-2xl bg-white/10 p-4">
+                  <div className="text-[13px] font-semibold">{t("要注意")}</div>
+                  <ul className="mt-2 space-y-2 text-[12.5px] leading-relaxed text-white/75">
+                    <li>{t("· 手机提示「卡片已加密，部分数据未能复制」不用慌，先去读卡器试一下，能响就说明能用")}</li>
+                    <li>{t("· 手机里读到的还是同一个卡号，学校这边不用重新登记，积分照算")}</li>
+                    <li>{t("· iPhone 的 Apple 钱包不能模拟门禁卡，只能用实体卡")}</li>
+                    <li>{t("· 手机没有钱包门卡功能的话，继续用实体卡")}</li>
+                  </ul>
+                </div>
+
+                {error && <div className="rounded-xl bg-rose-500/15 px-3 py-2 text-[12.5px] text-rose-200">{error}</div>}
+
+                <button
+                  type="button"
+                  onClick={() => { setTab("profile"); setError("") }}
+                  className="flex h-12 w-full items-center justify-center rounded-2xl bg-white text-[14px] font-semibold text-neutral-900"
+                >
+                  {t("返回")}
                 </button>
               </div>
             ) : (
