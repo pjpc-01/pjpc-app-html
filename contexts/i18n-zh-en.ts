@@ -4634,4 +4634,8 @@ export const ZH_TO_EN: Record<string, string> = {
   "文件太大（最大 15MB）": "File too large (max 15MB)",
   "删除这份月结单？": "Delete this statement?",
   "还没有放月结单": "No statements yet",
+  "头像": "Profile photo",
+  "上传头像": "Upload photo",
+  "恢复默认头像": "Use default photo",
+  "默认用你原本的头像": "Uses your existing photo by default",
 }
