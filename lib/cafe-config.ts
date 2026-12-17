@@ -6,3 +6,5 @@
  * 要重新开：CAFE_FROZEN = false 再 build。
  */
 export const CAFE_FROZEN = true
+// 定格的是哪一天营业的数据（厨房屏「今日订单 / 今日已收 / 已完成」都按这天算，不会跟着日历翻页变空）
+export const CAFE_FROZEN_DAY = "2026-12-16"

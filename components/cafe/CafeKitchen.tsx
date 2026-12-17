@@ -5,7 +5,7 @@ import { useLanguage } from "@/contexts/language-context"
 import CafeReceipt from "./CafeReceipt"
 import CafeOrderDetail from "./CafeOrderDetail"
 import { CAFE_PAY as PAY, CAFE_PAY_LABEL as PAY_LABEL } from "./cafe-pay"
-import { CAFE_FROZEN } from "@/lib/cafe-config"
+import { CAFE_FROZEN, CAFE_FROZEN_DAY } from "@/lib/cafe-config"
 
 /**
  * 咖啡馆厨房屏（2026-12-15 建）—— 需要登录（学生/老师/管理员都行）。
@@ -206,7 +206,8 @@ export default function CafeKitchen() {
   const dayKey = (v: string) =>
     new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" })
       .format(new Date(String(v).replace(" ", "T")))
-  const today = dayKey(new Date().toISOString())
+  // 定格时按定格那天算「今天」，否则过了午夜统计会变空（2026-12-16 老板：怎么刷新变今天的了）
+  const today = CAFE_FROZEN ? CAFE_FROZEN_DAY : dayKey(new Date().toISOString())
   const dayOf = (o: Order) => o.day || (o.created ? dayKey(o.created) : today)
   // 号码 = 桌号 + 当桌当天序号（#801 = 桌 8 第一单），老单没有 code 字段就按这个拼
   const codeOf = (o: Order) => o.code || `${o.table || ""}${String(o.seq).padStart(2, "0")}`
@@ -273,7 +274,7 @@ export default function CafeKitchen() {
 
         {CAFE_FROZEN && (
           <div className="mt-3 rounded-xl bg-neutral-200/70 px-3 py-2 text-[12.5px] text-neutral-600">
-            {t("今天已结束，数据已定格（只能看）")}
+            {t("今天已结束，数据已定格（只能看）")} · {CAFE_FROZEN_DAY}
           </div>
         )}
 
