@@ -11,7 +11,7 @@ import Link from "next/link"
 import { useLanguage } from "@/contexts/language-context"
 import { useStudentHome } from "@/hooks/useStudentHome"
 import { useMemo } from "react"
-import { formatGrade } from "@/lib/utils"
+import StudentCard from "@/components/student/StudentCard"
 import { isCourseOnly } from "@/lib/enrollment"
 import { CalendarDays, Target, Megaphone, CalendarCheck, FileText, Award, AlertCircle, Smartphone, ListChecks, GraduationCap, Coffee } from "lucide-react"
 
@@ -30,13 +30,6 @@ const TILES = [
   // 设置只在头像抽屉（跟家长端同一口径），首页不重复摆
 ]
 
-function initials(name: string) {
-  const raw = String(name || "").trim()
-  if (!raw) return "·"
-  if (/[\u4e00-\u9fa5]/.test(raw)) return raw.replace(/[^\u4e00-\u9fa5]/g, "").slice(-2)
-  const p = raw.split(/\s+/)
-  return p.length === 1 ? p[0].slice(0, 2).toUpperCase() : (p[0][0] + p[p.length - 1][0]).toUpperCase()
-}
 
 export default function MyPage() {
   const { t } = useLanguage()
@@ -100,24 +93,8 @@ export default function MyPage() {
         </div>
       )}
 
-      {/* 学生卡（2026-12-15 老板：student card 要放首页） */}
-      <div className="rounded-3xl bg-white p-4 ring-1 ring-neutral-200/70">
-        <div className="flex items-center gap-3">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-neutral-900 text-[16px] font-semibold text-white">
-            {initials(s?.name || "")}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[18px] font-semibold leading-tight text-neutral-900">{s?.name || "-"}</div>
-            <div className="mt-1 text-[12.5px] text-neutral-500">
-              {[formatGrade(s?.grade, s?.is_peralihan), s?.center].filter(Boolean).join(" · ")}
-            </div>
-          </div>
-        </div>
-        <div className="mt-3 flex items-center justify-between border-t border-dashed border-neutral-200 pt-2.5">
-          <span className="text-[11px] tracking-wide text-neutral-400">{t("学号")}</span>
-          <span className="text-[13.5px] font-semibold tabular-nums text-neutral-800">{s?.student_id || "—"}</span>
-        </div>
-      </div>
+      {/* 学生卡（2026-12-17：Google Wallet 式点开放大 + 自己设计卡面 + 游戏式 profile） */}
+      <StudentCard student={s} points={Number(data.points?.total ?? 0)} onUpdated={reload} />
 
       <div className="mt-4 grid grid-cols-3 gap-2">
         {[
