@@ -3,6 +3,7 @@ import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { pbFetchRaw } from '@/lib/pb-fetch'
 import { pbEsc } from '@/lib/pb-filter'
+import { parseBankStatementRecord } from '@/lib/bank-statement-parse'
 
 /**
  * 银行月结单（bank statement）存档（2026-12-17 老板：经营支出页要能放 bank statement）
@@ -13,6 +14,7 @@ import { pbEsc } from '@/lib/pb-filter'
  */
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+export const maxDuration = 180
 
 const ROLES = ['admin', 'office_admin']
 const MAX_MB = 15
@@ -44,6 +46,8 @@ export async function GET(request: NextRequest) {
       created: r.created || '',
       file_name: String(r.file || ''),
       url: fileUrl(r.id, r.file),
+      transactions: Array.isArray(r.transactions) ? r.transactions : [],
+      parse_error: String(r.parse_error || ''),
     }))
     return NextResponse.json({ success: true, items })
   } catch (e) {
@@ -87,6 +91,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: `上传失败（HTTP ${res.status}）${t.slice(0, 160)}` }, { status: 500 })
     }
     const rec: any = await res.json()
+    // 上传完马上读交易行（失败不影响上传，parse_error 留给前端显示/重读）
+    const parsed = await parseBankStatementRecord(rec.id)
     return NextResponse.json({
       success: true,
       item: {
@@ -98,6 +104,8 @@ export async function POST(request: NextRequest) {
         created: rec.created || '',
         file_name: String(rec.file || ''),
         url: fileUrl(rec.id, rec.file),
+        transactions: parsed.transactions,
+        parse_error: parsed.parse_error,
       },
     })
   } catch (e) {

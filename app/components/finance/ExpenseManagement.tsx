@@ -146,6 +146,23 @@ export default function ExpenseManagement() {
     }
   }
 
+  /** 月结单里某笔交易 → 打开「添加支出」并预填（会计核对后再保存） */
+  const expenseFromTx = (tx: { date: string; amount: number; description: string; category?: string }) => {
+    const guessCat = tx.category ? cat.categories.find((c) => c.name === tx.category) : null
+    receiptFileCleanup()
+    setNewExpense({
+      date: tx.date || localDateKey(),
+      category: guessCat?.key || "",
+      description: (tx.description || "").slice(0, 200),
+      amount: Number(tx.amount) ? String(tx.amount) : "",
+      method: "Bank Transfer",
+      centerId: "",
+    })
+    setOcrMsg("")
+    setOcrOk(false)
+    setIsAddDialogOpen(true)
+  }
+
   const receiptFileCleanup = () => {
     setReceiptFile(null)
     setOcrMsg("")
@@ -700,7 +717,7 @@ export default function ExpenseManagement() {
         </CardContent>
       </Card>
 
-      <BankStatementsCard />
+      <BankStatementsCard onUseTx={expenseFromTx} />
       <UtilityBillsCard />
       <ExpenseCategoryManager
         open={isCategoryManagerOpen}
