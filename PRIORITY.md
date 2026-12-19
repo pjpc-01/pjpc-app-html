@@ -34,13 +34,14 @@
 - 工具链 JDK 21 + Android SDK 35（`~/.hermes/tools`，无 sudo）
 - `mobile/` Capacitor 壳，`server.url=https://pjpcapp.com` → 网页改完全端立刻生效
 - `/api/app-version` 版本握手 + 维护窗口（01:00–06:15）
-- 临时图标 + 正式签名 keystore（`mobile/android/pjpc-release.jks`，密码在 `.env.local`）
+- 图标 + 启动画面 + 正式签名 keystore（`mobile/android/pjpc-release.jks`，密码在 `.env.local`）
+  - 2026-12-19：`scripts/make-app-icon.py` 改成从 `public/logo.png` 生成（图标 15 张 + 启动画面 11 张 + `mobile/icon-preview.png`），不再画临时「P」；启动画面原来还是 Capacitor 默认图，已换成 logo
 - **GitHub Release `v0.1.0`（3.0MB，公开可下载）**：https://github.com/pjpc-01/pjpc-app-html/releases/tag/v0.1.0
 
 **还没做（按顺序）**：
-1. **keystore 离线备份到 D 盘** —— 现在只在 `/home/pjpc/backups/mobile/`，丢了就不能覆盖升级（最急，5 分钟）
-2. 壳里接上 `minNativeVersion` 检查（接口有了，壳还没读，网页大改时旧包不会提示升级）
-3. 正式图标 / 名字（现在是临时「PJPC」+ 临时图标）
+1. ~~**keystore 离线备份到 D 盘**~~ **已做**（2026-12-19 核实：`/mnt/d/pjpc-backup/mobile/` 有 `pjpc-release.jks`、0.2.4 / 0.2.5 APK，已补 `密码.txt`）
+2. ~~壳里接上 `minNativeVersion` 检查~~ **已做**（2026-12-18 核实：`components/NativeShell.tsx` 用 `minSupportedVersionCode` 拦旧包；接口的 `minNativeVersion` 只是别名，两者都是 6）
+3. ~~正式图标 / 名字~~ **已做**（2026-12-02 `87ad24ad` 按新 logo 重出全部 mipmap；App 名「PJPC 安亲班」；2026-12-19 脚本与启动画面同步换新）
 4. ~~iPhone 家长 PWA~~ **已做**（2026-12-07 核实：`public/manifest.webmanifest`、`public/sw.js`、`icon-192/512/maskable`、`apple-touch-icon.png` 都在）
 5. ~~NFC 打卡原生插件~~ **已做**（2026-12-07 核实：`mobile/android/app/src/main/java/com/pjpc/app/PjpcNfcPlugin.java`）
 6. ~~下载入口页~~ **已做**（`app/install/page.tsx`，且 `/install` 在 PUBLIC_PATHS 未登录可看）
