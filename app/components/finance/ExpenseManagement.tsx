@@ -42,6 +42,7 @@ import {
   FileText,
   DollarSign,
   Paperclip,
+  Loader2,
   Eye,
   X,
   Briefcase,
@@ -94,6 +95,9 @@ export default function ExpenseManagement() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
+  const [ocrBusy, setOcrBusy] = useState(false)
+  const [ocrMsg, setOcrMsg] = useState("")
+  const [ocrOk, setOcrOk] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [newExpense, setNewExpense] = useState({
     date: localDateKey(),
@@ -144,6 +148,8 @@ export default function ExpenseManagement() {
 
   const receiptFileCleanup = () => {
     setReceiptFile(null)
+    setOcrMsg("")
+    setOcrOk(false)
     if (receiptPreview) {
       URL.revokeObjectURL(receiptPreview)
       setReceiptPreview(null)
@@ -172,6 +178,42 @@ export default function ExpenseManagement() {
     return `添加支出记录失败：${msg.slice(0, 200) || '未知错误'}`
   }
 
+  /** 收据 OCR：上传后自动读 日期 / 金额 / 商家 / 类别，预填到表单（识别不准就手动改） */
+  const runOcr = async (f: File) => {
+    setOcrBusy(true)
+    setOcrMsg("")
+    setOcrOk(false)
+    try {
+      const fd = new FormData()
+      fd.append("file", f)
+      const r = await fetch("/api/finance/expenses/ocr", { method: "POST", body: fd })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d?.success) throw new Error(String(d?.error || `HTTP ${r.status}`))
+      const flds = d.fields || {}
+      const guessCat = flds.category ? cat.categories.find((c) => c.name === String(flds.category)) : null
+      setNewExpense((prev) => ({
+        ...prev,
+        ...(flds.date ? { date: String(flds.date) } : {}),
+        ...(flds.amount ? { amount: String(flds.amount) } : {}),
+        ...(flds.vendor && !prev.description.trim() ? { description: String(flds.vendor) } : {}),
+        ...(guessCat && !prev.category ? { category: guessCat.key } : {}),
+      }))
+      const got = [flds.date, flds.amount, flds.vendor].filter(Boolean).length
+      if (got === 0) {
+        setOcrOk(false)
+        setOcrMsg(t("没有认出内容，请手动填写"))
+      } else {
+        setOcrOk(true)
+        setOcrMsg(t("已从收据读出，请核对"))
+      }
+    } catch {
+      setOcrOk(false)
+      setOcrMsg(t("识别失败，可手动填写"))
+    } finally {
+      setOcrBusy(false)
+    }
+  }
+
   const handleReceiptFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -193,6 +235,7 @@ export default function ExpenseManagement() {
     } else {
       setReceiptPreview(null)
     }
+    void runOcr(file)
   }
 
   // 凭证必须走 Next 代理：直连 127.0.0.1:8090 只有本机能开，用户在自己电脑上点就是空页
@@ -277,7 +320,7 @@ export default function ExpenseManagement() {
           <Button variant="outline" onClick={() => setIsCategoryManagerOpen(true)} className="flex items-center gap-2">
             <Tags className="h-4 w-4" /> {t("管理类别")}
           </Button>
-          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+          <Dialog open={isAddDialogOpen} onOpenChange={(v) => { setIsAddDialogOpen(v); if (!v) { setOcrMsg(""); setOcrOk(false) } }}>
             <DialogTrigger asChild>
               <Button className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white shadow-sm">
                 <Plus className="h-4 w-4" /> {t("添加支出")}
@@ -460,7 +503,16 @@ export default function ExpenseManagement() {
                         <Paperclip className="h-6 w-6 text-slate-400" />
                         <span className="text-sm text-slate-500">{t("点击上传收据照片或PDF")}</span>
                         <span className="text-[11px] text-slate-400">{t("支持 JPG / PNG / WebP / PDF，最大")} {MAX_RECEIPT_MB}MB</span>
+                        <span className="text-[11px] text-emerald-600">{t("上传后自动识别（可再手动修改）")}</span>
                       </Button>
+                    )}
+                    {ocrBusy && (
+                      <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("正在识别收据…")}
+                      </div>
+                    )}
+                    {!ocrBusy && ocrMsg && (
+                      <div className={"text-xs " + (ocrOk ? "text-emerald-600" : "text-amber-600")}>{ocrMsg}</div>
                     )}
                   </div>
                 </div>

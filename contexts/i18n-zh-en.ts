@@ -4638,4 +4638,9 @@ export const ZH_TO_EN: Record<string, string> = {
   "上传头像": "Upload photo",
   "恢复默认头像": "Use default photo",
   "默认用你原本的头像": "Uses your existing photo by default",
+  "正在识别收据…": "Reading receipt…",
+  "已从收据读出，请核对": "Filled from the receipt — please check",
+  "没有认出内容，请手动填写": "Couldn't read anything — fill it in manually",
+  "识别失败，可手动填写": "Couldn't read it — fill it in manually",
+  "上传后自动识别（可再手动修改）": "Auto-read after upload (you can edit)",
 }
