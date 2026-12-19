@@ -152,7 +152,7 @@ export async function GET(request: NextRequest) {
       achievements,
       student: {
         id: student.id, name: student.name, student_id: student.student_id,
-        grade: student.grade, center: student.center, avatar: student.avatar,
+        grade: student.grade, center: student.center, avatar: student.card_avatar || student.avatar,
         points: Number(student.points || 0), points_enabled: student.points_enabled !== false,
         // 学生卡（2026-12-17）：首页小卡直接用主题/背景/称号，点开再从 /api/student/card 取完整 profile
         title: student.title || '', title_icon: student.title_icon || '',

@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import Link from "next/link"
-import { X, Copy, Check, Palette, ImagePlus, Trash2, ChevronRight, SmartphoneNfc } from "lucide-react"
+import { X, Copy, Check, Palette, ImagePlus, Trash2, ChevronRight } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { formatGrade } from "@/lib/utils"
 import { CARD_THEMES, cardTheme, levelInfo, DEFAULT_CARD_THEME } from "@/lib/card-themes"
@@ -28,15 +28,14 @@ function initials(name: string) {
 type CardDetail = {
   profile: {
     id: string; name: string; student_id: string; grade: string; center: string
-    avatar: string; title: string; title_icon: string; points: number
+    avatar: string; avatar_default: string; title: string; title_icon: string; points: number
   }
-  design: { theme: string; bg: string }
+  design: { theme: string; bg: string; avatar: string }
   stats: { points: number; attendance: number; homework: number; contributed: number }
   badges: { code: string; name: string; icon: string }[]
   earned_count: number
   total: number
   nfc: { uid: string; status: string } | null
-  today: { state: "none" | "checked_in" | "done"; check_in: string; check_out: string }
 }
 
 type FaceProps = {
@@ -135,16 +134,45 @@ function compressImage(file: File, maxW = 1200): Promise<string> {
   })
 }
 
+/** 头像：中心裁成正方形，压到 400×400 的 JPEG（卡片上是圆形的） */
+function compressAvatar(file: File, size = 400): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      const side = Math.min(img.width, img.height)
+      const sx = Math.round((img.width - side) / 2)
+      const sy = Math.round((img.height - side) / 2)
+      const c = document.createElement("canvas")
+      c.width = size
+      c.height = size
+      const ctx = c.getContext("2d")
+      if (!ctx) return reject(new Error("canvas"))
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size)
+      resolve(c.toDataURL("image/jpeg", 0.86))
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error("bad image"))
+    }
+    img.src = url
+  })
+}
+
 export default function StudentCard({ student, points, onUpdated }: { student: any; points: number; onUpdated?: () => void }) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(false)
   const [detail, setDetail] = useState<CardDetail | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
-  const [tab, setTab] = useState<"profile" | "design" | "wallet">("profile")
+  const [tab, setTab] = useState<"profile" | "design">("profile")
   const [pickTheme, setPickTheme] = useState<string>(DEFAULT_CARD_THEME)
   const [pendingBg, setPendingBg] = useState("")
   const [removeBg, setRemoveBg] = useState(false)
+  const [pendingAvatar, setPendingAvatar] = useState("")
+  const [removeAvatar, setRemoveAvatar] = useState(false)
+  const [busyAvatar, setBusyAvatar] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -165,6 +193,8 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
       setPickTheme(String(d?.design?.theme || DEFAULT_CARD_THEME))
       setPendingBg("")
       setRemoveBg(false)
+      setPendingAvatar("")
+      setRemoveAvatar(false)
     } catch (e: any) {
       setError(String(e?.message || e))
     } finally {
@@ -217,16 +247,36 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
     }
   }
 
+  const onPickAvatar = async (f: File | null) => {
+    if (!f) return
+    if (!/^image\//.test(f.type || "")) { setError(t("只能选图片")); return }
+    setBusyAvatar(true)
+    setError("")
+    try {
+      const data = await compressAvatar(f)
+      setPendingAvatar(data)
+      setRemoveAvatar(false)
+      setSaved(false)
+    } catch {
+      setError(t("图片打不开"))
+    } finally {
+      setBusyAvatar(false)
+    }
+  }
+
   const save = async () => {
     setSaving(true)
     setError("")
     setSaved(false)
     try {
-      if (pendingBg) {
+      const up: Record<string, string> = {}
+      if (pendingBg) up.bgData = pendingBg
+      if (pendingAvatar) up.avatarData = pendingAvatar
+      if (Object.keys(up).length > 0) {
         const r = await fetch("/api/student/card", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ bgData: pendingBg }),
+          body: JSON.stringify(up),
         })
         const d = await r.json().catch(() => ({}))
         if (!r.ok || !d?.success) throw new Error(String(d?.error || t("保存失败")))
@@ -234,7 +284,11 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
       const r2 = await fetch("/api/student/card", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ theme: pickTheme, ...(removeBg ? { removeBg: true } : {}) }),
+        body: JSON.stringify({
+          theme: pickTheme,
+          ...(removeBg ? { removeBg: true } : {}),
+          ...(removeAvatar ? { removeAvatar: true } : {}),
+        }),
       })
       const d2 = await r2.json().catch(() => ({}))
       if (!r2.ok || !d2?.success) throw new Error(String(d2?.error || t("保存失败")))
@@ -265,6 +319,11 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
 
   const themeForFace = detail?.design?.theme || String(student?.card_theme || "")
   const bgForFace = detail ? detail.design.bg : homeBg
+  // 卡牌头像：设计时优先看刚选的预览；没自定义就用 detail 的 avatar（= card_avatar 或默认 avatar）
+  const hasCustomAvatar = Boolean(detail?.design?.avatar || pendingAvatar)
+  const avatarForFace = tab === "design"
+    ? (pendingAvatar || (removeAvatar ? String(detail?.profile?.avatar_default || "") : view.avatar))
+    : view.avatar
   const lv = levelInfo(detail?.stats?.points ?? view.points)
 
   const compact = (
@@ -309,7 +368,7 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
                 sid={view.sid}
                 grade={view.grade}
                 center={view.center}
-                avatar={view.avatar}
+                avatar={avatarForFace}
                 title={view.title}
                 titleIcon={view.titleIcon}
                 theme={tab === "design" ? pickTheme : themeForFace}
@@ -397,23 +456,6 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
                           {copied ? t("已复制") : t("复制卡号")}
                         </button>
                       </div>
-
-                      <div className="mt-3 text-[12px] text-white/60">
-                        {detail.today?.state === "checked_in"
-                          ? `${t("已签到")} ${detail.today.check_in} · ${t("还没签退")}`
-                          : detail.today?.state === "done"
-                            ? `${t("今天已完成")} ${detail.today.check_in}${detail.today.check_out ? " – " + detail.today.check_out : ""}`
-                            : t("今天还没打卡")}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => { setTab("wallet"); setError("") }}
-                        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[14px] font-semibold text-neutral-900"
-                      >
-                        <SmartphoneNfc className="h-4 w-4" />
-                        {t("手机当卡（放进手机钱包）")}
-                      </button>
                     </>
                   ) : (
                     <div className="mt-1.5 text-[12px] text-white/55">{t("还没有发卡，找老师登记")}</div>
@@ -426,41 +468,6 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
                   className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[14px] font-semibold text-neutral-900"
                 >
                   <Palette className="h-4 w-4" />{t("设计卡片")}
-                </button>
-              </div>
-            ) : tab === "wallet" ? (
-              <div className="mt-4 space-y-3 text-white">
-                <div className="rounded-2xl bg-white/10 p-4">
-                  <div className="text-[14px] font-semibold">{t("手机当卡（放进手机钱包）")}</div>
-                  <div className="mt-1.5 text-[12.5px] leading-relaxed text-white/70">
-                    {t("你的学生卡是普通门禁卡。把它放进手机自带的钱包后，手机贴读卡器就等于刷卡打卡，不用带实体卡。")}
-                  </div>
-                  <ol className="mt-3 space-y-2 text-[12.5px] leading-relaxed text-white/80">
-                    <li>{t("1. 打开手机自带的钱包：小米/红米 → 小米钱包；华为/荣耀 → 华为钱包；OPPO / vivo 也有门卡功能")}</li>
-                    <li>{t("2. 找「门禁卡 / 门卡 / 钥匙」→「模拟门卡」或「添加」")}</li>
-                    <li>{t("3. 把这张实体学生卡贴在手机背面，等它读完")}</li>
-                    <li>{t("4. 名字可以改成「温馨小屋」；之后手机贴读卡器就是打卡")}</li>
-                  </ol>
-                </div>
-
-                <div className="rounded-2xl bg-white/10 p-4">
-                  <div className="text-[13px] font-semibold">{t("要注意")}</div>
-                  <ul className="mt-2 space-y-2 text-[12.5px] leading-relaxed text-white/75">
-                    <li>{t("· 手机提示「卡片已加密，部分数据未能复制」不用慌，先去读卡器试一下，能响就说明能用")}</li>
-                    <li>{t("· 手机里读到的还是同一个卡号，学校这边不用重新登记，积分照算")}</li>
-                    <li>{t("· iPhone 的 Apple 钱包不能模拟门禁卡，只能用实体卡")}</li>
-                    <li>{t("· 手机没有钱包门卡功能的话，继续用实体卡")}</li>
-                  </ul>
-                </div>
-
-                {error && <div className="rounded-xl bg-rose-500/15 px-3 py-2 text-[12.5px] text-rose-200">{error}</div>}
-
-                <button
-                  type="button"
-                  onClick={() => { setTab("profile"); setError("") }}
-                  className="flex h-12 w-full items-center justify-center rounded-2xl bg-white text-[14px] font-semibold text-neutral-900"
-                >
-                  {t("返回")}
                 </button>
               </div>
             ) : (
@@ -487,6 +494,43 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
                       )}
                     </button>
                   ))}
+                </div>
+
+                <div className="rounded-2xl bg-white/10 p-4">
+                  <div className="text-[13px] font-semibold">{t("头像")}</div>
+                  <div className="mt-2.5 flex items-center gap-3">
+                    {avatarForFace ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={avatarForFace} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white/30" />
+                    ) : (
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/15 text-[15px] font-semibold">
+                        {initials(view.name)}
+                      </div>
+                    )}
+                    <div className="flex flex-1 flex-col gap-2">
+                      <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-white text-[13px] font-medium text-neutral-900">
+                        <ImagePlus className="h-4 w-4" />{busyAvatar ? t("处理中...") : t("上传头像")}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => { void onPickAvatar(e.target.files?.[0] || null); e.currentTarget.value = "" }}
+                        />
+                      </label>
+                      {(hasCustomAvatar || removeAvatar) && !removeAvatar && (
+                        <button
+                          type="button"
+                          onClick={() => { setPendingAvatar(""); setRemoveAvatar(true); setSaved(false) }}
+                          className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-white/10 text-[12.5px] text-white/80"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />{t("恢复默认头像")}
+                        </button>
+                      )}
+                      {!hasCustomAvatar && !removeAvatar && (
+                        <div className="text-[11.5px] text-white/50">{t("默认用你原本的头像")}</div>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="rounded-2xl bg-white/10 p-4">
