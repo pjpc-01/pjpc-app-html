@@ -364,7 +364,7 @@ export default function ExpenseManagement() {
                 <Plus className="h-4 w-4" /> {t("添加支出")}
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl overflow-hidden">
+            <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
               <DialogHeader className="space-y-3">
                 <div className="flex items-center gap-2">
                   <div className="p-2 bg-red-100 rounded-lg">
