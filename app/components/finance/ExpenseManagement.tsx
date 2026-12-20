@@ -173,6 +173,21 @@ export default function ExpenseManagement() {
     }
   }
 
+  /** 清空表单（取消/重新打开时用，避免上一次的金额、说明、收据残留在下一次） */
+  const resetExpenseForm = () => {
+    receiptFileCleanup()
+    setNewExpense({
+      date: localDateKey(),
+      category: "",
+      description: "",
+      amount: "",
+      method: "Bank Transfer",
+      centerId: ""
+    })
+    setOcrMsg("")
+    setOcrOk(false)
+  }
+
   // 收据附件限制（与 PB expenses.receipt 字段配置保持一致）
   const MAX_RECEIPT_MB = 20
   const MAX_RECEIPT_BYTES = MAX_RECEIPT_MB * 1024 * 1024
@@ -337,9 +352,9 @@ export default function ExpenseManagement() {
           <Button variant="outline" onClick={() => setIsCategoryManagerOpen(true)} className="flex items-center gap-2">
             <Tags className="h-4 w-4" /> {t("管理类别")}
           </Button>
-          <Dialog open={isAddDialogOpen} onOpenChange={(v) => { setIsAddDialogOpen(v); if (!v) { setOcrMsg(""); setOcrOk(false) } }}>
+          <Dialog open={isAddDialogOpen} onOpenChange={(v) => { setIsAddDialogOpen(v); if (!v) resetExpenseForm() }}>
             <DialogTrigger asChild>
-              <Button className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white shadow-sm">
+              <Button onClick={resetExpenseForm} className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white shadow-sm">
                 <Plus className="h-4 w-4" /> {t("添加支出")}
               </Button>
             </DialogTrigger>
@@ -536,7 +551,7 @@ export default function ExpenseManagement() {
               </div>
 
               <div className="flex justify-end gap-3 pt-6 border-t">
-                <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>{t('report.cancel')}</Button>
+                <Button variant="outline" onClick={() => { setIsAddDialogOpen(false); resetExpenseForm() }}>{t('report.cancel')}</Button>
                 <Button 
                   onClick={handleAddExpense} 
                   disabled={!isFormValid}
