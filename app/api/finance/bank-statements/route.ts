@@ -92,7 +92,12 @@ export async function POST(request: NextRequest) {
     }
     const rec: any = await res.json()
     // 上传完马上读交易行（失败不影响上传，parse_error 留给前端显示/重读）
-    const parsed = await parseBankStatementRecord(rec.id)
+    let parsed: { transactions: any[]; parse_error: string } = { transactions: [], parse_error: '' }
+    try {
+      parsed = await parseBankStatementRecord(rec.id)
+    } catch (e) {
+      parsed = { transactions: [], parse_error: e instanceof Error ? e.message : '读取失败，可点重新读取' }
+    }
     return NextResponse.json({
       success: true,
       item: {

@@ -44,10 +44,12 @@ function extOf(name: string) {
 }
 
 export async function parseBankStatementRecord(id: string): Promise<ParseResult> {
+  let existing: BankTransaction[] = []
   const token = await getAdminToken()
   const recRes = await pbFetchRaw(`/api/collections/bank_statements/records/${encodeURIComponent(id)}`, { token })
   if (!recRes.ok) throw new Error(`找不到这份月结单（HTTP ${recRes.status}）`)
   const rec: any = await recRes.json()
+  existing = Array.isArray(rec.transactions) ? rec.transactions : []
   const month = String(rec.month || '')
   const fileName = String(rec.file || '')
   if (!fileName) throw new Error('这份月结单没有文件')
@@ -70,14 +72,15 @@ export async function parseBankStatementRecord(id: string): Promise<ParseResult>
     const data: any = JSON.parse(last)
     if (!data?.ok) throw new Error(String(data?.error || '读取失败'))
     const transactions: BankTransaction[] = Array.isArray(data.transactions) ? data.transactions : []
+    const notice = String(data.notice || '')
     await pbFetchRaw(`/api/collections/bank_statements/records/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       token,
-      body: { transactions, parse_error: '' },
+      body: { transactions, parse_error: notice },
     })
     return {
       transactions,
-      parse_error: '',
+      parse_error: notice,
       engine: String(data.engine || ''),
       pages: Number(data.pages || 1),
       ms: Number(data.ms || 0),
@@ -90,7 +93,7 @@ export async function parseBankStatementRecord(id: string): Promise<ParseResult>
       token,
       body: { parse_error: msg },
     }).catch(() => {})
-    return { transactions: [], parse_error: msg || '读取失败' }
+    return { transactions: existing, parse_error: msg || '读取失败' }
   } finally {
     await fs.unlink(tmp).catch(() => {})
   }

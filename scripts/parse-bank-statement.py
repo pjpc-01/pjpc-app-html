@@ -355,24 +355,23 @@ def parse_file(path, stmt_month=""):
         if len(txs) >= MAX_TX:
             break
 
-    # 去重（同一日期+描述+金额，多页重复表头时的续行等）
-    seen = set()
-    uniq = []
-    for t in txs:
-        key = (t["date"], t["description"], t["amount"], t["direction"])
-        if key in seen:
-            continue
-        seen.add(key)
-        uniq.append(t)
-    txs = uniq
+    # 注意：不做「日期+描述+金额」去重 —— 同一天同金额的两笔真交易（两次 Grab、两次手续费）
+    # 会被吃掉；重复表头本来就不会产生交易行。
 
     total_out = round(sum(t["amount"] for t in txs if t["direction"] == "out"), 2)
     total_in = round(sum(t["amount"] for t in txs if t["direction"] == "in"), 2)
+
+    notes = []
+    if total_pages > len(pages):
+        notes.append(f"只读了前 {len(pages)} 页（共 {total_pages} 页）")
+    if len(txs) >= MAX_TX:
+        notes.append(f"只保留前 {MAX_TX} 笔交易")
 
     return {
         "ok": True,
         "engine": engine,
         "pages": total_pages,
+        "notice": "；".join(notes),
         "ms": int((time.time() - t0) * 1000),
         "transactions": txs,
         "summary": {

@@ -99,6 +99,7 @@ export default function ExpenseManagement() {
   const [ocrMsg, setOcrMsg] = useState("")
   const [ocrOk, setOcrOk] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const ocrSeq = useRef(0)
   const [newExpense, setNewExpense] = useState({
     date: localDateKey(),
     category: "",
@@ -164,6 +165,8 @@ export default function ExpenseManagement() {
   }
 
   const receiptFileCleanup = () => {
+    ocrSeq.current++ // 作废还在跑的 OCR（免得取消后结果又盖回表单）
+    setOcrBusy(false)
     setReceiptFile(null)
     setOcrMsg("")
     setOcrOk(false)
@@ -212,6 +215,7 @@ export default function ExpenseManagement() {
 
   /** 收据 OCR：上传后自动读 日期 / 金额 / 商家 / 类别，预填到表单（识别不准就手动改） */
   const runOcr = async (f: File) => {
+    const seq = ++ocrSeq.current
     setOcrBusy(true)
     setOcrMsg("")
     setOcrOk(false)
@@ -220,6 +224,7 @@ export default function ExpenseManagement() {
       fd.append("file", f)
       const r = await fetch("/api/finance/expenses/ocr", { method: "POST", body: fd })
       const d = await r.json().catch(() => ({}))
+      if (seq !== ocrSeq.current) return
       if (!r.ok || !d?.success) throw new Error(String(d?.error || `HTTP ${r.status}`))
       const flds = d.fields || {}
       const guessCat = flds.category ? cat.categories.find((c) => c.name === String(flds.category)) : null
@@ -239,10 +244,11 @@ export default function ExpenseManagement() {
         setOcrMsg(t("已从收据读出，请核对"))
       }
     } catch {
+      if (seq !== ocrSeq.current) return
       setOcrOk(false)
       setOcrMsg(t("识别失败，可手动填写"))
     } finally {
-      setOcrBusy(false)
+      if (seq === ocrSeq.current) setOcrBusy(false)
     }
   }
 

@@ -134,16 +134,43 @@ def guess_amount(lines):
     return round(max(allv), 2) if allv else None
 
 
+MONTHS_MAP = {m: i + 1 for i, m in enumerate(
+    ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+)}
+
+
+def _date_ok(y, mo, d):
+    return 2015 <= y <= 2035 and 1 <= mo <= 12 and 1 <= d <= 31
+
+
 def guess_date(lines):
     text = "\n".join(lines)
-    # 2026-11-28 / 2026.11.28 / 2026/11/28
-    m = re.search(r"\b(20\d{2})[/\-.](\d{1,2})[/\-.](\d{1,2})\b", text)
+    # 2026-11-28 / 2026.11.28 / 2026/11/28（允许后面紧贴时间，如 "...20262:29pm"）
+    m = re.search(r"(?<!\d)(20\d{2})[/\-.](\d{1,2})[/\-.](\d{1,2})", text)
     if m:
         y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        if 1 <= mo <= 12 and 1 <= d <= 31:
+        if _date_ok(y, mo, d):
             return f"{y:04d}-{mo:02d}-{d:02d}"
-    # 28/11/2026 / 28-11-26 / 28.11.2026
-    for m in re.finditer(r"\b(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})\b", text):
+    # 28 Nov 2026 / 28-NOV-26 / 28Nov2026（OCR 常吃空格、黏时间）
+    for m in re.finditer(
+        r"(?<!\d)(\d{1,2})[\s\-/.]*(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Za-z]*[\s\-/.,]*(20\d{2}|\d{2})(?!\d)",
+        text, re.I,
+    ):
+        d = int(m.group(1)); mo = MONTHS_MAP[m.group(2).upper()[:3]]; y = int(m.group(3))
+        if y < 100:
+            y += 2000
+        if _date_ok(y, mo, d):
+            return f"{y:04d}-{mo:02d}-{d:02d}"
+    # Nov 28, 2026
+    for m in re.finditer(
+        r"\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Za-z]*[\s\-.]+(\d{1,2})[\s,]+(20\d{2})",
+        text, re.I,
+    ):
+        mo = MONTHS_MAP[m.group(1).upper()[:3]]; d = int(m.group(2)); y = int(m.group(3))
+        if _date_ok(y, mo, d):
+            return f"{y:04d}-{mo:02d}-{d:02d}"
+    # 28/11/2026 / 28-11-26 / 28.11.2026（也允许后面黏时间）
+    for m in re.finditer(r"(?<!\d)(\d{1,2})[/\-.](\d{1,2})[/\-.](20\d{2}|\d{2})", text):
         a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
         if y < 100:
             y += 2000
@@ -152,7 +179,7 @@ def guess_date(lines):
         d, mo = (a, b) if a <= 31 else (b, a)
         if b > 12:
             d, mo = b, a
-        if 1 <= mo <= 12 and 1 <= d <= 31:
+        if _date_ok(y, mo, d):
             return f"{y:04d}-{mo:02d}-{d:02d}"
     return None
 
