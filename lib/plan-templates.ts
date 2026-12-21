@@ -1,5 +1,5 @@
 /**
- * 学习计划模板（2026-12-11，2026-12-13 新增跑酷 / 卡牌手法 / 羽球，2026-12-14 新增罗杰斯心理治疗）
+ * 学习计划模板（2026-12-11，2026-12-13 新增跑酷 / 卡牌手法 / 羽球，2026-12-14 新增罗杰斯心理治疗，2026-12-21 新增 Torres 飞刀）
  *
  * 老板发的「30 天烘焙打勾计划」PDF 原样搬进来：四周 + 最后两天成果展示，共 30 天，
  * 末尾那 5 条「一个月最终目标」放在 goals 里，页面上单独一块显示。
@@ -300,6 +300,62 @@ export const ROGERS30: PlanTemplate = {
 }
 
 
+
+/* ──────────────── 5. 飞刀（Knife Throwing，Torres 的 30 天计划）30 天打勾计划 ──────────────── */
+
+const KNIFE_S1 = '第 1 阶段：安全与握持基础'
+const KNIFE_S2 = '第 2 阶段：半圈旋转与距离校准'
+const KNIFE_S3 = '第 3 阶段：完整一圈与准度巩固'
+const KNIFE_S4 = '第 4 阶段：节奏控制与稳定复盘'
+
+const knifeItems: [number, string, string][] = [
+  [1, KNIFE_S1, '检查靶面、背景与练习场地，确认无人、无易碎物，划出安全投掷区'],
+  [2, KNIFE_S1, '认识飞刀结构与握法：练习轻捏刀柄（或刀身）的固定握法，保持每次一致、不死攥'],
+  [3, KNIFE_S1, '练习空手慢速挥臂与收势，建立肩、肘、腕放松的出手轨迹（10 次×3 组）'],
+  [4, KNIFE_S1, '在约 1.5–2 米极近距离对靶练习，专注「出手点一致」，不追求旋转或用力'],
+  [5, KNIFE_S1, '继续 1.5–2 米慢速投掷，每组 10 刀，检查每次握法、站姿与出手点是否相同'],
+  [6, KNIFE_S1, '第 1 阶段复盘：观察 10 刀，记下握法与出手点最不稳定的一次并改正'],
+  [7, KNIFE_S2, '学习半圈旋转的入靶角度判断：在 2.5–3.5 米内选一个距离，先投 10 刀观察刀尾方向'],
+  [8, KNIFE_S2, '距离校准：刀尾偏高 → 往前半步（离靶近/出手早）；刀尾偏低 → 退后半步；同距离每组 10–15 刀'],
+  [9, KNIFE_S2, '固定在约 2.5 米练习半圈旋转，保持轻握与顺畅收势，每组 10–15 刀'],
+  [10, KNIFE_S2, '在约 2.8–3 米微调站位，前后移动半步，找到刀尖稳定入靶的半圈距离'],
+  [11, KNIFE_S2, '继续同一距离练习，每组 10–15 刀，只改一个变量（站位或出手时机）'],
+  [12, KNIFE_S2, '在约 3.2–3.5 米测试半圈旋转极限距离，记录上靶率与刀尾角度'],
+  [13, KNIFE_S2, '回到最稳的半圈距离巩固，10 刀×3 组，目标 80% 以上上靶'],
+  [14, KNIFE_S2, '第 2 阶段复盘：写下目前最稳距离、偏近/偏远的判断信号，并确定第 3 阶段起点'],
+  [15, KNIFE_S3, '开始衔接完整一圈旋转：在约 3.5–4 米试投 10–15 刀，感受完整旋转节奏'],
+  [16, KNIFE_S3, '按刀长与出手速度微调完整旋转距离（通常 3.5–4.5 米），找到稳定入靶点'],
+  [17, KNIFE_S3, '练习完整一圈旋转，保持核心稳定、肩肘自然随动，每组 10 刀'],
+  [18, KNIFE_S3, '同上距离练习，把目标从大靶面缩小到约 30 厘米区域'],
+  [19, KNIFE_S3, '练习一圈旋转并记录落点分布，找出偏左/偏右/偏高的主要方向'],
+  [20, KNIFE_S3, '目标再缩小到约 20 厘米靶心区域，10 刀×3 组，保持动作一致'],
+  [21, KNIFE_S3, '缩小到约 15 厘米靶心，专注落点集中度与稳定出手，不追求力量'],
+  [22, KNIFE_S3, '第 3 阶段复盘：测试 10 刀靶心命中数，记录最稳定的完整旋转距离'],
+  [23, KNIFE_S4, '交替练习：10 刀固定靶心，休息后 10 刀控制出手节奏；记录上靶率'],
+  [24, KNIFE_S4, '继续交替练习，记录每天上靶率与偏离方向（左/右/高/低）'],
+  [25, KNIFE_S4, '增加节奏变化：慢速 10 刀＋正常速度 10 刀，观察哪种节奏更稳'],
+  [26, KNIFE_S4, '针对最常出现的偏差做专项修正（如偏左就微调站姿/出手方向），每组 10 刀'],
+  [27, KNIFE_S4, '做一次 30 刀连续计时练习，保持动作一致，记录体力下降后的变化'],
+  [28, KNIFE_S4, '休息后做 20 刀节奏练习，重点减少疲劳时的变形'],
+  [29, KNIFE_S4, '综合测试：10 刀固定靶心＋10 刀节奏控制，记录总上靶率与主要偏差'],
+  [30, KNIFE_S4, '30 天总结：记录最终上靶率、最稳距离与主要偏差，写下下一个月的改进目标'],
+]
+
+export const KNIFE30: PlanTemplate = {
+  key: 'knife30',
+  title: '30 天飞刀（Knife Throwing）打勾计划',
+  subtitle: '30 天飞刀基础训练｜从安全握持、半圈旋转到完整一圈与靶心准度，每天 10–15 刀稳扎稳打！',
+  items: knifeItems.map(([d, week, task]) => ({ d, week, task })),
+  goals: [
+    '建立安全练习习惯与稳定的轻捏握法',
+    '掌握半圈旋转的距离校准与入靶角度判断',
+    '能在完整一圈旋转距离稳定上靶',
+    '把落点从大靶面收窄到约 15–20 厘米靶心',
+    '记录并修正主要偏差，保持节奏与动作一致',
+  ],
+  footer: '温馨提醒：练习前检查靶面与场地，确认周围无人；使用安全场地与牢固靶架，切勿对人或动物投掷；儿童须在成人监督下练习。',
+}
+
 /* ───────────────────────── English translations (2026-12-21) ─────────────────────────
  * 每个模板补英文：标题 / 副标题 / 每周阶段名 / 30 条任务 / 目标 / 提醒。
  * weekEn 按 items 里 week 首次出现的顺序对 weeksEn 数组；taskEn 按 d-1 对 tasksEn（d 都是 1..30）。
@@ -573,7 +629,57 @@ applyEnglish(ROGERS30, [
   footerEn: "Friendly reminder: start daily practice with listening and empathy, and respect the privacy and wishes of whoever you talk to; use professional therapy techniques for your own growth and communication — never label friends and family with diagnoses.",
 })
 
-export const PLAN_TEMPLATES: PlanTemplate[] = [BAKE30, PARKOUR30, CARD30, BADMINTON30, ROGERS30]
+
+applyEnglish(KNIFE30, [
+  "Stage 1: Safety & Grip Basics",
+  "Stage 2: Half-Spin & Distance Calibration",
+  "Stage 3: Full Rotation & Accuracy",
+  "Stage 4: Rhythm Control & Review",
+], [
+  "Inspect the target, backdrop and practice area — make sure no one is in the way, nothing breakable is behind it, and mark a safe throwing zone",
+  "Learn your knife and grip: practise a light, consistent pinch grip on the handle (or blade) — the same every time, never a death grip",
+  "Practise slow, smooth arm swings and follow-through without a knife, building a relaxed shoulder–elbow–wrist throwing path (10 reps × 3 sets)",
+  "Throw from very close range (about 1.5–2 m), focusing on a consistent release point rather than spin or power",
+  "Keep throwing slowly from 1.5–2 m, 10 throws per set; check that your grip, stance and release point stay the same each time",
+  "Stage 1 review: watch 10 throws, note which one had the least consistent grip or release, and correct it",
+  "Learn to read the knife's entry angle in a half-spin throw: pick a distance between 2.5–3.5 m, throw 10 knives and watch which way the handle points",
+  "Distance calibration: handle high means step half a step forward (too close / early release); handle low means step half a step back; 10–15 throws per set at the same distance",
+  "Stay at about 2.5 m practising half-spin throws with a light grip and smooth follow-through, 10–15 throws per set",
+  "Fine-tune your stance around 2.8–3 m, moving half a step forward or back to find the half-spin distance where the tip enters the target cleanly",
+  "Keep the same distance, 10–15 throws per set, changing only one variable (stance or release timing) at a time",
+  "Test the far end of half-spin range around 3.2–3.5 m; record your hit rate and handle angle",
+  "Return to your most consistent half-spin distance for 10 throws × 3 sets; aim for 80% or more on target",
+  "Stage 2 review: write down your best distance and the signals for too close / too far, then choose your starting distance for Stage 3",
+  "Start linking into a full rotation: try 10–15 throws from about 3.5–4 m and feel the full-spin rhythm",
+  "Adjust your full-spin distance to your knife length and release speed (usually 3.5–4.5 m) until the blade enters cleanly",
+  "Practise full-rotation throws keeping your core steady and your shoulder and elbow moving naturally, 10 throws per set",
+  "At the same distance, shrink the target from the whole board to an area of about 30 cm",
+  "Practise full-spin throws and record where the knife lands; identify whether you mostly miss left, right or high",
+  "Shrink the target to a bullseye area of about 20 cm; 10 throws × 3 sets with the same motion every time",
+  "Shrink to a 15 cm bullseye; focus on grouping and a steady release, not power",
+  "Stage 3 review: test 10 throws at the bullseye, count hits and note your most reliable full-spin distance",
+  "Alternate sets: 10 throws at the bullseye, then rest and 10 throws focusing on release rhythm; record your hit rate",
+  "Continue alternating sets; record daily hit rate and miss direction (left/right/high/low)",
+  "Add rhythm changes: 10 slow throws + 10 normal-speed throws; see which rhythm is steadier",
+  "Target your most common miss (e.g. if left, adjust stance or release direction) with 10 throws per set",
+  "Do a timed 30-throw set, keeping the motion consistent and noting how it changes as you tire",
+  "After a rest, do 20 rhythm-control throws, focusing on avoiding breakdown when tired",
+  "Combined test: 10 bullseye throws + 10 rhythm-control throws; record overall hit rate and main deviation",
+  "30-day summary: record your final hit rate, best distance and main miss, and set your goal for next month",
+], {
+  titleEn: "30-Day Knife Throwing Challenge",
+  subtitleEn: "30-Day Knife Throwing Basics | From safe grip and half-spin distance to a full rotation and bullseye accuracy — 10–15 throws a day!",
+  goalsEn: [
+    "Build safe practice habits and a consistent light pinch grip",
+    "Master half-spin distance calibration and reading the entry angle",
+    "Hit the target consistently from full-rotation distance",
+    "Shrink your grouping from the full target to a 15–20 cm bullseye",
+    "Track and correct your main miss while keeping a steady rhythm",
+  ],
+  footerEn: "Friendly reminder: check the target and practice area before throwing and make sure no one is nearby; use a safe space and a secure target stand, never throw at people or animals; children must practise under adult supervision.",
+})
+
+export const PLAN_TEMPLATES: PlanTemplate[] = [BAKE30, PARKOUR30, CARD30, BADMINTON30, ROGERS30, KNIFE30]
 
 export function getTemplate(key: string): PlanTemplate | null {
   return PLAN_TEMPLATES.find((x) => x.key === key) || null
