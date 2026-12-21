@@ -4661,4 +4661,10 @@ export const ZH_TO_EN: Record<string, string> = {
   "还没有派计划": "No plans assigned yet",
   "月目标": "Monthly goals",
   "删除计划": "Delete plan",
+  "请先选择使用目的": "Please choose a purpose first",
+  "18:00 后领回": "Collected after 18:00",
+  "营业时间领回": "Collected during opening hours",
+  "保管中 / 18:00 后领回": "In custody / collected after 18:00",
+  "今日记录": "Today's records",
+  "编辑记录": "Edit record",
 }

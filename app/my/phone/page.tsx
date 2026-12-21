@@ -108,6 +108,7 @@ export default function MyPhonePage() {
   }, [todayRow])
 
   async function act(action: "in" | "out") {
+    if (action === "out" && !purpose) { setError(t("请先选择使用目的")); return }
     setSaving(true); setFlash(""); setError("")
     try {
       const r = await fetch("/api/phone-log", {
@@ -220,9 +221,9 @@ export default function MyPhonePage() {
             />
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || !purpose}
               onClick={() => void act("out")}
-              className={"mt-2 w-full rounded-xl py-3 text-[14px] font-medium text-white active:opacity-90 " + (saving ? "bg-neutral-400" : "bg-neutral-900")}
+              className={"mt-2 w-full rounded-xl py-3 text-[14px] font-medium text-white active:opacity-90 " + (saving || !purpose ? "bg-neutral-300" : "bg-neutral-900")}
             >
               {saving ? t("记录中…") : t("我要领回手机")}
             </button>
