@@ -4655,4 +4655,10 @@ export const ZH_TO_EN: Record<string, string> = {
   "上传后自动读交易行（PDF 文字版最快；扫描版要 OCR，会慢一点）": "Transaction rows are read automatically after upload (text PDFs are fast; scans use OCR and take longer)",
   "取消计划": "Cancel plan",
   "取消这个计划？打勾记录也会一起清掉": "Cancel this plan? Your ticked progress will be deleted too",
+  "看 30 天计划详情，选学生、计划和时间派下去": "View 30-day plan details; pick a student, a plan and a date to assign",
+  "计划模板": "Plan templates",
+  "查看已派计划": "View assigned plans",
+  "还没有派计划": "No plans assigned yet",
+  "月目标": "Monthly goals",
+  "删除计划": "Delete plan",
 }

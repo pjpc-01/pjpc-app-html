@@ -3,38 +3,79 @@
 import { useEffect, useMemo, useState } from "react"
 import PageLayout from "@/components/layouts/PageLayout"
 import { useLanguage } from "@/contexts/language-context"
-import { pbDateKey } from "@/lib/utils"
-import { ListChecks, Loader2, Trash2, UserPlus } from "lucide-react"
+import { useAuth } from "@/contexts/pocketbase-auth-context"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ChevronRight, ListChecks, Loader2, Trash2 } from "lucide-react"
 
 /**
- * 学习计划（后台，2026-12-11）
+ * 学习计划（后台 / 老师）
  *
- * 老板发的「30 天烘焙打勾计划」：在这里选学生、选模板、派下去；学生在学生端点一下打勾，
- * 家长端、这里都看得到进度。以后加模板只改 lib/plan-templates.ts。
+ * 2026-12-21 改版：
+ * - 计划模板清单（点进去看 30 天详情）
+ * - 派计划只留三个小框：学生 / 计划 / 开始日期
+ * - 选了学生显示 namecard（有几个计划）+ 已派计划下拉，点开看进度
  */
-type Stu = { id: string; name: string; grade?: string; class_name?: string }
-type Tpl = { key: string; title: string; titleEn?: string; count: number }
-type Plan = { id: string; title: string; titleEn?: string; studentName?: string; total: number; done: number; created: string; start_date?: string }
+type Stu = { id: string; name: string; grade?: string; class_name?: string; center?: string }
+type TplItem = { d: number; week: string; task: string; weekEn?: string; taskEn?: string }
+type Tpl = {
+  key: string
+  title: string
+  titleEn?: string
+  subtitle?: string
+  subtitleEn?: string
+  count: number
+  footer?: string
+  footerEn?: string
+  items?: TplItem[]
+  goals?: string[]
+  goalsEn?: string[]
+}
+type Plan = {
+  id: string
+  title: string
+  titleEn?: string
+  student?: string
+  studentName?: string
+  template?: string
+  start_date?: string
+  items: TplItem[]
+  progress?: Record<string, string>
+  total?: number
+  done?: number
+  note?: string
+  noteEn?: string
+}
+
+function weekList(items: TplItem[]) {
+  return Array.from(new Set((items || []).map((x) => x.week)))
+}
 
 export default function StudyPlansPage() {
   const { t, language } = useLanguage()
   const isEn = language === "en"
+  const { userProfile } = useAuth()
+  const canDelete = ["admin", "office_admin"].includes(String(userProfile?.role || ""))
+
   const [students, setStudents] = useState<Stu[]>([])
   const [templates, setTemplates] = useState<Tpl[]>([])
   const [plans, setPlans] = useState<Plan[]>([])
-  const [q, setQ] = useState("")
-  const [pick, setPick] = useState<Stu | null>(null)
+  const [pickId, setPickId] = useState("")
   const [tplKey, setTplKey] = useState("")
   const [startDate, setStartDate] = useState("")
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState("")
   const [loading, setLoading] = useState(true)
+  const [viewPlanId, setViewPlanId] = useState("")
+  const [detail, setDetail] = useState<{ kind: "tpl"; tpl: Tpl } | { kind: "plan"; plan: Plan } | null>(null)
 
-  const list = useMemo(() => {
-    const k = q.trim().toLowerCase()
-    const base = k ? students.filter((s) => `${s.name} ${s.grade || ""} ${s.class_name || ""}`.toLowerCase().includes(k)) : students
-    return base.slice(0, 30)
-  }, [students, q])
+  const planCount = useMemo(() => {
+    const m: Record<string, number> = {}
+    for (const p of plans) if (p.student) m[p.student] = (m[p.student] || 0) + 1
+    return m
+  }, [plans])
+
+  const pick = students.find((s) => s.id === pickId) || null
+  const mine = useMemo(() => plans.filter((p) => p.student === pickId), [plans, pickId])
 
   async function loadPlans() {
     const d = await fetch("/api/study-plan", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}))
@@ -45,13 +86,13 @@ export default function StudyPlansPage() {
     ;(async () => {
       try {
         const r = await fetch(
-          `/api/pocketbase-proxy/api/collections/students/records?perPage=400&sort=name&fields=id,name,grade,class_name&filter=${encodeURIComponent('status="active"')}`,
+          `/api/pocketbase-proxy/api/collections/students/records?perPage=400&sort=name&fields=id,name,grade,class_name,center&filter=${encodeURIComponent('status="active"')}`,
           { cache: "no-store" },
         )
         const d = await r.json().catch(() => ({}))
         setStudents(Array.isArray(d?.items) ? d.items : [])
       } catch { /* ignore */ }
-      const t2 = await fetch("/api/study-plan?templates=1", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}))
+      const t2 = await fetch("/api/study-plan?templates=1&full=1", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}))
       if (Array.isArray(t2?.templates)) {
         setTemplates(t2.templates)
         if (t2.templates[0]) setTplKey(t2.templates[0].key)
@@ -62,18 +103,18 @@ export default function StudyPlansPage() {
   }, [])
 
   async function assign() {
-    if (!pick || !tplKey) return
+    if (!pickId || !tplKey) return
     setBusy(true)
     setMsg("")
     try {
       const r = await fetch("/api/study-plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "assign", studentId: pick.id, template: tplKey, startDate: startDate || undefined }),
+        body: JSON.stringify({ action: "assign", studentId: pickId, template: tplKey, startDate: startDate || undefined }),
       })
       const d = await r.json().catch(() => ({}))
       if (!d?.success) throw new Error(d?.error || "派发失败")
-      setMsg(`${t("已派给")} ${pick.name}`)
+      setMsg(`${t("已派给")} ${pick?.name || ""}`)
       await loadPlans()
     } catch (e: any) {
       setMsg(String(e?.message || e))
@@ -82,97 +123,225 @@ export default function StudyPlansPage() {
     }
   }
 
-  async function remove(id: string) {
+  async function remove(plan: Plan) {
     if (!window.confirm(t("删掉这个计划？打勾记录也一起没了"))) return
-    await fetch("/api/study-plan", {
+    const r = await fetch("/api/study-plan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "remove", planId: id }),
-    }).catch(() => {})
+      body: JSON.stringify({ action: "remove", planId: plan.id }),
+    }).catch(() => null)
+    const d = await r?.json().catch(() => ({}))
+    if (!r?.ok || !d?.success) {
+      setMsg(String(d?.error || t("取消失败")))
+      return
+    }
+    setDetail(null)
+    setViewPlanId("")
     await loadPlans()
   }
 
+  const stuLabel = (s: Stu) => {
+    const n = planCount[s.id] || 0
+    return `${s.name}${s.grade ? ` · ${s.grade}` : ""}${n ? ` · ${isEn ? `${n} plan${n === 1 ? "" : "s"}` : `${n} 个计划`}` : ""}`
+  }
+
+  const detailItems: TplItem[] = detail?.kind === "tpl" ? detail.tpl.items || [] : detail?.kind === "plan" ? detail.plan.items || [] : []
+  const detailWeeks = weekList(detailItems)
+  const detailTitle = detail
+    ? detail.kind === "tpl"
+      ? isEn ? detail.tpl.titleEn || detail.tpl.title : detail.tpl.title
+      : isEn ? detail.plan.titleEn || detail.plan.title : detail.plan.title
+    : ""
+  const detailSub = detail
+    ? detail.kind === "tpl"
+      ? isEn ? detail.tpl.subtitleEn || detail.tpl.subtitle : detail.tpl.subtitle
+      : `${detail.plan.studentName || ""}${detail.plan.start_date ? ` · ${t("开始")} ${String(detail.plan.start_date).slice(0, 10)}` : ""}`
+    : ""
+  const detailGoals: string[] = detail?.kind === "tpl"
+    ? (isEn ? detail.tpl.goalsEn || detail.tpl.goals || [] : detail.tpl.goals || [])
+    : []
+  const detailFooter = detail
+    ? detail.kind === "tpl"
+      ? isEn ? detail.tpl.footerEn || detail.tpl.footer : detail.tpl.footer
+      : isEn ? detail.plan.noteEn || detail.plan.note : detail.plan.note
+    : ""
+
   return (
-    <PageLayout title={t("学习计划")} description={t("把 30 天打勾计划派给学生，学生自己打勾，家长和老师看进度")} backUrl="/" userRole="admin" background="from-slate-50 to-blue-50">
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-        <div className="rounded-2xl bg-white p-3 ring-1 ring-neutral-200/70">
+    <PageLayout
+      title={t("学习计划")}
+      description={t("看 30 天计划详情，选学生、计划和时间派下去")}
+      backUrl="/"
+      userRole="admin"
+      background="from-slate-50 to-blue-50"
+    >
+      <div className="space-y-3">
+        {/* 计划模板菜单：点进去看 30 天详情 */}
+        <div className="rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
           <div className="flex items-center gap-2 text-[13px] font-semibold text-neutral-900">
-            <UserPlus className="h-4 w-4 text-neutral-400" />{t("选学生")}
+            <ListChecks className="h-4 w-4 text-neutral-400" />{t("计划模板")}
           </div>
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t("搜名字 / 班级")}
-            className="mt-2 w-full rounded-xl bg-neutral-50 px-3 py-2 text-[13px] ring-1 ring-neutral-200"
-          />
-          <div className="mt-2 max-h-[360px] divide-y divide-neutral-100 overflow-y-auto">
-            {list.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setPick(s)}
-                className={"flex w-full items-center justify-between gap-2 py-2 text-left " + (pick?.id === s.id ? "font-semibold text-neutral-900" : "text-neutral-700")}
-              >
-                <span className="min-w-0 truncate text-[12.5px]">{s.name}</span>
-                <span className="shrink-0 text-[10.5px] text-neutral-400">{s.class_name || s.grade || ""}</span>
-              </button>
-            ))}
-            {list.length === 0 && <div className="py-6 text-center text-[12px] text-neutral-400">{t("没有符合的学生")}</div>}
-          </div>
+          {loading ? (
+            <div className="py-6 text-center text-[12px] text-neutral-400"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></div>
+          ) : (
+            <div className="mt-1 divide-y divide-neutral-100">
+              {templates.map((x) => (
+                <button
+                  key={x.key}
+                  type="button"
+                  onClick={() => setDetail({ kind: "tpl", tpl: x })}
+                  className="flex w-full items-center justify-between gap-3 py-2.5 text-left active:bg-neutral-50"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-[13px] text-neutral-900">{isEn ? x.titleEn || x.title : x.title}</span>
+                    <span className="block text-[11px] text-neutral-400">{x.count} {t("天")}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-neutral-300" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="space-y-3">
-          <div className="rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
-            <div className="text-[13px] font-semibold text-neutral-900">{pick ? pick.name : t("先选左边一个学生")}</div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              <select value={tplKey} onChange={(e) => setTplKey(e.target.value)} className="rounded-xl bg-neutral-50 px-2.5 py-2 text-[12.5px] ring-1 ring-neutral-200">
-                {templates.map((x) => <option key={x.key} value={x.key}>{isEn ? (x.titleEn || x.title) : x.title}{t("（")}{x.count} {t("天")}{t("）")}</option>)}
-              </select>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="rounded-xl bg-neutral-50 px-2.5 py-2 text-[12.5px] ring-1 ring-neutral-200" />
-              <button
-                type="button"
-                onClick={assign}
-                disabled={!pick || !tplKey || busy}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-900 px-3 py-2 text-[12.5px] text-white disabled:opacity-40"
-              >
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ListChecks className="h-3.5 w-3.5" />}{t("派计划")}
-              </button>
-            </div>
-            {msg && <div className="mt-2 text-[12px] text-neutral-600">{msg}</div>}
+        {/* 派计划：只有三个小框 */}
+        <div className="rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1.3fr)_150px_auto]">
+            <select
+              value={pickId}
+              onChange={(e) => { setPickId(e.target.value); setViewPlanId(""); setMsg("") }}
+              className="h-10 min-w-0 rounded-xl bg-neutral-50 px-2.5 text-[12.5px] text-neutral-700 ring-1 ring-neutral-200"
+            >
+              <option value="">{t("选学生")}</option>
+              {students.map((s) => <option key={s.id} value={s.id}>{stuLabel(s)}</option>)}
+            </select>
+            <select
+              value={tplKey}
+              onChange={(e) => setTplKey(e.target.value)}
+              className="h-10 min-w-0 rounded-xl bg-neutral-50 px-2.5 text-[12.5px] text-neutral-700 ring-1 ring-neutral-200"
+            >
+              {templates.map((x) => (
+                <option key={x.key} value={x.key}>{isEn ? x.titleEn || x.title : x.title}</option>
+              ))}
+            </select>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="h-10 rounded-xl bg-neutral-50 px-2.5 text-[12.5px] text-neutral-700 ring-1 ring-neutral-200"
+            />
+            <button
+              type="button"
+              onClick={assign}
+              disabled={!pickId || !tplKey || busy}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-neutral-900 px-4 text-[12.5px] text-white disabled:opacity-40"
+            >
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ListChecks className="h-3.5 w-3.5" />}
+              {t("派计划")}
+            </button>
           </div>
+          {msg && <div className="mt-2 text-[12px] text-neutral-600">{msg}</div>}
+        </div>
 
-          <div className="rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
-            <div className="text-[13px] font-semibold text-neutral-900">{t("已派的计划")}{t("（")}{plans.length}{t("）")}</div>
-            {loading ? (
-              <div className="py-6 text-center text-[12px] text-neutral-400"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></div>
-            ) : plans.length === 0 ? (
-              <div className="py-6 text-center text-[12px] text-neutral-400">{t("还没有派过计划")}</div>
-            ) : (
-              <div className="mt-1 divide-y divide-neutral-100">
-                {plans.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between gap-3 py-2.5">
-                    <div className="min-w-0">
-                      <div className="truncate text-[12.5px] text-neutral-900">{p.studentName || "—"} · {isEn ? (p.titleEn || p.title) : p.title}</div>
-                      <div className="text-[10.5px] text-neutral-400">
-                        {p.start_date ? `${t("开始")} ${String(p.start_date).slice(0, 10)} · ` : ""}{p.created ? pbDateKey(p.created) : ""}
-                      </div>
+        {/* 选中的学生：namecard（有几个计划）+ 已派计划下拉 */}
+        {pick && (
+          <div className="rounded-2xl bg-white p-3 ring-1 ring-neutral-200/70">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="truncate text-[13.5px] font-semibold text-neutral-900">{pick.name}</div>
+                <div className="text-[11.5px] text-neutral-400">
+                  {[pick.grade, pick.center].filter(Boolean).join(" · ")}
+                  {pick.grade || pick.center ? " · " : ""}
+                  {isEn ? `${mine.length} plan${mine.length === 1 ? "" : "s"}` : `${mine.length} 个计划`}
+                </div>
+              </div>
+              {mine.length > 0 ? (
+                <select
+                  value={viewPlanId}
+                  onChange={(e) => {
+                    const id = e.target.value
+                    setViewPlanId(id)
+                    const p = mine.find((x) => x.id === id)
+                    if (p) setDetail({ kind: "plan", plan: p })
+                  }}
+                  className="h-9 max-w-full rounded-xl bg-neutral-50 px-2.5 text-[12.5px] text-neutral-700 ring-1 ring-neutral-200"
+                >
+                  <option value="">{t("查看已派计划")}</option>
+                  {mine.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {isEn ? p.titleEn || p.title : p.title}{p.start_date ? ` · ${String(p.start_date).slice(0, 10)}` : ""}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-[11.5px] text-neutral-400">{t("还没有派计划")}</span>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 30 天计划详情 */}
+      <Dialog
+        open={!!detail}
+        onOpenChange={(o) => { if (!o) { setDetail(null); setViewPlanId("") } }}
+      >
+        <DialogContent className="max-w-2xl max-h-[88dvh] overflow-y-auto">
+          {detail && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="pr-6 text-left text-[16px]">{detailTitle}</DialogTitle>
+              </DialogHeader>
+              {detailSub && <div className="text-[12px] leading-relaxed text-neutral-500">{detailSub}</div>}
+              {detail.kind === "plan" && (
+                <div className="text-[12px] text-neutral-500">
+                  {t("已完成")} <span className="font-semibold text-neutral-900">{detail.plan.done ?? 0} / {detail.plan.total ?? detailItems.length}</span>
+                </div>
+              )}
+              <div className="mt-1 space-y-3">
+                {detailWeeks.map((w) => (
+                  <div key={w}>
+                    <div className="text-[11.5px] font-medium text-neutral-500">
+                      {isEn ? detailItems.find((x) => x.week === w)?.weekEn || w : w}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="text-[12px] tabular-nums text-neutral-600">{p.done}/{p.total}</span>
-                      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-neutral-100">
-                        <div className="h-full rounded-full bg-neutral-900" style={{ width: `${p.total ? Math.round((p.done / p.total) * 100) : 0}%` }} />
-                      </div>
-                      <button type="button" onClick={() => remove(p.id)} className="rounded-full p-1.5 text-neutral-400 hover:text-red-600">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                    <div className="mt-1 divide-y divide-neutral-100 rounded-xl ring-1 ring-neutral-200/70">
+                      {detailItems.filter((x) => x.week === w).map((it) => {
+                        const done = detail.kind === "plan" && detail.plan.progress?.[String(it.d)]
+                        return (
+                          <div key={it.d} className="flex items-start gap-2 px-3 py-2">
+                            <span className="w-8 shrink-0 text-[11px] leading-5 text-neutral-400">{t("第")} {it.d} {t("天")}</span>
+                            <span className={"min-w-0 flex-1 text-[12.5px] leading-snug " + (done ? "text-neutral-400 line-through" : "text-neutral-900")}>
+                              {isEn ? it.taskEn || it.task : it.task}
+                            </span>
+                          </div>
+                        )
+                      })}
                     </div>
                   </div>
                 ))}
               </div>
-            )}
-          </div>
-        </div>
-      </div>
+              {detailGoals.length > 0 && (
+                <div className="rounded-xl bg-neutral-50 p-3">
+                  <div className="text-[11.5px] font-medium text-neutral-500">{t("月目标")}</div>
+                  <ul className="mt-1 list-disc space-y-1 pl-4 text-[12px] leading-snug text-neutral-700">
+                    {detailGoals.map((g, i) => <li key={i}>{g}</li>)}
+                  </ul>
+                </div>
+              )}
+              {detailFooter && <div className="text-[11px] leading-relaxed text-neutral-400">{detailFooter}</div>}
+              {detail.kind === "plan" && canDelete && (
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={() => remove(detail.plan)}
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] text-neutral-500 ring-1 ring-neutral-200 active:bg-neutral-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />{t("删除计划")}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </PageLayout>
   )
 }
