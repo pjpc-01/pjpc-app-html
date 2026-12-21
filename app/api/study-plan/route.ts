@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic'
  * GET  ?templates=1     模板清单（后台建计划时选）
  * POST {action:'assign', studentId, template, startDate?}   老师/管理员派计划
  * POST {action:'tick', planId, day, on?}                    学生打勾/取消（家长也可以代打）
- * POST {action:'remove', planId}                            管理员删
+ * POST {action:'remove', planId}                            管理员删 / 学生或家长取消自己的（孩子）计划
  *
  * 权限一律在这一层判：PB 集合不开任何直读直写（listRule 全 null）。
  */
@@ -53,8 +53,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       templates: PLAN_TEMPLATES.map((x) => ({
-        key: x.key, title: x.title, subtitle: x.subtitle || '', count: x.items.length, footer: x.footer || '',
-        ...(full ? { items: x.items, goals: x.goals || [] } : {}),
+        key: x.key, title: x.title, titleEn: x.titleEn || '',
+        subtitle: x.subtitle || '', subtitleEn: x.subtitleEn || '',
+        count: x.items.length, footer: x.footer || '', footerEn: x.footerEn || '',
+        ...(full ? { items: x.items, goals: x.goals || [], goalsEn: x.goalsEn || [] } : {}),
       })),
     })
   }
@@ -76,11 +78,25 @@ export async function GET(request: NextRequest) {
       { token },
     )
     const d: any = r.ok ? await r.json() : { items: [] }
+    // 旧记录里的 items 只有中文（计划是照模板派下来的）：按模板补上英文，前端切 English 就能看
     const plans = (d.items || []).map((p: any) => {
       const prog = (p.progress || {}) as Record<string, string>
-      const total = Array.isArray(p.items) ? p.items.length : 0
+      let items: any[] = Array.isArray(p.items) ? p.items : []
+      let titleEn = ''
+      let noteEn = ''
+      const tpl = p.template ? getTemplate(String(p.template)) : null
+      if (tpl) {
+        if (String(p.title || '') === tpl.title) titleEn = tpl.titleEn || ''
+        if (p.note && String(p.note) === (tpl.footer || '')) noteEn = tpl.footerEn || ''
+        items = items.map((it: any) => {
+          if (it && it.taskEn) return it
+          const match = tpl.items.find((x) => x.d === Number(it?.d) && x.task === it?.task) || tpl.items.find((x) => x.task === it?.task)
+          return match?.taskEn ? { ...it, taskEn: match.taskEn, weekEn: it?.weekEn || match.weekEn || '' } : it
+        })
+      }
+      const total = items.length
       const done = Object.keys(prog).filter((k) => prog[k]).length
-      return { ...p, total, done, studentName: p.expand?.student?.name || '' }
+      return { ...p, items, titleEn, noteEn, total, done, studentName: p.expand?.student?.name || '' }
     })
     return NextResponse.json({ success: true, plans })
   } catch (e: any) {
@@ -197,11 +213,19 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'remove') {
-      if (!['admin', 'office_admin'].includes(role)) {
-        return NextResponse.json({ success: false, error: '只有管理员能删' }, { status: 403 })
-      }
       const planId = String(body?.planId || '')
       if (!planId) return NextResponse.json({ success: false, error: '缺少参数' }, { status: 400 })
+      const canAdmin = ['admin', 'office_admin'].includes(role)
+      if (!canAdmin) {
+        // 学生 / 家长可以取消自己的（自己孩子的）计划；老师没有这个权限（跟以前一样）
+        const cur = await pbFetchRaw(`/api/collections/study_plans/records/${encodeURIComponent(planId)}`, { token })
+        const rec: any = cur.ok ? await cur.json() : null
+        if (!rec) return NextResponse.json({ success: false, error: '找不到这个计划' }, { status: 404 })
+        const mine = await myChildIds(gate)
+        if (!mine.includes(String(rec.student || ''))) {
+          return NextResponse.json({ success: false, error: '只能取消自己的计划' }, { status: 403 })
+        }
+      }
       await pbFetchRaw(`/api/collections/study_plans/records/${encodeURIComponent(planId)}`, { method: 'DELETE', token })
       return NextResponse.json({ success: true })
     }

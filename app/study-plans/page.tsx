@@ -13,11 +13,12 @@ import { ListChecks, Loader2, Trash2, UserPlus } from "lucide-react"
  * 家长端、这里都看得到进度。以后加模板只改 lib/plan-templates.ts。
  */
 type Stu = { id: string; name: string; grade?: string; class_name?: string }
-type Tpl = { key: string; title: string; count: number }
-type Plan = { id: string; title: string; studentName?: string; total: number; done: number; created: string; start_date?: string }
+type Tpl = { key: string; title: string; titleEn?: string; count: number }
+type Plan = { id: string; title: string; titleEn?: string; studentName?: string; total: number; done: number; created: string; start_date?: string }
 
 export default function StudyPlansPage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
+  const isEn = language === "en"
   const [students, setStudents] = useState<Stu[]>([])
   const [templates, setTemplates] = useState<Tpl[]>([])
   const [plans, setPlans] = useState<Plan[]>([])
@@ -125,7 +126,7 @@ export default function StudyPlansPage() {
             <div className="text-[13px] font-semibold text-neutral-900">{pick ? pick.name : t("先选左边一个学生")}</div>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               <select value={tplKey} onChange={(e) => setTplKey(e.target.value)} className="rounded-xl bg-neutral-50 px-2.5 py-2 text-[12.5px] ring-1 ring-neutral-200">
-                {templates.map((x) => <option key={x.key} value={x.key}>{x.title}{t("（")}{x.count} {t("天")}{t("）")}</option>)}
+                {templates.map((x) => <option key={x.key} value={x.key}>{isEn ? (x.titleEn || x.title) : x.title}{t("（")}{x.count} {t("天")}{t("）")}</option>)}
               </select>
               <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="rounded-xl bg-neutral-50 px-2.5 py-2 text-[12.5px] ring-1 ring-neutral-200" />
               <button
@@ -151,7 +152,7 @@ export default function StudyPlansPage() {
                 {plans.map((p) => (
                   <div key={p.id} className="flex items-center justify-between gap-3 py-2.5">
                     <div className="min-w-0">
-                      <div className="truncate text-[12.5px] text-neutral-900">{p.studentName || "—"} · {p.title}</div>
+                      <div className="truncate text-[12.5px] text-neutral-900">{p.studentName || "—"} · {isEn ? (p.titleEn || p.title) : p.title}</div>
                       <div className="text-[10.5px] text-neutral-400">
                         {p.start_date ? `${t("开始")} ${String(p.start_date).slice(0, 10)} · ` : ""}{p.created ? pbDateKey(p.created) : ""}
                       </div>

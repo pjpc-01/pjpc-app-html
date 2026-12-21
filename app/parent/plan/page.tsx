@@ -11,8 +11,8 @@ import { useParentChild } from "@/hooks/useParentChild"
  * 学生自己挑计划、自己选开始日期、自己打勾；家长端只读同一份进度，不能代打勾。
  * 不跟 PDF 的日期走：第 N 天的日期 = 开始日 + (N-1) 天。
  */
-type Item = { d: number; week: string; task: string }
-type Plan = { id: string; title: string; template?: string; start_date?: string; items: Item[]; progress: Record<string, string>; total: number; done: number; note?: string }
+type Item = { d: number; week: string; task: string; weekEn?: string; taskEn?: string }
+type Plan = { id: string; title: string; titleEn?: string; template?: string; start_date?: string; items: Item[]; progress: Record<string, string>; total: number; done: number; note?: string; noteEn?: string }
 
 function dayDate(start?: string, d?: number) {
   if (!start || !d) return ""
@@ -25,7 +25,8 @@ function dayDate(start?: string, d?: number) {
 }
 
 export default function ParentPlanPage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
+  const isEn = language === "en"
   const { kids, kid: current, loading: kidsLoading } = useParentChild()
   const [pickId, setPickId] = useState("")
   const [plans, setPlans] = useState<Plan[]>([])
@@ -82,7 +83,7 @@ export default function ParentPlanPage() {
           const weeks = Array.from(new Set(plan.items.map((x) => x.week)))
           return (
             <div key={plan.id} className="mt-4">
-              <div className="text-[15px] font-semibold text-neutral-900">{plan.title}</div>
+              <div className="text-[15px] font-semibold text-neutral-900">{isEn ? (plan.titleEn || plan.title) : plan.title}</div>
               <div className="mt-0.5 text-[11.5px] text-neutral-500">
                 {plan.start_date ? `${t("开始")} ${String(plan.start_date).slice(0, 10)}` : ""}
               </div>
@@ -99,7 +100,9 @@ export default function ParentPlanPage() {
 
               {weeks.map((w) => (
                 <div key={w} className="mt-3">
-                  <div className="px-1 text-[11.5px] font-medium text-neutral-500">{w}</div>
+                  <div className="px-1 text-[11.5px] font-medium text-neutral-500">
+                    {isEn ? (plan.items.find((x) => x.week === w)?.weekEn || w) : w}
+                  </div>
                   <div className="mt-1.5 divide-y divide-neutral-100 rounded-2xl bg-white ring-1 ring-neutral-200/70">
                     {plan.items.filter((x) => x.week === w).map((it) => {
                       const done = plan.progress?.[String(it.d)]
@@ -108,7 +111,9 @@ export default function ParentPlanPage() {
                         <div key={it.d} className="flex items-start gap-3 px-4 py-3">
                           {done ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" strokeWidth={2} /> : <Circle className="mt-0.5 h-5 w-5 shrink-0 text-neutral-300" strokeWidth={2} />}
                           <span className="min-w-0 flex-1">
-                            <span className={"block text-[13.5px] leading-snug " + (done ? "text-neutral-400 line-through" : "text-neutral-900")}>{it.task}</span>
+                            <span className={"block text-[13.5px] leading-snug " + (done ? "text-neutral-400 line-through" : "text-neutral-900")}>
+                              {isEn ? (it.taskEn || it.task) : it.task}
+                            </span>
                             <span className="mt-0.5 block text-[11px] text-neutral-400">{t("第")} {it.d} {t("天")}{dd ? ` · ${dd}` : ""}</span>
                           </span>
                         </div>
@@ -118,7 +123,7 @@ export default function ParentPlanPage() {
                 </div>
               ))}
 
-              {plan.note ? <div className="mt-2 px-1 text-[11px] leading-relaxed text-neutral-400">{plan.note}</div> : null}
+              {plan.note ? <div className="mt-2 px-1 text-[11px] leading-relaxed text-neutral-400">{isEn ? (plan.noteEn || plan.note) : plan.note}</div> : null}
             </div>
           )
         })

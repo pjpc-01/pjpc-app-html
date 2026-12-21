@@ -4653,4 +4653,6 @@ export const ZH_TO_EN: Record<string, string> = {
   "已上传，已读出": "Uploaded — read",
   "笔交易": "transactions",
   "上传后自动读交易行（PDF 文字版最快；扫描版要 OCR，会慢一点）": "Transaction rows are read automatically after upload (text PDFs are fast; scans use OCR and take longer)",
+  "取消计划": "Cancel plan",
+  "取消这个计划？打勾记录也会一起清掉": "Cancel this plan? Your ticked progress will be deleted too",
 }
