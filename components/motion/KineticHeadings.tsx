@@ -80,7 +80,8 @@ export default function KineticHeadings() {
     if (!pathname || pathname === "/login") return
     // 幽灵玻璃（phantom）不要文字动效：老板要求这一套保持干净，不乱码不闪。
     // 纸墨（paper）跟幽灵玻璃一样：日常界面保持干净，不乱码不闪。
-    if (theme === "phantom" || theme === "paper") return
+    // 夜间模式（dark）也保持安静，不做乱码闪字。
+    if (theme === "phantom" || theme === "paper" || theme === "dark") return
 
     const pool = theme === "glitch" ? POOL_GLITCH : theme === "scramble" ? POOL_SCRAMBLE : POOL_LIGHT
 
