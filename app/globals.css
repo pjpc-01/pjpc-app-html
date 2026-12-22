@@ -1375,3 +1375,29 @@ html[data-app="native"] [data-loading-screen] {
 [data-theme="dark"] [class*="border-rose-"] { border-color: rgba(248, 113, 113, 0.35) !important; }
 :is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-white\/80,
 :is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-white\/90 { background-color: hsl(var(--card) / 0.86) !important; }
+
+/* 登录页旧版内层是 from-gray-50 via-white to-gray-100 的白色大底：深色模式拉回主题背景 */
+[data-theme="dark"] [class*="from-gray-50"][class*="via-white"],
+[data-theme="dark"] [class*="from-slate-50"][class*="via-white"] {
+  background-image: none !important;
+  background-color: hsl(var(--background)) !important;
+}
+[data-theme="dark"] .text-amber-800,
+[data-theme="dark"] .text-amber-900 { color: #fde68a !important; }
+[data-theme="dark"] .text-green-800 { color: #6ee7b7 !important; }
+[data-theme="dark"] .text-amber-700\/70 { color: #fcd34d !important; }
+
+/* 带 /50 透明度的浅底提示卡（登录页 NFC 等）也压暗 */
+[data-theme="dark"] [class*="bg-blue-50/"],
+[data-theme="dark"] [class*="bg-indigo-50/"],
+[data-theme="dark"] [class*="bg-sky-50/"] { background-color: rgba(59, 130, 246, 0.14) !important; }
+[data-theme="dark"] [class*="bg-emerald-50/"],
+[data-theme="dark"] [class*="bg-green-50/"] { background-color: rgba(16, 185, 129, 0.14) !important; }
+[data-theme="dark"] [class*="bg-amber-50/"],
+[data-theme="dark"] [class*="bg-yellow-50/"] { background-color: rgba(245, 158, 11, 0.15) !important; }
+[data-theme="dark"] [class*="bg-red-50/"],
+[data-theme="dark"] [class*="bg-rose-50/"] { background-color: rgba(239, 68, 68, 0.14) !important; }
+[data-theme="dark"] [class*="bg-purple-50/"] { background-color: rgba(139, 92, 246, 0.15) !important; }
+[data-theme="dark"] .text-blue-800 { color: #bfdbfe !important; }
+[data-theme="dark"] .text-yellow-800,
+[data-theme="dark"] .text-yellow-700 { color: #fde68a !important; }
