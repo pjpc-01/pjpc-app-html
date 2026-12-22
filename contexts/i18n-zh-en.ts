@@ -4667,4 +4667,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "保管中 / 18:00 后领回": "In custody / collected after 18:00",
   "今日记录": "Today's records",
   "编辑记录": "Edit record",
+  "夜间模式": "Dark Mode",
+  "深色底 + 浅色字，晚上看不刺眼": "Dark background with light text — easy on the eyes at night",
+  "提示：夜间模式是深色底，其余四个是浅底配色；整站（含学生端 / 家长端）都会跟着换。": "Note: Dark Mode uses a dark background; the other four themes are light. The whole site (student and parent portals included) follows the selected theme.",
 }

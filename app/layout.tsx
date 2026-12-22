@@ -62,7 +62,7 @@ export default function RootLayout({
         {/* 主题：在首帧前就把 data-theme 设好，避免打开页面先闪一下默认配色 */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('pjpc_theme');if(t==='glitch'||t==='scramble'||t==='paper'){document.documentElement.dataset.theme=t;}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('pjpc_theme');if(t==='glitch'||t==='scramble'||t==='paper'||t==='dark'){document.documentElement.dataset.theme=t;}}catch(e){}})();`,
           }}
         />
         {/* App（Capacitor 壳）标记：首帧前就打在 <html> 上，App 里不显示「系统加载中…」那种加载页，

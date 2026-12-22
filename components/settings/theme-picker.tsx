@@ -59,7 +59,7 @@ export default function ThemePicker({ compact = false }: { compact?: boolean }) 
         })}
       </div>
       <p className="text-xs text-muted-foreground">
-        {t("提示：四个主题都是浅底配色。深色底要逐页改掉写死的白底，已试过并决定不做。")}
+        {t("提示：夜间模式是深色底，其余四个是浅底配色；整站（含学生端 / 家长端）都会跟着换。")}
       </p>
     </div>
   )
