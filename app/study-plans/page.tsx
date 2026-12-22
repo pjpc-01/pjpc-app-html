@@ -50,6 +50,12 @@ function weekList(items: TplItem[]) {
   return Array.from(new Set((items || []).map((x) => x.week)))
 }
 
+function planPct(p: Plan) {
+  const total = p.total ?? (p.items?.length || 0)
+  const done = p.done ?? 0
+  return total > 0 ? Math.round((done / total) * 100) : 0
+}
+
 export default function StudyPlansPage() {
   const { t, language } = useLanguage()
   const isEn = language === "en"
@@ -267,7 +273,7 @@ export default function StudyPlansPage() {
                   <option value="">{t("查看已派计划")}</option>
                   {mine.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {isEn ? p.titleEn || p.title : p.title}{p.start_date ? ` · ${String(p.start_date).slice(0, 10)}` : ""}
+                      {isEn ? p.titleEn || p.title : p.title}{p.start_date ? ` · ${String(p.start_date).slice(0, 10)}` : ""} · {planPct(p)}%
                     </option>
                   ))}
                 </select>
@@ -292,8 +298,16 @@ export default function StudyPlansPage() {
               </DialogHeader>
               {detailSub && <div className="text-[12px] leading-relaxed text-neutral-500">{detailSub}</div>}
               {detail.kind === "plan" && (
-                <div className="text-[12px] text-neutral-500">
-                  {t("已完成")} <span className="font-semibold text-neutral-900">{detail.plan.done ?? 0} / {detail.plan.total ?? detailItems.length}</span>
+                <div className="mt-1">
+                  <div className="flex items-baseline justify-between text-[12px] text-neutral-500">
+                    <span>
+                      {t("已完成")} <span className="font-semibold text-neutral-900">{detail.plan.done ?? 0} / {detail.plan.total ?? detailItems.length}</span>
+                    </span>
+                    <span className="text-[15px] font-semibold tabular-nums text-neutral-900">{planPct(detail.plan)}%</span>
+                  </div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-neutral-100">
+                    <div className="h-full rounded-full bg-neutral-900 transition-all" style={{ width: `${planPct(detail.plan)}%` }} />
+                  </div>
                 </div>
               )}
               <div className="mt-1 space-y-3">

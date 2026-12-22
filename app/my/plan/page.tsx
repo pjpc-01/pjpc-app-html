@@ -179,7 +179,7 @@ export default function MyPlanPage() {
             <div className="mt-2 rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
               <div className="flex items-baseline justify-between">
                 <span className="text-[12.5px] text-neutral-500">{t("已完成")}</span>
-                <span className="text-[15px] font-semibold tabular-nums text-neutral-900">{plan.done} / {plan.total}</span>
+                <span className="text-[15px] font-semibold tabular-nums text-neutral-900">{plan.done} / {plan.total} · {pct}%</span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-neutral-100">
                 <div className="h-full rounded-full bg-neutral-900 transition-all" style={{ width: `${pct}%` }} />
