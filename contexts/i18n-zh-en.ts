@@ -4673,4 +4673,11 @@ export const ZH_TO_EN: Record<string, string> = {
   "支持 JPG、PNG；超过 2MB 会自动压缩": "JPG / PNG supported; images over 2MB are compressed automatically",
   "图片太大（最大 30MB）": "Image too large (max 30MB)",
   "图片压缩失败，请换一张": "Could not compress this image — please try another",
+  "调整头像": "Adjust avatar",
+  "拖动图片调整位置，用滑块缩放": "Drag the image to reposition, use the slider to zoom",
+  "确认使用": "Use this",
+  "缩小": "Zoom out",
+  "放大": "Zoom in",
+  "重置位置": "Reset position",
+  "缩放": "Zoom",
 }

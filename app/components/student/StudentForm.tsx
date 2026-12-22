@@ -13,7 +13,7 @@ import { Calendar } from '@/components/ui/calendar'
 import { User, Upload, Edit, UserPlus, CalendarIcon, AlertTriangle, FileText } from 'lucide-react'
 import { format } from 'date-fns'
 import { cn } from '@/lib/utils'
-import { compressImageToMaxBytes } from '@/lib/image-compress'
+import AvatarCropDialog from '@/components/shared/AvatarCropDialog'
 import { gradeCanon } from '@/lib/grades'
 import { Student } from '@/hooks/useStudents'
 import { validateEmail, validatePhone, validateStudentId, sanitizeText } from '@/lib/validation'
@@ -144,6 +144,7 @@ export default function StudentForm({
   const [birthCertificateFile, setBirthCertificateFile] = useState<File | null>(null)
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+  const [cropAvatarFile, setCropAvatarFile] = useState<File | null>(null)
   const [isOtherSchool, setIsOtherSchool] = useState(false)
   const [schoolFixNote, setSchoolFixNote] = useState('')
   const SCHOOL_OPTIONS: string[] = [...SCHOOL_CANONICAL]
@@ -377,27 +378,22 @@ export default function StudentForm({
     }
   }
 
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const original = e.target.files?.[0]
     if (!original) return
     if (!original.type.startsWith('image/')) { alert(t("请选择图片文件")); return }
     if (original.size > 30 * 1024 * 1024) { alert(t("图片太大（最大 30MB）")); return }
+    // 先开调整弹窗：拖动位置 + 缩放，确认后才设头像（老板 2026-12-22）
+    setCropAvatarFile(original)
+    e.target.value = ''
+  }
 
-    // >2MB 不拦，自动压缩到 2MB 以内再上传（老板 2026-12-22）
-    let file = original
-    try {
-      file = await compressImageToMaxBytes(original)
-    } catch {
-      alert(t("图片压缩失败，请换一张"))
-      return
-    }
-
-    // Preview（用压缩后的 file，预览和上传是同一份）
+  const handleAvatarCropConfirm = (file: File) => {
+    setAvatarFile(file)
+    setCropAvatarFile(null)
     const reader = new FileReader()
     reader.onload = (ev) => setAvatarPreview(ev.target?.result as string)
     reader.readAsDataURL(file)
-
-    setAvatarFile(file)
   }
 
   const removeAvatar = () => {
@@ -1415,6 +1411,12 @@ export default function StudentForm({
           </div>
         </form>
       </DialogContent>
+      <AvatarCropDialog
+        file={cropAvatarFile}
+        open={Boolean(cropAvatarFile)}
+        onClose={() => setCropAvatarFile(null)}
+        onConfirm={handleAvatarCropConfirm}
+      />
     </Dialog>
   )
 } 
