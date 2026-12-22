@@ -4670,4 +4670,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "夜间模式": "Dark Mode",
   "深色底 + 浅色字，晚上看不刺眼": "Dark background with light text — easy on the eyes at night",
   "提示：夜间模式是深色底，其余四个是浅底配色；整站（含学生端 / 家长端）都会跟着换。": "Note: Dark Mode uses a dark background; the other four themes are light. The whole site (student and parent portals included) follows the selected theme.",
+  "支持 JPG、PNG；超过 2MB 会自动压缩": "JPG / PNG supported; images over 2MB are compressed automatically",
+  "图片太大（最大 30MB）": "Image too large (max 30MB)",
+  "图片压缩失败，请换一张": "Could not compress this image — please try another",
 }

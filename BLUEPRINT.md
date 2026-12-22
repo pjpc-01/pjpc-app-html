@@ -16,6 +16,7 @@
 > · **老师请假**：新增 Time Off 按小时（`hours` 字段，8 小时 = 1 天，`total_days` 小数）；`teacher_id` 是多选 relation，查询改用 `~`（之前 `=` 永远 0 条）。
 > · **主题**：新增「夜间模式（dark）」第 5 个主题；家长端/学生端大量写死的 `bg-white` / `text-neutral-*` / `bg-neutral-900` 统一跟主题变量，paper / glitch / scramble / dark 在门户与后台都生效；登录页深色压暗。
 > · **Git**：`adrian-branch` / `main` 已推（最新含主题修复 `ddc068ff`）；`stable` 待合并推。
+> · **学生头像上传**：超过 2MB 不再拦，浏览器端自动压到 2MB 以内（最长边 1200px 的 JPEG，必要时再降质量/尺寸），预览与上传用同一份压缩图；30MB 以上才拦。
 >
 > 🆕 **2026-12-14 每周体检（只读，全站）**：45 页 0 控制台错 · 0 失败请求 · 0 卡「加载中」 · 0 横向溢出；3001+8090 正常。
 > 本周新发现 4 类：① **孤儿组件回到 4 个** —— 12-01/12-06 重构后 `components/teacher/TodayPanel.tsx`、`components/teacher/TeacherQuickActions.tsx` 全库 0 引用（`ui/use-toast.ts`、`ui/tooltip.tsx` 是老账）② **工作区又挂未提交改动**：`app/contribution-management/page.tsx`（185 行）+ `lib/plan-templates.ts`（172 行）没提交没推（上周是干净的）③ **12-13 白天 4 次重启**（12:09 / 15:55 / 16:02 / 21:28，每次停约 3 分）—— build 仍在营业时段；12-14 09:09 体检后 10 分钟又来一次（3001 从 09:09 到 09:12 返回 000，约 3 分）；12-14 06:30/06:37 两次在开店前，无害 ④ **12-13 凌晨 02:45~04:14 连删 6 个学生 + 4 个学习计划 + 3 条成绩 + 2 个账号**，`audit_logs` 全是「系统/API（无账号）」→ 是脚本清理还是误删查不出。

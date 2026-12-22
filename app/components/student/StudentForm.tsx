@@ -13,6 +13,7 @@ import { Calendar } from '@/components/ui/calendar'
 import { User, Upload, Edit, UserPlus, CalendarIcon, AlertTriangle, FileText } from 'lucide-react'
 import { format } from 'date-fns'
 import { cn } from '@/lib/utils'
+import { compressImageToMaxBytes } from '@/lib/image-compress'
 import { gradeCanon } from '@/lib/grades'
 import { Student } from '@/hooks/useStudents'
 import { validateEmail, validatePhone, validateStudentId, sanitizeText } from '@/lib/validation'
@@ -377,14 +378,23 @@ export default function StudentForm({
   }
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (!file.type.startsWith('image/')) { alert(t("请选择图片文件")); return }
-    if (file.size > 2 * 1024 * 1024) { alert(t("图片不能超过2MB")); return }
+    const original = e.target.files?.[0]
+    if (!original) return
+    if (!original.type.startsWith('image/')) { alert(t("请选择图片文件")); return }
+    if (original.size > 30 * 1024 * 1024) { alert(t("图片太大（最大 30MB）")); return }
 
-    // Preview
+    // >2MB 不拦，自动压缩到 2MB 以内再上传（老板 2026-12-22）
+    let file = original
+    try {
+      file = await compressImageToMaxBytes(original)
+    } catch {
+      alert(t("图片压缩失败，请换一张"))
+      return
+    }
+
+    // Preview（用压缩后的 file，预览和上传是同一份）
     const reader = new FileReader()
-    reader.onload = (e) => setAvatarPreview(e.target?.result as string)
+    reader.onload = (ev) => setAvatarPreview(ev.target?.result as string)
     reader.readAsDataURL(file)
 
     setAvatarFile(file)
@@ -565,7 +575,7 @@ export default function StudentForm({
                     className="hidden"
                   />
                   <p className="text-xs text-gray-500">
-                    {t("支持 JPG、PNG 格式，最大 2MB")}
+                    {t("支持 JPG、PNG；超过 2MB 会自动压缩")}
                   </p>
                 </div>
                 {avatarPreview && (
