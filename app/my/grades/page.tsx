@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { useLanguage } from "@/contexts/language-context"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { gradeLetterDiff } from "@/lib/grades"
 
 /**
  * 我的成绩（2026-12-12）
@@ -79,6 +80,29 @@ export default function MyGradesPage() {
     if (!termOptions.some((o) => o.key === pick)) setPick(termOptions[0].key)
   }, [termOptions, pick])
 
+  const prevSchool = useMemo(() => {
+    const map: Record<string, { key: number; letter: string }[]> = {}
+    for (const g of grades) {
+      if (g.score == null) continue
+      const sub = String(g.subject || "")
+      if (!sub) continue
+      const order = Number(g.year || 0) * 10 + (TERM_ORDER[String(g.term || "")] || 0)
+      ;(map[sub] = map[sub] || []).push({ key: order, letter: String(g.letter || "") })
+    }
+    for (const k of Object.keys(map)) map[k].sort((a, b) => a.key - b.key)
+    return map
+  }, [grades])
+
+  const gradeCmp = (g: Grade) => {
+    const order = Number(g.year || 0) * 10 + (TERM_ORDER[String(g.term || "")] || 0)
+    const list = (prevSchool[String(g.subject || "")] || []).filter((x) => x.key < order)
+    if (!list.length) return null
+    const prev = list[list.length - 1]
+    const delta = gradeLetterDiff(prev.letter, g.letter)
+    if (delta == null) return null
+    return { from: prev.letter, to: g.letter, delta }
+  }
+
   const shownGrades = useMemo(() => {
     if (!pick) return grades
     return grades.filter((g) => `${Number(g.year || 0)}|${String(g.term || "")}` === pick)
@@ -147,7 +171,18 @@ export default function MyGradesPage() {
                     </div>
                     <div className="text-right">
                       <div className="text-[15px] font-medium tabular-nums text-neutral-900">{g.score ?? "—"}</div>
-                      <div className="text-[11px] text-neutral-400">{g.letter || ""}</div>
+                      <div className="text-[11px] text-neutral-400">
+                        {g.letter || ""}
+                        {(() => {
+                          const cmp = gradeCmp(g)
+                          if (!cmp) return null
+                          return (
+                            <span className={"ml-1.5 " + (cmp.delta > 0 ? "text-emerald-600" : cmp.delta < 0 ? "text-rose-600" : "text-neutral-400")}>
+                              {cmp.from}→{cmp.to} {cmp.delta > 0 ? `+${cmp.delta}级` : cmp.delta < 0 ? `${cmp.delta}级` : "0级"}
+                            </span>
+                          )
+                        })()}
+                      </div>
                     </div>
                   </div>
                 ))}

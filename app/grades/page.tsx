@@ -14,7 +14,8 @@ import { useGrades, GradeRecord, GradeStats } from "@/hooks/useGrades"
 import { useStudents } from "@/hooks/useStudents"
 import { Trophy, BarChart3, Search, Save, AlertCircle, GraduationCap, Building, Download, Loader2, Medal, AlertTriangle, ExternalLink } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
-import { gradeLabel, gradeCanon, gradeRank, GRADE_CANON } from "@/lib/grades"
+import { gradeLabel, gradeCanon, gradeRank, GRADE_CANON, gradeLetterDiff } from "@/lib/grades"
+import { scoreToGrade } from "@/lib/utils"
 import { SCHOOL_RESULT_SITE } from "@/lib/portal-links"
 
 /** 学校成绩查询站（2026-12-11 老板：把旧的 DataStudio 链接换成这个） */
@@ -54,6 +55,8 @@ export default function GradesManagementPage() {
   const [subject, setSubject] = useState("数学")
   const [term, setTerm] = useState("midterm")
   const [reportTerm, setReportTerm] = useState("midterm")
+  const [compareMode, setCompareMode] = useState(false)
+  const [compareGrades, setCompareGrades] = useState<GradeRecord[]>([])
   const [year, setYear] = useState(CURRENT_YEAR)
   const [grades, setGrades] = useState<GradeRecord[]>([])
   const [allGrades, setAllGrades] = useState<GradeRecord[]>([]) // all subjects for analysis（跟着「录入分析」的 term）
@@ -99,6 +102,15 @@ export default function GradesManagementPage() {
   }, [term, reportTerm, year, subject, getClassGrades, getStats])
 
   useEffect(() => { loadGrades() }, [loadGrades])
+
+  useEffect(() => {
+    if (!compareMode) return
+    let alive = true
+    Promise.all([getClassGrades("midterm", year), getClassGrades("final", year)])
+      .then(([mid, fin]) => { if (alive) setCompareGrades([...mid, ...fin]) })
+      .catch(() => { if (alive) setCompareGrades([]) })
+    return () => { alive = false }
+  }, [compareMode, year, getClassGrades])
 
   const handleSave = async (record: GradeRecord) => {
     const score = parseInt(editScore)
@@ -171,6 +183,40 @@ export default function GradesManagementPage() {
     }
     return map
   }, [reportGrades, reportTerm])
+
+  const compareMap = useMemo(() => {
+    const map: Record<string, Record<string, { midterm?: { score: number; letter: string }; final?: { score: number; letter: string } }>> = {}
+    for (const g of compareGrades) {
+      if (g.score == null) continue
+      if (g.term !== "midterm" && g.term !== "final") continue
+      if (!map[g.studentId]) map[g.studentId] = {}
+      if (!map[g.studentId][g.subject]) map[g.studentId][g.subject] = {}
+      map[g.studentId][g.subject][g.term] = { score: g.score, letter: g.grade_letter }
+    }
+    return map
+  }, [compareGrades])
+
+  const subjectLetter = (d?: { score: number; letter: string }) => d ? (d.letter || scoreToGrade(d.score)) : ""
+  const subjectDiff = (d?: { midterm?: { score: number; letter: string }; final?: { score: number; letter: string } }) =>
+    d ? gradeLetterDiff(subjectLetter(d.midterm), subjectLetter(d.final)) : null
+  const studentTotalDiff = (sid: string, subjects: string[]) => {
+    let sum = 0, n = 0
+    for (const subj of subjects) {
+      const d = subjectDiff(compareMap[sid]?.[subj])
+      if (d != null) { sum += d; n++ }
+    }
+    return n ? { sum, n } : null
+  }
+  const studentAvgPair = (sid: string, subjects: string[]) => {
+    const mid: number[] = [], fin: number[] = []
+    for (const subj of subjects) {
+      const c = compareMap[sid]?.[subj]
+      if (c?.midterm?.score != null) mid.push(c.midterm.score)
+      if (c?.final?.score != null) fin.push(c.final.score)
+    }
+    const avg = (arr: number[]) => arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length * 10) / 10 : null
+    return { mid: avg(mid), fin: avg(fin) }
+  }
 
   const studentRanking = useMemo(() => {
     const map: Record<string, { scores: number[]; grade: string; name: string }> = {}
@@ -275,7 +321,7 @@ export default function GradesManagementPage() {
       </>)}  {/* end entry tab */}
 
       {activeTab === "report" && (() => {
-        const gradeSubjects = ["华文", "国文", "英文", "科学", "数学", "历史", "地理", "伊斯兰教育", "道德", "RBT", "美术", "体育", "电脑"]
+        const gradeSubjects = ["华文", "国文", "英文", "科学", "数学", "历史", "地理", "伊斯兰教育", "道德", "RBT", "美术", "体育", "电脑", "物理", "高级数学", "生物", "化学"]
         const std = (s: any) => s.grade || s.standard || ""
         const centerStudents = students
           .filter((s: any) => {
@@ -285,16 +331,25 @@ export default function GradesManagementPage() {
             return true
           })
           .sort((a: any, b: any) => gradeRank(std(a)) - gradeRank(std(b)))
+        const tableSubjects = compareMode
+          ? gradeSubjects.filter(subj => centerStudents.some((s: any) => compareMap[s.id]?.[subj]?.midterm || compareMap[s.id]?.[subj]?.final))
+          : gradeSubjects
         return (
           <Card className="mb-6">
             <CardHeader className="pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm"><GraduationCap className="h-4 w-4" />{t("成绩报表")}</CardTitle>
                 <div className="flex items-center gap-2">
-                  <Select value={reportTerm} onValueChange={setReportTerm}>
-                    <SelectTrigger className="w-28 h-7 text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>{TERMS.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-                  </Select>
+                  <Button size="sm" variant={compareMode ? "default" : "outline"} onClick={() => setCompareMode(v => !v)} className="h-7 text-xs">
+                    {t("对比中期 → 年终")}
+                  </Button>
+                  {!compareMode && (
+                    <Select value={reportTerm} onValueChange={setReportTerm}>
+                      <SelectTrigger className="w-28 h-7 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>{TERMS.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                    </Select>
+                  )}
+                  {compareMode && <span className="text-[11px] text-slate-500">{t("中期 → 年终")}</span>}
                   <Input type="number" value={year} onChange={e => setYear(parseInt(e.target.value) || CURRENT_YEAR)} className="w-20 h-7 text-xs" />
                 </div>
                 <Select value={reportGradeFilter} onValueChange={setReportGradeFilter}>
@@ -317,8 +372,9 @@ export default function GradesManagementPage() {
                       <TableHead className={STICKY_TH + " text-xs w-10"}>#</TableHead>
                       <TableHead className={STICKY_TH + " text-xs w-28"}>{t("学生")}</TableHead>
                       <TableHead className={STICKY_TH + " text-xs w-16"}>{t("年级")}</TableHead>
-                      {gradeSubjects.map(s => <TableHead key={s} className={STICKY_TH + " text-xs text-center w-16"}>{s}</TableHead>)}
+                      {tableSubjects.map(s => <TableHead key={s} className={STICKY_TH + " text-xs text-center " + (compareMode ? "w-24" : "w-16")}>{s}</TableHead>)}
                       <TableHead className={STICKY_TH + " text-xs text-right w-14"}>{t("平均")}</TableHead>
+                      {compareMode && <TableHead className={STICKY_TH + " text-xs text-center w-16"}>{t("进步")}</TableHead>}
                       <TableHead className={STICKY_TH + " text-xs w-14"}>{t("核对")}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -330,8 +386,29 @@ export default function GradesManagementPage() {
                           <TableCell className="text-xs font-mono text-slate-400">{i + 1}</TableCell>
                           <TableCell className="text-xs font-medium">{s.name || s.student_name}</TableCell>
                           <TableCell className="text-xs text-slate-500">{s.standard || s.grade}</TableCell>
-                          {gradeSubjects.map(subj => {
+                          {tableSubjects.map(subj => {
                             const d = subjects[subj]
+                            const cmp = compareMap[s.id]?.[subj]
+                            if (compareMode) {
+                              const midL = subjectLetter(cmp?.midterm)
+                              const finL = subjectLetter(cmp?.final)
+                              const delta = subjectDiff(cmp)
+                              return (
+                                <TableCell key={subj} className="text-center p-1 align-top">
+                                  <div className="text-[10px] font-mono leading-tight text-slate-600">
+                                    <span>{cmp?.midterm?.score ?? "—"}</span><span className="mx-0.5 text-slate-300">→</span><span>{cmp?.final?.score ?? "—"}</span>
+                                  </div>
+                                  <div className="text-[10px] leading-tight text-slate-500">
+                                    {midL || "—"} → {finL || "—"}
+                                  </div>
+                                  {delta != null && (
+                                    <div className={`text-[10px] font-semibold leading-tight ${delta > 0 ? "text-emerald-600" : delta < 0 ? "text-rose-600" : "text-slate-400"}`}>
+                                      {delta > 0 ? `+${delta}级` : delta < 0 ? `${delta}级` : "0级"}
+                                    </div>
+                                  )}
+                                </TableCell>
+                              )
+                            }
                             return (
                               <TableCell key={subj} className="text-center p-1">
                                 {(() => {
@@ -348,7 +425,22 @@ export default function GradesManagementPage() {
                               </TableCell>
                             )
                           })}
-                          <TableCell className="text-xs text-right font-bold">{(() => { const subjects = studentSubjectMap[s.id] || {}; const scores = Object.values(subjects).filter((d) => !isNaN(d.score)).map((d) => d.score); const avg = scores.length ? Math.round(scores.reduce((a,b) => a+b, 0) / scores.length * 10) / 10 : 0; return <span className={avg >= 70 ? "text-emerald-600" : avg >= 50 ? "text-slate-700" : "text-red-600"}>{avg > 0 ? avg : "-"}</span> })()}</TableCell>
+                          <TableCell className="text-xs text-right font-bold">{(() => {
+                            if (compareMode) {
+                              const { mid, fin } = studentAvgPair(s.id, tableSubjects)
+                              return <span className="text-[11px] font-mono text-slate-600">{mid ?? "—"} → {fin ?? "—"}</span>
+                            }
+                            const subjects = studentSubjectMap[s.id] || {}; const scores = Object.values(subjects).filter((d) => !isNaN(d.score)).map((d) => d.score); const avg = scores.length ? Math.round(scores.reduce((a,b) => a+b, 0) / scores.length * 10) / 10 : 0; return <span className={avg >= 70 ? "text-emerald-600" : avg >= 50 ? "text-slate-700" : "text-red-600"}>{avg > 0 ? avg : "-"}</span>
+                          })()}</TableCell>
+                          {compareMode && (
+                            <TableCell className="text-center text-xs font-bold">
+                              {(() => {
+                                const t = studentTotalDiff(s.id, tableSubjects)
+                                if (!t) return <span className="text-slate-300">—</span>
+                                return <span className={t.sum > 0 ? "text-emerald-600" : t.sum < 0 ? "text-rose-600" : "text-slate-400"}>{t.sum > 0 ? `+${t.sum}级` : `${t.sum}级`}</span>
+                              })()}
+                            </TableCell>
+                          )}
                           <TableCell className="text-center">
                             <button
                               type="button"
@@ -393,18 +485,42 @@ export default function GradesManagementPage() {
                             <p className="mt-0.5 text-xs text-slate-500">{s.standard || s.grade}</p>
                           </div>
                           <div className="shrink-0 text-right">
-                            <p className={`text-lg font-bold leading-none ${avg >= 70 ? "text-emerald-600" : avg >= 50 ? "text-slate-700" : "text-red-600"}`}>
-                              {avg > 0 ? avg : "-"}
-                            </p>
-                            <p className="mt-0.5 text-[10px] text-slate-400">{t("平均")}</p>
+                            {compareMode ? (
+                              <>
+                                {(() => { const { mid, fin } = studentAvgPair(s.id, tableSubjects); return <p className="text-[13px] font-mono font-bold leading-none text-slate-700">{mid ?? "—"} → {fin ?? "—"}</p> })()}
+                                {(() => { const tdiff = studentTotalDiff(s.id, tableSubjects); return <p className={`mt-0.5 text-[11px] font-semibold ${tdiff && tdiff.sum > 0 ? "text-emerald-600" : tdiff && tdiff.sum < 0 ? "text-rose-600" : "text-slate-400"}`}>{t("进步")} {tdiff ? (tdiff.sum > 0 ? `+${tdiff.sum}级` : `${tdiff.sum}级`) : "—"}</p> })()}
+                                <p className="mt-0.5 text-[10px] text-slate-400">{t("平均")} · {t("中期 → 年终")}</p>
+                              </>
+                            ) : (
+                              <>
+                                <p className={`text-lg font-bold leading-none ${avg >= 70 ? "text-emerald-600" : avg >= 50 ? "text-slate-700" : "text-red-600"}`}>
+                                  {avg > 0 ? avg : "-"}
+                                </p>
+                                <p className="mt-0.5 text-[10px] text-slate-400">{t("平均")}</p>
+                              </>
+                            )}
                           </div>
                         </div>
 
                         <div className="mt-2 grid grid-cols-3 gap-1.5">
-                          {gradeSubjects.map((subj) => {
+                          {tableSubjects.map((subj) => {
                             const d = subjects[subj]
                             const cellKey = `${s.id}-${subj}`
                             const isEditing = editingCell === cellKey
+                            if (compareMode) {
+                              const cmp = compareMap[s.id]?.[subj]
+                              const midL = subjectLetter(cmp?.midterm)
+                              const finL = subjectLetter(cmp?.final)
+                              const delta = subjectDiff(cmp)
+                              return (
+                                <div key={subj} className="rounded-md border border-slate-100 bg-slate-50/60 px-1.5 py-1">
+                                  <p className="truncate text-[10px] leading-tight text-slate-400">{subj}</p>
+                                  <p className="text-[11px] font-mono leading-tight text-slate-700">{cmp?.midterm?.score ?? "—"} → {cmp?.final?.score ?? "—"}</p>
+                                  <p className="text-[10px] leading-tight text-slate-500">{midL || "—"} → {finL || "—"}</p>
+                                  {delta != null && <p className={`text-[10px] font-semibold leading-tight ${delta > 0 ? "text-emerald-600" : delta < 0 ? "text-rose-600" : "text-slate-400"}`}>{delta > 0 ? `+${delta}级` : delta < 0 ? `${delta}级` : "0级"}</p>}
+                                </div>
+                              )
+                            }
                             return (
                               <div key={subj} className="rounded-md border border-slate-100 bg-slate-50/60 px-1.5 py-1">
                                 <p className="truncate text-[10px] leading-tight text-slate-400">{subj}</p>

@@ -5,6 +5,7 @@ import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { gradeLetterDiff } from "@/lib/grades"
 
 /**
  * 家长端成绩（2026-12-06 改版）
@@ -65,13 +66,13 @@ export default function ParentGradesPage() {
 
   /** 同一科的上一次成绩（学校成绩按 学期倒序、月测按月份倒序），用来算进步/退步 */
   const prevSchool = useMemo(() => {
-    const map: Record<string, { key: number; score: number }[]> = {}
+    const map: Record<string, { key: number; score: number; letter: string }[]> = {}
     for (const g of grades) {
       if (g.score == null) continue
       const sub = String(g.subject || "")
       if (!sub) continue
       const order = Number(g.year || 0) * 10 + (TERM_ORDER[String(g.term || "")] || 0)
-      ;(map[sub] = map[sub] || []).push({ key: order, score: Number(g.score) })
+      ;(map[sub] = map[sub] || []).push({ key: order, score: Number(g.score), letter: String(g.letter || "") })
     }
     for (const k of Object.keys(map)) map[k].sort((a, b) => a.key - b.key)
     return map
@@ -83,6 +84,16 @@ export default function ParentGradesPage() {
     const list = (prevSchool[String(g.subject || "")] || []).filter((x) => x.key < order)
     if (!list.length) return null
     return Number(g.score) - list[list.length - 1].score
+  }
+
+  const schoolGradeCmp = (g: Grade) => {
+    const order = Number(g.year || 0) * 10 + (TERM_ORDER[String(g.term || "")] || 0)
+    const list = (prevSchool[String(g.subject || "")] || []).filter((x) => x.key < order)
+    if (!list.length) return null
+    const prev = list[list.length - 1]
+    const delta = gradeLetterDiff(prev.letter, g.letter)
+    if (delta == null) return null
+    return { from: prev.letter, to: g.letter, delta }
   }
 
   const prevMonthly = useMemo(() => {
@@ -210,7 +221,18 @@ export default function ParentGradesPage() {
                     {g.score ?? "—"}
                     <Trend delta={schoolDelta(g)} />
                   </div>
-                  <div className="text-[11px] text-neutral-400">{g.letter || ""}</div>
+                  <div className="text-[11px] text-neutral-400">
+                    {g.letter || ""}
+                    {(() => {
+                      const cmp = schoolGradeCmp(g)
+                      if (!cmp) return null
+                      return (
+                        <span className={"ml-1.5 " + (cmp.delta > 0 ? "text-emerald-600" : cmp.delta < 0 ? "text-rose-600" : "text-neutral-400")}>
+                          {cmp.from}→{cmp.to} {cmp.delta > 0 ? `+${cmp.delta}级` : cmp.delta < 0 ? `${cmp.delta}级` : "0级"}
+                        </span>
+                      )
+                    })()}
+                  </div>
                 </div>
               </div>
             ))}
