@@ -1,7 +1,7 @@
 "use client"
 import { localDateKey } from '@/lib/date-utils'
 
-import React, { useState, useRef } from "react"
+import React, { useState, useRef, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -108,32 +108,112 @@ export default function ExpenseManagement() {
     method: "Bank Transfer",
     centerId: ""
   })
+  // 分摊：同一张收据平分（或自定义）给 B14 和 PU1 两个分行
+  const [splitMode, setSplitMode] = useState(false)
+  const [splitB14, setSplitB14] = useState("")
+  const [splitPu1, setSplitPu1] = useState("")
+  const [centerFilter, setCenterFilter] = useState(centerParam || "all")
+
+  const b14Center = centers.find((c: any) => c.code === "BATU14")
+  const pu1Center = centers.find((c: any) => c.code === "PU1")
+  const totalNum = parseFloat(newExpense.amount)
+  const round2 = (n: number) => Math.round(n * 100) / 100
+  const fillHalves = (amountStr: string) => {
+    const total = parseFloat(amountStr)
+    if (isNaN(total) || total <= 0) { setSplitB14(""); setSplitPu1(""); return }
+    const a = round2(total / 2)
+    setSplitB14(a.toFixed(2))
+    setSplitPu1(round2(total - a).toFixed(2))
+  }
+  const handleAmountChange = (v: string) => {
+    setNewExpense((p) => ({ ...p, amount: v }))
+    if (splitMode) fillHalves(v)
+  }
+  const toggleSplit = (on: boolean) => {
+    setSplitMode(on)
+    if (on) fillHalves(newExpense.amount)
+  }
+  const handleSplitB14Change = (v: string) => {
+    setSplitB14(v)
+    const b = parseFloat(v)
+    if (!isNaN(totalNum) && totalNum > 0 && !isNaN(b)) setSplitPu1(round2(Math.max(totalNum - b, 0)).toFixed(2))
+  }
+  const handleSplitPu1Change = (v: string) => {
+    setSplitPu1(v)
+    const p = parseFloat(v)
+    if (!isNaN(totalNum) && totalNum > 0 && !isNaN(p)) setSplitB14(round2(Math.max(totalNum - p, 0)).toFixed(2))
+  }
+  const splitSumValid = splitMode && !!b14Center && !!pu1Center && !isNaN(totalNum) && totalNum > 0
+    && !isNaN(parseFloat(splitB14)) && !isNaN(parseFloat(splitPu1))
+    && Math.abs(parseFloat(splitB14) + parseFloat(splitPu1) - totalNum) <= 0.005
+
+  useEffect(() => { if (centerParam) setCenterFilter(centerParam) }, [centerParam])
 
   const isFormValid = newExpense.category !== "" && newExpense.amount !== "" && newExpense.description.trim() !== ""
+    && (splitMode ? splitSumValid : !!newExpense.centerId)
+
+  const clearSplit = () => {
+    setSplitMode(false)
+    setSplitB14("")
+    setSplitPu1("")
+  }
 
   const handleAddExpense = async () => {
     try {
-      if (receiptFile) {
-        await createExpenseWithReceipt({
+      if (splitMode) {
+        if (!b14Center || !pu1Center) throw new Error("找不到 B14 / PU1 分行")
+        const b14Amt = parseFloat(splitB14)
+        const pu1Amt = parseFloat(splitPu1)
+        if (isNaN(b14Amt) || isNaN(pu1Amt) || Math.abs(b14Amt + pu1Amt - totalNum) > 0.005) {
+          throw new Error("两边分摊金额合计要等于总金额")
+        }
+        const group = `split-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+        const base = {
           date: newExpense.date,
           category: newExpense.category,
           description: newExpense.description,
-          amount: parseFloat(newExpense.amount),
           method: newExpense.method,
-          centerId: newExpense.centerId || undefined
-        }, receiptFile)
+        }
+        const created: any[] = []
+        try {
+          if (receiptFile) {
+            created.push(await createExpenseWithReceipt({ ...base, amount: b14Amt, centerId: b14Center.id, split_group: group }, receiptFile))
+            created.push(await createExpenseWithReceipt({ ...base, amount: pu1Amt, centerId: pu1Center.id, split_group: group }, receiptFile))
+          } else {
+            created.push(await createExpense({ ...base, amount: b14Amt, centerId: b14Center.id, split_group: group }))
+            created.push(await createExpense({ ...base, amount: pu1Amt, centerId: pu1Center.id, split_group: group }))
+          }
+        } catch (e) {
+          // 第二条失败就把第一条删掉，避免半边记录
+          if (created.length === 1 && created[0]?.id) {
+            try { await deleteExpense(created[0].id) } catch { /* ignore */ }
+          }
+          throw e
+        }
       } else {
-        await createExpense({
-          date: newExpense.date,
-          category: newExpense.category,
-          description: newExpense.description,
-          amount: parseFloat(newExpense.amount),
-          method: newExpense.method,
-          centerId: newExpense.centerId || undefined
-        })
+        if (receiptFile) {
+          await createExpenseWithReceipt({
+            date: newExpense.date,
+            category: newExpense.category,
+            description: newExpense.description,
+            amount: parseFloat(newExpense.amount),
+            method: newExpense.method,
+            centerId: newExpense.centerId || undefined
+          }, receiptFile)
+        } else {
+          await createExpense({
+            date: newExpense.date,
+            category: newExpense.category,
+            description: newExpense.description,
+            amount: parseFloat(newExpense.amount),
+            method: newExpense.method,
+            centerId: newExpense.centerId || undefined
+          })
+        }
       }
       setIsAddDialogOpen(false)
       receiptFileCleanup()
+      clearSplit()
       setNewExpense({
         date: localDateKey(),
         category: "",
@@ -161,6 +241,7 @@ export default function ExpenseManagement() {
     })
     setOcrMsg("")
     setOcrOk(false)
+    clearSplit()
     setIsAddDialogOpen(true)
   }
 
@@ -179,6 +260,7 @@ export default function ExpenseManagement() {
   /** 清空表单（取消/重新打开时用，避免上一次的金额、说明、收据残留在下一次） */
   const resetExpenseForm = () => {
     receiptFileCleanup()
+    clearSplit()
     setNewExpense({
       date: localDateKey(),
       category: "",
@@ -301,8 +383,8 @@ export default function ExpenseManagement() {
   const filteredExpenses = safeExpenses.filter(e => {
     // Month filter
     if (monthFilter !== "all" && !(e.date || "").startsWith(monthFilter)) return false
-    // Center filter
-    if (centerParam && e.centerId !== centerParam) return false
+    // Center filter（B14 / PU1）
+    if (centerFilter !== "all" && e.centerId !== centerFilter) return false
     return true
   })
 
@@ -327,6 +409,19 @@ export default function ExpenseManagement() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <Select value={centerFilter} onValueChange={setCenterFilter}>
+            <SelectTrigger className="w-32">
+              <SelectValue placeholder={t("全部分行")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("全部分行")}</SelectItem>
+              {centers.map((c: any) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.code === "BATU14" ? "B14" : c.code} · {c.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           {months.length > 0 && (
             <Select value={monthFilter} onValueChange={setMonthFilter}>
               <SelectTrigger className="w-36">
@@ -424,7 +519,7 @@ export default function ExpenseManagement() {
                         className="pl-10 font-mono" 
                         placeholder="0.00" 
                         value={newExpense.amount} 
-                        onChange={(e) => setNewExpense({...newExpense, amount: e.target.value})}
+                        onChange={(e) => handleAmountChange(e.target.value)}
                       />
                     </div>
                   </div>
@@ -452,23 +547,67 @@ export default function ExpenseManagement() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-sm font-semibold flex items-center gap-2">
-                      <CreditCard className="h-3.5 w-3.5 text-muted-foreground" />
-                      {t("所属分行")}
-                    </Label>
-                    <Select 
-                      value={newExpense.centerId} 
-                      onValueChange={(v) => setNewExpense({...newExpense, centerId: v})}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("选择分行（可选）")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {centers.map(c => (
-                          <SelectItem key={c.id} value={c.id}>{c.code} - {c.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-sm font-semibold flex items-center gap-2">
+                        <CreditCard className="h-3.5 w-3.5 text-muted-foreground" />
+                        {t("所属分行")}
+                      </Label>
+                      <label className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={splitMode}
+                          onChange={(e) => toggleSplit(e.target.checked)}
+                          className="accent-indigo-600"
+                        />
+                        {t("两张分行分摊（平分）")}
+                      </label>
+                    </div>
+                    {splitMode ? (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-slate-500">B14 {t("承担")} (RM)</Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={splitB14}
+                              onChange={(e) => handleSplitB14Change(e.target.value)}
+                              className="h-9 font-mono"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-slate-500">PU1 {t("承担")} (RM)</Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={splitPu1}
+                              onChange={(e) => handleSplitPu1Change(e.target.value)}
+                              className="h-9 font-mono"
+                            />
+                          </div>
+                        </div>
+                        {!splitSumValid && (
+                          <p className="text-[11px] text-amber-600">{t("两边合计要等于总金额")}</p>
+                        )}
+                        <p className="text-[11px] text-slate-400">{t("同一张收据，两个分行各承担一半；可自行改金额")}</p>
+                      </div>
+                    ) : (
+                      <Select 
+                        value={newExpense.centerId} 
+                        onValueChange={(v) => setNewExpense({...newExpense, centerId: v})}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder={t("选择分行")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {centers.map(c => (
+                            <SelectItem key={c.id} value={c.id}>{c.code} - {c.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label className="text-sm font-semibold flex items-center gap-2">
@@ -681,10 +820,17 @@ export default function ExpenseManagement() {
                     </TableCell>
                     <TableCell className="text-slate-600">{expense.description}</TableCell>
                     <TableCell className="text-slate-500 text-xs">
-                      {(() => {
-                        const center = centers.find(c => c.id === expense.centerId)
-                        return center ? `${center.code}-${center.name}` : "-"
-                      })()}
+                      <div className="flex items-center gap-1">
+                        <span>{(() => {
+                          const center = centers.find(c => c.id === expense.centerId)
+                          return center ? `${center.code === "BATU14" ? "B14" : center.code}-${center.name}` : "-"
+                        })()}</span>
+                        {(expense as any).split_group && (
+                          <Badge variant="outline" className="text-[9px] px-1 py-0 font-normal text-indigo-600 border-indigo-200">
+                            {t("分摊")}
+                          </Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-slate-500 text-xs">{expense.method}</TableCell>
                     <TableCell className="text-slate-500 font-mono text-xs">{(expense as any).voucher_no || "—"}</TableCell>
