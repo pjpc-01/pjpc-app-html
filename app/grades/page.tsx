@@ -23,7 +23,7 @@ const SCHOOL_RESULT_URL = SCHOOL_RESULT_SITE.url
 // 吸顶表头样式：滚动长名单时保持「学生 / 年级 / 各科目」始终可见
 const STICKY_TH = "bg-slate-50"
 
-const SUBJECTS = ["华文", "国文", "英文", "数学", "科学", "历史", "地理", "道德", "美术", "音乐", "体育", "其他"]
+const SUBJECTS = ["华文", "国文", "英文", "数学", "科学", "历史", "地理", "道德", "美术", "音乐", "体育", "电脑", "RBT", "伊斯兰教育", "阿拉伯文", "淡米尔文", "物理", "高级数学", "生物", "化学", "其他"]
 const TERMS = ["midterm", "final"]
 const CURRENT_YEAR = new Date().getFullYear()
 
