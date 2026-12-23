@@ -44,6 +44,8 @@ type Plan = {
   done?: number
   note?: string
   noteEn?: string
+  assigned_by?: string
+  created?: string
 }
 
 function weekList(items: TplItem[]) {
@@ -245,6 +247,47 @@ export default function StudyPlansPage() {
             </button>
           </div>
           {msg && <div className="mt-2 text-[12px] text-neutral-600">{msg}</div>}
+        </div>
+
+        {/* 全部计划：不再只在选了某个学生后才看得到（2026-12-23 老板：teacher-bot 建的计划在后台看不到） */}
+        <div className="rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-neutral-900">
+            <ListChecks className="h-4 w-4 text-neutral-400" />{t("全部计划")}
+            <span className="text-[11.5px] font-normal text-neutral-400">{plans.length}</span>
+          </div>
+          {loading ? (
+            <div className="py-4 text-center text-[12px] text-neutral-400"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></div>
+          ) : plans.length === 0 ? (
+            <p className="py-4 text-center text-[12px] text-neutral-400">{t("还没有计划")}</p>
+          ) : (
+            <div className="mt-1 divide-y divide-neutral-100">
+              {plans.map((p) => {
+                const source = p.assigned_by === "AI 老师"
+                  ? t("AI 老师")
+                  : String(p.assigned_by || "").includes("@student.")
+                    ? t("学生自己")
+                    : p.assigned_by === "老板" ? t("老板") : (p.assigned_by || "")
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setDetail({ kind: "plan", plan: p })}
+                    className="flex w-full items-center justify-between gap-3 py-2.5 text-left active:bg-neutral-50"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13px] text-neutral-900">{isEn ? p.titleEn || p.title : p.title}</span>
+                      <span className="block truncate text-[11px] text-neutral-400">
+                        {p.studentName || p.student || ""}
+                        {source ? ` · ${source}` : ""}
+                        {p.start_date ? ` · ${String(p.start_date).slice(0, 10)}` : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[11.5px] tabular-nums text-neutral-500">{planPct(p)}%</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
 
         {/* 选中的学生：namecard（有几个计划）+ 已派计划下拉 */}

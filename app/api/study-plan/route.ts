@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
     // 老师/管理员不传 studentId 就是「所有人的计划」清单（后台列表用）
     const filter = sid ? `&filter=${encodeURIComponent(`student="${sid.replace(/"/g, '')}"`)}` : ''
     const r = await pbFetchRaw(
-      `/api/collections/study_plans/records?perPage=60&sort=-created&expand=student${filter}`,
+      `/api/collections/study_plans/records?perPage=200&sort=-created&expand=student${filter}`,
       { token },
     )
     const d: any = r.ok ? await r.json() : { items: [] }
