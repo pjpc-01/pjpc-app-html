@@ -246,6 +246,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'action 只能是 in / out / fix' }, { status: 400 })
     }
 
+    // 学生领回手机必须先选使用目的（两种语言一样）
+    if (action === 'out' && role === 'student' && !PURPOSE_VALUES.includes(String(body?.purpose || ''))) {
+      return NextResponse.json({ success: false, error: '请先选择使用目的' }, { status: 400 })
+    }
+
     // 谁的时间：学生只能记自己；老师/柜台要指定学生
     let sid = String(body.studentId || '').trim()
     if (role === 'student') {

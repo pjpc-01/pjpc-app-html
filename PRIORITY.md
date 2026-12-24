@@ -245,6 +245,26 @@
     ③ 2 门课程标题尾随空格 → 已 trim（`'Form 2 BC '`→`Form 2 BC`、`'STANDARD 3 BC '`→`STANDARD 3 BC`）
 - ✅ 已解决：凭证编号体系、资产负债表简版、26 张发票补账期、票号重复已重编 + 唯一索引
 
+### 🆕 2026-12-21 每周体检新发现（待处理）
+
+**只读全站体检（dev-check + 45 页真浏览器 + Back/筛选 + 智能会计师 + 全量 eslint + 死代码 + 用法扫描）**
+
+- 🟡 **支出回填出现 3 组重复入账（合计 RM2,215.50）**
+  - `expenses`：`Loan` RM1,080（10-30，`q74j99ik0yy2t9w` / `02qpzwb7wug87jr`，EXP-202612-043 / 044，12-16 14:23 隔 11 秒）、`Little House (21/9-25/9)` RM520.50（09-25，`gf44qop7q8p2ndh` / `hp9wf649s73reqd`，060 / 061，14:46~14:47）、`Car maintenance` RM615（11-28，`v0ykciz4h3qyucf` / `tskp5v7e6ft8fr0`，137 / 138，12-17 14:40）。
+  - 每组同日期、同金额、同说明，收据文件名不同（重新上传/重复保存），新增者 SOU YONG XUAN；本周共回填 135 笔支出（118 → 253）。
+  - 建议：删掉每组后一笔；新增支出时「同日期+同金额已存在」给提示；`account-audit` 可加重复检测。
+- 🟡 **营业时间 build 更密：本周 10 次白天重启**
+  - 12-17：10:23 / 10:48 / 11:25 / 13:20 / 17:23 / 17:53 / 18:57；12-20：08:43 / 09:27 / 10:17；每次 3001 停约 2.5~3 分钟（累计约 25 分钟）。上周 4 次。
+  - 12-17 00:04、12-19 21:56 / 23:02 在深夜，无妨。
+- 🟡 **未提交改动又被 build 上线（git 里没有）**
+  - 未提交：`app/api/teacher-leave/route.ts`（Time Off 按小时 + `teacher_id ~` 多选 relation 修复）、`components/teacher/TeacherLeaveManagement.tsx`、`lib/plan-templates.ts`（+226 行：跑酷 / 卡牌手法 / 羽球 / 罗杰斯心理治疗 4 套 30 天模板）、未跟踪 migration `pb_migrations/1797463453_updated_teacher_leave_record.js`（`hours` 字段 + `leave_type=time_off` 已应用到 PB）。
+  - 12-20 10:19 的 BUILD_ID 已含这批未提交代码 → 线上有、仓库无；建议立刻 commit。
+- 🟡 **老师端请假 2 条 pending 积压**
+  - 12-14 12:59「旅游」、12-16「处理家里事情」提交后没人批（`/teacher-attendance-reports` 可批）；确认手机提交有没有提醒办公室。
+- 🟡 **孤儿组件 4 → 5**：新增 `components/ui/toggle.tsx`（初始提交起 0 引用）；沿用 `components/teacher/TodayPanel.tsx`、`components/teacher/TeacherQuickActions.tsx`、`components/ui/use-toast.ts`、`components/ui/tooltip.tsx`。
+- ℹ️ **用法**：`daily_logs` 仍 0（连续两周）；`bank_statements` 12-17 上线（3 条测试后已删，现 0）；`teacher_leave_record` 39 / `student_leave_record` 13 / `cafe_orders` 38（12-16 已定格）有人用；本周删除 63 笔、42 笔无操作人（多为 hook+API 双写那条，真删除已有 sara wong / SOU YONG XUAN 记名）；无批量删学生。
+- 🟢 **全绿/好转**：45 页 0 控制台错 / 0 失败请求 / 0 stuckLoading / 0 横向溢出；全量 eslint 0 error；未收 12,862.50 不变（34 张）；收付不一致 14 张不变；支出补进 2026-11（118 → 253 笔，凭证 251/253）；薪资 65 → 73 单，仍无 `centerId`；12 月薪资未生成（月中）；银行流水 0、无现金账户；Back/筛选仅 `/finance/expenses` about:blank 老假阳性。
+
 ### 🆕 2026-12-14 每周体检新发现（待处理）
 
 **只读全站体检（dev-check + 45 页真浏览器 + Back/筛选 + 智能会计师 + 死代码 + 用法扫描）**

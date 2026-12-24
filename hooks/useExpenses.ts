@@ -9,6 +9,7 @@ export interface Expense {
   amount: number
   method: string
   centerId?: string
+  split_group?: string
   receipt?: string  // file field — PB returns filename string
   expand?: {
     centerId?: {

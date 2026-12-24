@@ -44,10 +44,11 @@ import { toast } from "sonner"
 export interface TeacherLeaveRecord {
   id: string
   teacher_id: string
-  leave_type: 'annual' | 'sick' | 'emergency' | 'maternity' | 'paternity' | 'unpaid'
+  leave_type: 'annual' | 'sick' | 'emergency' | 'maternity' | 'paternity' | 'unpaid' | 'time_off'
   start_date: string
   end_date: string
   total_days: number
+  hours?: number
   reason: string
   status: 'pending' | 'approved' | 'rejected' | 'cancelled'
   applied_date: string
@@ -105,7 +106,8 @@ export default function TeacherLeaveManagement() {
     reason: '',
     substitute_teacher: '',
     notes: '',
-    period: 'full_day' as 'full_day' | 'morning' | 'afternoon'
+    period: 'full_day' as 'full_day' | 'morning' | 'afternoon',
+    hours: '' as string | number
   })
   
   const [approvalForm, setApprovalForm] = useState<{
@@ -122,7 +124,7 @@ export default function TeacherLeaveManagement() {
   const [filters, setFilters] = useState({
     teacher_id: '',
     status: '',
-    year: new Date().getFullYear(),
+    year: '' as number | '',   // 空 = 全部年份（默认当年会把明年 1 月的年假藏起来）
     month: ''
   })
 
@@ -149,7 +151,7 @@ export default function TeacherLeaveManagement() {
       const params = new URLSearchParams()
       if (filters.teacher_id && filters.teacher_id !== 'all') params.append('teacher_id', filters.teacher_id)
       if (filters.status && filters.status !== 'all') params.append('status', filters.status)
-      if (filters.year) params.append('year', filters.year.toString())
+      if (filters.year !== '' && filters.year !== null && filters.year !== undefined) params.append('year', String(filters.year))
       if (filters.month && filters.month !== 'all') params.append('month', filters.month)
       
       const response = await fetch(`/api/teacher-leave?${params}`)
@@ -204,7 +206,8 @@ export default function TeacherLeaveManagement() {
           reason: '',
           substitute_teacher: '',
           notes: '',
-          period: 'full_day'
+          period: 'full_day',
+          hours: ''
         })
         fetchLeaveRecords()
       } else {
@@ -304,7 +307,8 @@ export default function TeacherLeaveManagement() {
       'emergency': '紧急事假',
       'maternity': '产假',
       'paternity': '陪产假',
-      'unpaid': '无薪假'
+      'unpaid': '无薪假',
+      'time_off': 'Time Off'
     }
     return typeMap[type] || type
   }
@@ -456,9 +460,10 @@ export default function TeacherLeaveManagement() {
                 id="year_filter"
                 type="number"
                 value={filters.year}
+                placeholder={t("全部年份")}
                 onChange={(e) => setFilters(prev => ({ 
                   ...prev, 
-                  year: parseInt(e.target.value) || new Date().getFullYear() 
+                  year: e.target.value === '' ? '' : parseInt(e.target.value) 
                 }))}
               />
             </div>
@@ -540,7 +545,11 @@ export default function TeacherLeaveManagement() {
                       )}
                     </div>
                   </TableCell>
-                  <TableCell>{record.total_days} {t("天")}</TableCell>
+                  <TableCell>
+                    {record.leave_type === 'time_off'
+                      ? <div><p className="font-medium">{record.hours ?? 0} {t("小时")}</p><p className="text-xs text-gray-500">≈ {record.total_days} {t("天")}</p></div>
+                      : <>{record.total_days} {t("天")}</>}
+                  </TableCell>
                   <TableCell className="max-w-xs truncate">{record.reason || ""}</TableCell>
                   <TableCell>
                     <Badge className={getStatusColor(record.status)}>
@@ -572,7 +581,8 @@ export default function TeacherLeaveManagement() {
                           reason: record.reason,
                           substitute_teacher: record.substitute_teacher || '',
                           notes: record.notes || '',
-                          period: record.period || 'full_day'
+                          period: record.period || 'full_day',
+                          hours: record.hours ?? ''
                         })
                         setLeaveDialogOpen(true)
                       }}>
@@ -610,7 +620,7 @@ export default function TeacherLeaveManagement() {
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-gray-600">
                   <Badge variant="outline">{getLeaveTypeName(record.leave_type)}</Badge>
                   <span className="whitespace-nowrap">{formatDate(record.start_date)} {t("至")} {formatDate(record.end_date)}</span>
-                  <span>{record.total_days} {t("天")}</span>
+                  <span>{record.leave_type === 'time_off' ? `${record.hours ?? 0} ${t("小时")}（≈ ${record.total_days} ${t("天")}）` : `${record.total_days} ${t("天")}`}</span>
                   {record.period && record.period !== "full_day" && (
                     <Badge variant="secondary" className="text-[10px]">
                       {record.period === "morning" ? t("早上半天") : t("下午半天")}
@@ -637,7 +647,8 @@ export default function TeacherLeaveManagement() {
                       reason: record.reason,
                       substitute_teacher: record.substitute_teacher || '',
                       notes: record.notes || '',
-                      period: record.period || 'full_day'
+                      period: record.period || 'full_day',
+                      hours: record.hours ?? ''
                     })
                     setLeaveDialogOpen(true)
                   }}>
@@ -695,6 +706,7 @@ export default function TeacherLeaveManagement() {
                     <SelectItem value="maternity">{t("产假")}</SelectItem>
                     <SelectItem value="paternity">{t("陪产假")}</SelectItem>
                     <SelectItem value="unpaid">{t("无薪假")}</SelectItem>
+                    <SelectItem value="time_off">{t("Time Off（按小时）")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -718,21 +730,39 @@ export default function TeacherLeaveManagement() {
                 />
               </div>
               
-              <div>
-                <Label htmlFor="end_date">{t('teacher.end_date')}</Label>
-                <Input
-                  id="end_date"
-                  type="date"
-                  value={leaveForm.end_date}
-                  onChange={(e) => setLeaveForm(prev => ({ 
-                    ...prev, 
-                    end_date: e.target.value 
-                  }))}
-                  min={leaveForm.start_date}
-                />
-              </div>
+              {leaveForm.leave_type === 'time_off' ? (
+                <div>
+                  <Label htmlFor="hours">{t("小时数（hours）")}</Label>
+                  <Input
+                    id="hours"
+                    type="number"
+                    min={0.5}
+                    max={24}
+                    step={0.5}
+                    value={leaveForm.hours}
+                    onChange={(e) => setLeaveForm(prev => ({ ...prev, hours: e.target.value }))}
+                    placeholder="2"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">{t("1 天 = 8 小时（2 小时 = 0.25 天）")}</p>
+                </div>
+              ) : (
+                <div>
+                  <Label htmlFor="end_date">{t('teacher.end_date')}</Label>
+                  <Input
+                    id="end_date"
+                    type="date"
+                    value={leaveForm.end_date}
+                    onChange={(e) => setLeaveForm(prev => ({ 
+                      ...prev, 
+                      end_date: e.target.value 
+                    }))}
+                    min={leaveForm.start_date}
+                  />
+                </div>
+              )}
             </div>
 
+            {leaveForm.leave_type !== 'time_off' && (
             <div>
               <Label htmlFor="period">{t("请假时段")}</Label>
               <Select value={leaveForm.period} onValueChange={(value: any) =>
@@ -749,6 +779,7 @@ export default function TeacherLeaveManagement() {
               </Select>
               <p className="text-xs text-gray-500 mt-1">{t("选半天 = 天数算 0.5 天")}</p>
             </div>
+            )}
 
             <div>
               <Label htmlFor="reason">{t("请假原因")}</Label>

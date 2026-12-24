@@ -20,7 +20,8 @@ export async function GET(request: NextRequest) {
 
     let filter = '1=1'
     if (teacherId) {
-      filter += ` && teacher_id = "${teacherId}"`
+      // teacher_id 是多选 relation（存成数组），必须用 ~ 匹配，= 会永远查不到
+      filter += ` && teacher_id ~ "${teacherId}"`
     }
     if (status) {
       filter += ` && status = "${status}"`
@@ -68,28 +69,43 @@ export async function POST(request: NextRequest) {
     await authenticateAdmin(pb)
 
     const body = await request.json()
-    const { teacher_id, leave_type, start_date, end_date, reason, substitute_teacher, notes, period } = body
+    const { teacher_id, leave_type, start_date, end_date, reason, substitute_teacher, notes, period, hours } = body
+
+    // Time Off（按小时）：1 天 = 8 小时，total_days 换算成小数天
+    const isTimeOff = leave_type === 'time_off'
+    const hoursNum = isTimeOff ? Number(hours) || 0 : 0
+    if (isTimeOff && hoursNum <= 0) {
+      return NextResponse.json(
+        { success: false, error: 'Time Off 需要填写小时数（必须大于 0）' },
+        { status: 400 }
+      )
+    }
 
     // 计算请假天数（半天 = 0.5 天）
     const start = new Date(start_date)
-    const end = new Date(end_date)
+    const end = new Date(end_date || start_date)
     const timeDiff = end.getTime() - start.getTime()
     const dayCount = Math.ceil(timeDiff / (1000 * 3600 * 24)) + 1
     const isHalfDay = period === 'morning' || period === 'afternoon'
-    const totalDays = isHalfDay ? dayCount * 0.5 : dayCount
+    const totalDays = isTimeOff
+      ? Math.round((hoursNum / 8) * 100) / 100
+      : isHalfDay
+        ? dayCount * 0.5
+        : dayCount
 
     const leaveRecord: Partial<TeacherLeaveRecord> = {
       teacher_id,
       leave_type,
       start_date,
-      end_date,
+      end_date: isTimeOff ? start_date : end_date,
       total_days: totalDays,
+      hours: isTimeOff ? hoursNum : 0,
       reason,
       status: 'pending',
       applied_date: new Date().toISOString(),
       substitute_teacher,
       notes,
-      period: period || 'full_day'
+      period: isTimeOff ? 'full_day' : (period || 'full_day')
     }
 
     const record = await pb.collection('teacher_leave_record').create(leaveRecord)

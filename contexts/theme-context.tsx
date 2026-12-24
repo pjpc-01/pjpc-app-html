@@ -13,7 +13,7 @@ import KineticHeadings from "@/components/motion/KineticHeadings"
  * 真正深色底需要逐页改，暂时不做，免得一换主题整站花掉。
  */
 
-export type ThemeId = "phantom" | "paper" | "glitch" | "scramble"
+export type ThemeId = "phantom" | "paper" | "glitch" | "scramble" | "dark"
 
 export type ThemeMeta = {
   id: ThemeId
@@ -58,6 +58,14 @@ export const THEMES: ThemeMeta[] = [
     emoji: "💻",
     swatch: { bg: "#F7FAF7", primary: "#12A150", accent: "#8CF7B0", text: "#10231A" },
   },
+  {
+    id: "dark",
+    name: "夜间模式",
+    nameEn: "Dark Mode",
+    desc: "深色底 + 浅色字，晚上看不刺眼",
+    emoji: "🌙",
+    swatch: { bg: "#0E1116", primary: "#E6E9EF", accent: "#3B82F6", text: "#E6E9EF" },
+  },
 ]
 
 const STORAGE_KEY = "pjpc_theme"
@@ -89,7 +97,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     let saved = "phantom" as ThemeId
     try {
       const v = localStorage.getItem(STORAGE_KEY)
-      if (v === "glitch" || v === "scramble" || v === "phantom" || v === "paper") saved = v
+      if (v === "glitch" || v === "scramble" || v === "phantom" || v === "paper" || v === "dark") saved = v
     } catch { /* 隐私模式读不到就用默认 */ }
     setThemeState(saved)
     applyTheme(saved)

@@ -102,3 +102,17 @@ export const GRADE_COLORS: Record<string, string> = {
 /** 任何乱值 → 徽章配色（未知值给灰） */
 export const gradeColor = (raw: string | undefined | null): string =>
   GRADE_COLORS[gradeCanon(raw)] || 'bg-gray-100 text-gray-600'
+
+/** 成绩等级（A-F，含 A+/A- 等）→ 级别序号；A 最高；查不到返回 null */
+const GRADE_LETTER_RANK: Record<string, number> = { A: 5, B: 4, C: 3, D: 2, E: 1, F: 0 }
+export const gradeLetterRank = (letter: string | undefined | null): number | null => {
+  const base = String(letter || '').trim().toUpperCase().charAt(0)
+  return base in GRADE_LETTER_RANK ? GRADE_LETTER_RANK[base] : null
+}
+/** 两个等级的差：正数 = 进步几级（如 D→C = +1），负数 = 退步 */
+export const gradeLetterDiff = (from: string | undefined | null, to: string | undefined | null): number | null => {
+  const a = gradeLetterRank(from)
+  const b = gradeLetterRank(to)
+  if (a === null || b === null) return null
+  return b - a
+}

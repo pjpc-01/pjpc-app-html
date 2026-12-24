@@ -10,8 +10,17 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Landmark, Upload, FileText, Trash2, Loader2, Eye } from "lucide-react"
+import { Landmark, Upload, FileText, Trash2, Loader2, Eye, ListChecks, RefreshCw } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
+
+type Tx = {
+  date: string
+  description: string
+  amount: number
+  direction: "in" | "out"
+  balance?: number | null
+  category?: string
+}
 
 type Statement = {
   id: string
@@ -22,6 +31,8 @@ type Statement = {
   created: string
   file_name: string
   url: string
+  transactions?: Tx[]
+  parse_error?: string
 }
 
 const MAX_MB = 15
@@ -31,7 +42,7 @@ function monthLabel(m: string) {
   return y && mo ? `${y} 年 ${Number(mo)} 月` : m
 }
 
-export default function BankStatementsCard() {
+export default function BankStatementsCard({ onUseTx }: { onUseTx?: (tx: Tx) => void }) {
   const { t } = useLanguage()
   const [items, setItems] = useState<Statement[]>([])
   const [loading, setLoading] = useState(true)
@@ -43,6 +54,8 @@ export default function BankStatementsCard() {
   const [file, setFile] = useState<File | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [okMsg, setOkMsg] = useState("")
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [reparsingId, setReparsingId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -76,7 +89,9 @@ export default function BankStatementsCard() {
       const r = await fetch("/api/finance/bank-statements", { method: "POST", body: form })
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d?.success) throw new Error(String(d?.error || `HTTP ${r.status}`))
-      setOkMsg(t("已上传"))
+      const n = Array.isArray(d?.item?.transactions) ? d.item.transactions.length : 0
+      setOkMsg(n > 0 ? `${t("已上传，已读出")} ${n} ${t("笔交易")}` : t("已上传"))
+      if (n > 0) setExpandedId(d.item.id)
       setFile(null)
       setTitle("")
       setNote("")
@@ -102,6 +117,28 @@ export default function BankStatementsCard() {
       setError(String(e?.message || e))
     } finally {
       setBusy(false)
+    }
+  }
+
+  const reparse = async (s: Statement) => {
+    setReparsingId(s.id)
+    setError("")
+    try {
+      const r = await fetch("/api/finance/bank-statements/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: s.id }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d?.success) throw new Error(String(d?.error || `HTTP ${r.status}`))
+      const txs: Tx[] = Array.isArray(d.transactions) ? d.transactions : []
+      setItems((prev) => prev.map((x) => (x.id === s.id ? { ...x, transactions: txs, parse_error: String(d.parse_error || "") } : x)))
+      if (txs.length > 0) setExpandedId(s.id)
+      else if (!d.parse_error) setError(t("没读出交易"))
+    } catch (e: any) {
+      setError(String(e?.message || e))
+    } finally {
+      setReparsingId(null)
     }
   }
 
@@ -146,12 +183,12 @@ export default function BankStatementsCard() {
                 </Button>
                 <Button type="button" onClick={() => { void upload() }} disabled={busy || !file} className="h-9">
                   {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}
-                  {busy ? t("上传中...") : t("上传月结单")}
+                  {busy ? t("上传并读取中...") : t("上传月结单")}
                 </Button>
               </div>
             </div>
           </div>
-          <p className="mt-2 text-[11.5px] text-slate-400">{t("格式：PDF / JPG / PNG / WebP，最大 15MB")}</p>
+          <p className="mt-2 text-[11.5px] text-slate-400">{t("格式：PDF / JPG / PNG / WebP，最大 15MB")} · {t("上传后自动读交易行（PDF 文字版最快；扫描版要 OCR，会慢一点）")}</p>
         </div>
 
         {error && <div className="rounded-lg bg-red-50 px-3 py-2 text-[12.5px] text-red-600">{error}</div>}
@@ -164,38 +201,108 @@ export default function BankStatementsCard() {
           <div className="py-6 text-center text-sm text-slate-400">{t("还没有放月结单")}</div>
         ) : (
           <div className="divide-y rounded-lg border">
-            {items.map((s) => (
-              <div key={s.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
-                <Badge variant="secondary" className="shrink-0 tabular-nums">{monthLabel(s.month)}</Badge>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13.5px] font-medium text-slate-800">
-                    {s.title || s.file_name || "—"}
-                    {s.note ? <span className="ml-2 text-[11.5px] font-normal text-slate-400">{s.note}</span> : null}
+            {items.map((s) => {
+              const txs = Array.isArray(s.transactions) ? s.transactions : []
+              const open = expandedId === s.id
+              return (
+                <div key={s.id}>
+                  <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+                    <Badge variant="secondary" className="shrink-0 tabular-nums">{monthLabel(s.month)}</Badge>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13.5px] font-medium text-slate-800">
+                        {s.title || s.file_name || "—"}
+                        {s.note ? <span className="ml-2 text-[11.5px] font-normal text-slate-400">{s.note}</span> : null}
+                      </div>
+                      <div className="truncate text-[11px] text-slate-400">
+                        {s.file_name}
+                        {s.uploaded_by ? ` · ${s.uploaded_by}` : ""}
+                      </div>
+                    </div>
+                    {txs.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setExpandedId(open ? null : s.id)}
+                        className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12.5px] text-emerald-700 hover:bg-emerald-50"
+                      >
+                        <ListChecks className="h-3.5 w-3.5" />{t("已读交易")} {txs.length}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => { void reparse(s) }}
+                        disabled={reparsingId === s.id}
+                        className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12.5px] text-amber-700 hover:bg-amber-50 disabled:opacity-50"
+                      >
+                        {reparsingId === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                        {reparsingId === s.id ? t("读取中...") : t("重新读取")}
+                      </button>
+                    )}
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12.5px] text-blue-600 hover:bg-blue-50"
+                    >
+                      <Eye className="h-3.5 w-3.5" />{t("查看")}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => { void remove(s) }}
+                      disabled={busy}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                      title={t("删除")}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                  <div className="truncate text-[11px] text-slate-400">
-                    {s.file_name}
-                    {s.uploaded_by ? ` · ${s.uploaded_by}` : ""}
-                  </div>
+                  {txs.length === 0 && s.parse_error ? (
+                    <div className="px-3 pb-2 text-[11.5px] text-amber-600">{t("没读出交易")}: {s.parse_error}</div>
+                  ) : null}
+                  {open && txs.length > 0 ? (
+                    <div className="border-t bg-slate-50/70 px-3 py-2">
+                      <div className="max-h-80 overflow-y-auto rounded border bg-white">
+                        <table className="w-full text-[12.5px]">
+                          <thead className="sticky top-0 bg-slate-50 text-[11px] text-slate-500">
+                            <tr>
+                              <th className="px-2 py-1.5 text-left font-medium">{t("日期")}</th>
+                              <th className="px-2 py-1.5 text-left font-medium">{t("说明")}</th>
+                              <th className="px-2 py-1.5 text-right font-medium">{t("金额")}</th>
+                              <th className="w-20 px-2 py-1.5" />
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {txs.map((tx, i) => (
+                              <tr key={i} className="border-t border-slate-100 align-top">
+                                <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-slate-500">{tx.date}</td>
+                                <td className="px-2 py-1.5">
+                                  <div className="break-words text-slate-700">{tx.description || "—"}</div>
+                                  {tx.category ? <span className="mt-0.5 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10.5px] text-slate-500">{tx.category}</span> : null}
+                                </td>
+                                <td className={"whitespace-nowrap px-2 py-1.5 text-right tabular-nums " + (tx.direction === "in" ? "text-emerald-600" : "text-rose-600")}>
+                                  {tx.direction === "in" ? "+" : "−"}RM {Number(tx.amount).toFixed(2)}
+                                </td>
+                                <td className="px-2 py-1.5 text-right">
+                                  {onUseTx && tx.direction !== "in" ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => onUseTx(tx)}
+                                      className="whitespace-nowrap rounded px-1.5 py-1 text-[11.5px] text-blue-600 hover:bg-blue-50"
+                                    >
+                                      {t("记为支出")}
+                                    </button>
+                                  ) : null}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {s.parse_error ? <div className="mt-1 text-[11.5px] text-amber-600">{s.parse_error}</div> : null}
+                    </div>
+                  ) : null}
                 </div>
-                <a
-                  href={s.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12.5px] text-blue-600 hover:bg-blue-50"
-                >
-                  <Eye className="h-3.5 w-3.5" />{t("查看")}
-                </a>
-                <button
-                  type="button"
-                  onClick={() => { void remove(s) }}
-                  disabled={busy}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                  title={t("删除")}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </CardContent>

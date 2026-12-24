@@ -16,6 +16,7 @@ import { X, Copy, Check, Palette, ImagePlus, Trash2, ChevronRight } from "lucide
 import { useLanguage } from "@/contexts/language-context"
 import { formatGrade } from "@/lib/utils"
 import { CARD_THEMES, cardTheme, levelInfo, DEFAULT_CARD_THEME } from "@/lib/card-themes"
+import AvatarCropDialog from "@/components/shared/AvatarCropDialog"
 
 function initials(name: string) {
   const raw = String(name || "").trim()
@@ -134,32 +135,6 @@ function compressImage(file: File, maxW = 1200): Promise<string> {
   })
 }
 
-/** 头像：中心裁成正方形，压到 400×400 的 JPEG（卡片上是圆形的） */
-function compressAvatar(file: File, size = 400): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    const url = URL.createObjectURL(file)
-    img.onload = () => {
-      URL.revokeObjectURL(url)
-      const side = Math.min(img.width, img.height)
-      const sx = Math.round((img.width - side) / 2)
-      const sy = Math.round((img.height - side) / 2)
-      const c = document.createElement("canvas")
-      c.width = size
-      c.height = size
-      const ctx = c.getContext("2d")
-      if (!ctx) return reject(new Error("canvas"))
-      ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size)
-      resolve(c.toDataURL("image/jpeg", 0.86))
-    }
-    img.onerror = () => {
-      URL.revokeObjectURL(url)
-      reject(new Error("bad image"))
-    }
-    img.src = url
-  })
-}
-
 export default function StudentCard({ student, points, onUpdated }: { student: any; points: number; onUpdated?: () => void }) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(false)
@@ -173,6 +148,7 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
   const [pendingAvatar, setPendingAvatar] = useState("")
   const [removeAvatar, setRemoveAvatar] = useState(false)
   const [busyAvatar, setBusyAvatar] = useState(false)
+  const [cropAvatarFile, setCropAvatarFile] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -247,13 +223,25 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
     }
   }
 
-  const onPickAvatar = async (f: File | null) => {
+  const onPickAvatar = (f: File | null) => {
     if (!f) return
     if (!/^image\//.test(f.type || "")) { setError(t("只能选图片")); return }
+    if (f.size > 30 * 1024 * 1024) { setError(t("图片太大（最大 30MB）")); return }
+    setError("")
+    setCropAvatarFile(f)
+  }
+
+  const onAvatarCropConfirm = async (f: File) => {
+    setCropAvatarFile(null)
     setBusyAvatar(true)
     setError("")
     try {
-      const data = await compressAvatar(f)
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result || ""))
+        reader.onerror = () => reject(new Error("read"))
+        reader.readAsDataURL(f)
+      })
       setPendingAvatar(data)
       setRemoveAvatar(false)
       setSaved(false)
@@ -586,6 +574,13 @@ export default function StudentCard({ student, points, onUpdated }: { student: a
         </div>,
         document.body
       )}
+      <AvatarCropDialog
+        file={cropAvatarFile}
+        open={Boolean(cropAvatarFile)}
+        onClose={() => setCropAvatarFile(null)}
+        onConfirm={(f) => { void onAvatarCropConfirm(f) }}
+        outputSize={400}
+      />
     </>
   )
 }

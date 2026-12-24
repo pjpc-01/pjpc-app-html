@@ -1174,3 +1174,230 @@ html[data-app="native"] body {
 html[data-app="native"] [data-loading-screen] {
   display: none !important;
 }
+
+
+/* ============================================================================
+   🌙 夜间模式（dark）+ 2026-12-22 门户主题补完
+   ---------------------------------------------------------------------------
+   老板：做一个 dark mode，并检查家长端 / 学生端的其他 theme 是不是没做到。
+   实情：门户页面大量写死 bg-white / text-neutral-* / bg-neutral-900，
+   以前只有 paper 覆盖了灰类，glitch / scramble 在门户几乎看不出变化（等于假开关）。
+   这里加一套主题变量 → neutral utility 的映射，四个主题统一吃主题色。
+   ============================================================================ */
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: 220 16% 8%;
+  --foreground: 210 20% 92%;
+  --card: 220 14% 11%;
+  --card-foreground: 210 20% 92%;
+  --popover: 220 14% 12%;
+  --popover-foreground: 210 20% 92%;
+  --primary: 210 20% 92%;
+  --primary-foreground: 220 20% 10%;
+  --secondary: 220 12% 16%;
+  --secondary-foreground: 210 20% 90%;
+  --muted: 220 12% 15%;
+  --muted-foreground: 215 14% 62%;
+  --accent: 220 14% 18%;
+  --accent-foreground: 210 20% 92%;
+  --destructive: 0 62% 52%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 220 12% 22%;
+  --input: 220 12% 26%;
+  --ring: 210 15% 70%;
+  --chart-1: 210 60% 62%;
+  --chart-2: 160 50% 52%;
+  --chart-3: 42 80% 58%;
+  --chart-4: 270 50% 68%;
+  --chart-5: 0 60% 60%;
+  --sidebar-background: 220 18% 9%;
+  --sidebar-foreground: 210 16% 80%;
+  --sidebar-primary: 210 20% 92%;
+  --sidebar-primary-foreground: 220 20% 10%;
+  --sidebar-accent: 220 14% 16%;
+  --sidebar-accent-foreground: 210 20% 92%;
+  --sidebar-border: 220 12% 20%;
+  --sidebar-ring: 210 15% 70%;
+
+  --card-bg: hsl(220 14% 11%);
+  --card-bg-alt: hsl(220 14% 15%);
+  --page-main-bg: hsl(var(--background));
+}
+
+[data-theme="dark"] body {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+[data-theme="dark"] .glass-body {
+  background: hsl(var(--background)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+[data-theme="dark"] .glass-sidebar {
+  background: hsl(var(--sidebar-background)) !important;
+  border-right: 1px solid hsl(var(--border)) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+[data-theme="dark"] .glass,
+[data-theme="dark"] .glass-stat,
+[data-theme="dark"] .glass-btn,
+[data-theme="dark"] .glass-strong {
+  background: hsl(var(--card)) !important;
+  border-color: hsl(var(--border)) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+[data-theme="dark"] .glass-input {
+  background: hsl(var(--card)) !important;
+  border-color: hsl(var(--input)) !important;
+}
+
+/* ── 硬编码 neutral 类 → 主题变量（paper / glitch / scramble / dark 都生效） ── */
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-white { background-color: hsl(var(--card)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="bg-white/"] { background-color: hsl(var(--card) / 0.86) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-neutral-50,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-neutral-100 { background-color: hsl(var(--muted)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-neutral-200,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="bg-neutral-200/"] { background-color: hsl(var(--border) / 0.7) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-neutral-300 { background-color: hsl(var(--border)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-neutral-900,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-neutral-800 {
+  background-color: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground)) !important;
+}
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) :is(.bg-neutral-900, .bg-neutral-800) .text-white { color: hsl(var(--primary-foreground)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-neutral-900,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-neutral-800 { color: hsl(var(--foreground)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-neutral-700 { color: hsl(var(--foreground) / 0.86) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-neutral-600 { color: hsl(var(--foreground) / 0.74) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-neutral-500,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-neutral-400 { color: hsl(var(--muted-foreground)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-neutral-300 { color: hsl(var(--muted-foreground) / 0.6) !important; }
+
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-gray-900,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-gray-800 { color: hsl(var(--foreground)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-gray-700,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-gray-600 { color: hsl(var(--foreground) / 0.78) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-gray-500,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-gray-400 { color: hsl(var(--muted-foreground)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-gray-300 { color: hsl(var(--muted-foreground) / 0.65) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-slate-900,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-slate-800 { color: hsl(var(--foreground)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-slate-600,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-slate-500,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .text-slate-400 { color: hsl(var(--muted-foreground)) !important; }
+
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="border-neutral-"],
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="border-gray-"],
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="border-slate-"] { border-color: hsl(var(--border)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="ring-neutral-"],
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="ring-gray-"] { --tw-ring-color: hsl(var(--border)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="divide-neutral-"] > :not([hidden]) ~ :not([hidden]),
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="divide-gray-"] > :not([hidden]) ~ :not([hidden]) { border-color: hsl(var(--border)) !important; }
+
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-gray-50,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-slate-50 { background-color: hsl(var(--background)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-gray-100,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-slate-100,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="bg-gray-100/"] { background-color: hsl(var(--muted)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-gray-200,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="bg-gray-200/"] { background-color: hsl(var(--border) / 0.8) !important; }
+
+/* 悬浮态（侧栏菜单等）也一起跟主题 */
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="hover:bg-gray-100"]:hover,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="hover:bg-neutral-50"]:hover,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="active:bg-neutral-50"]:active { background-color: hsl(var(--muted)) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) [class*="hover:bg-white"]:hover { background-color: hsl(var(--card)) !important; }
+
+/* 表格 / 输入框 */
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) input,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) select,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) textarea {
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--card));
+  border-color: hsl(var(--input));
+}
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) input::placeholder,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) textarea::placeholder { color: hsl(var(--muted-foreground)); }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) thead th { background: hsl(var(--muted)) !important; color: hsl(var(--muted-foreground)) !important; }
+
+/* 深色模式下把浅色提示块压成暗底 + 亮字 */
+[data-theme="dark"] .bg-blue-50,
+[data-theme="dark"] .bg-indigo-50,
+[data-theme="dark"] .bg-sky-50,
+[data-theme="dark"] .bg-blue-100,
+[data-theme="dark"] .bg-sky-100 { background-color: rgba(59, 130, 246, 0.14) !important; }
+[data-theme="dark"] .bg-emerald-50,
+[data-theme="dark"] .bg-green-50,
+[data-theme="dark"] .bg-emerald-100,
+[data-theme="dark"] .bg-green-100 { background-color: rgba(16, 185, 129, 0.14) !important; }
+[data-theme="dark"] .bg-amber-50,
+[data-theme="dark"] .bg-yellow-50,
+[data-theme="dark"] .bg-amber-100 { background-color: rgba(245, 158, 11, 0.15) !important; }
+[data-theme="dark"] .bg-red-50,
+[data-theme="dark"] .bg-rose-50,
+[data-theme="dark"] .bg-red-100,
+[data-theme="dark"] .bg-rose-100 { background-color: rgba(239, 68, 68, 0.14) !important; }
+[data-theme="dark"] .bg-purple-50,
+[data-theme="dark"] .bg-violet-50,
+[data-theme="dark"] .bg-purple-100 { background-color: rgba(139, 92, 246, 0.15) !important; }
+[data-theme="dark"] .bg-orange-50 { background-color: rgba(249, 115, 22, 0.14) !important; }
+
+[data-theme="dark"] .text-blue-600,
+[data-theme="dark"] .text-blue-700,
+[data-theme="dark"] .text-indigo-600,
+[data-theme="dark"] .text-sky-600 { color: #93c5fd !important; }
+[data-theme="dark"] .text-emerald-600,
+[data-theme="dark"] .text-emerald-700,
+[data-theme="dark"] .text-green-600,
+[data-theme="dark"] .text-green-700 { color: #6ee7b7 !important; }
+[data-theme="dark"] .text-amber-600,
+[data-theme="dark"] .text-amber-700,
+[data-theme="dark"] .text-yellow-600 { color: #fcd34d !important; }
+[data-theme="dark"] .text-red-600,
+[data-theme="dark"] .text-red-700,
+[data-theme="dark"] .text-rose-600,
+[data-theme="dark"] .text-rose-700 { color: #fca5a5 !important; }
+[data-theme="dark"] .text-purple-600,
+[data-theme="dark"] .text-violet-600 { color: #c4b5fd !important; }
+
+[data-theme="dark"] [class*="border-blue-"] { border-color: rgba(96, 165, 250, 0.35) !important; }
+[data-theme="dark"] [class*="border-emerald-"],
+[data-theme="dark"] [class*="border-green-"] { border-color: rgba(52, 211, 153, 0.35) !important; }
+[data-theme="dark"] [class*="border-amber-"],
+[data-theme="dark"] [class*="border-yellow-"] { border-color: rgba(251, 191, 36, 0.35) !important; }
+[data-theme="dark"] [class*="border-red-"],
+[data-theme="dark"] [class*="border-rose-"] { border-color: rgba(248, 113, 113, 0.35) !important; }
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-white\/80,
+:is([data-theme="paper"], [data-theme="glitch"], [data-theme="scramble"], [data-theme="dark"]) .bg-white\/90 { background-color: hsl(var(--card) / 0.86) !important; }
+
+/* 登录页旧版内层是 from-gray-50 via-white to-gray-100 的白色大底：深色模式拉回主题背景 */
+[data-theme="dark"] [class*="from-gray-50"][class*="via-white"],
+[data-theme="dark"] [class*="from-slate-50"][class*="via-white"] {
+  background-image: none !important;
+  background-color: hsl(var(--background)) !important;
+}
+[data-theme="dark"] .text-amber-800,
+[data-theme="dark"] .text-amber-900 { color: #fde68a !important; }
+[data-theme="dark"] .text-green-800 { color: #6ee7b7 !important; }
+[data-theme="dark"] .text-amber-700\/70 { color: #fcd34d !important; }
+
+/* 带 /50 透明度的浅底提示卡（登录页 NFC 等）也压暗 */
+[data-theme="dark"] [class*="bg-blue-50/"],
+[data-theme="dark"] [class*="bg-indigo-50/"],
+[data-theme="dark"] [class*="bg-sky-50/"] { background-color: rgba(59, 130, 246, 0.14) !important; }
+[data-theme="dark"] [class*="bg-emerald-50/"],
+[data-theme="dark"] [class*="bg-green-50/"] { background-color: rgba(16, 185, 129, 0.14) !important; }
+[data-theme="dark"] [class*="bg-amber-50/"],
+[data-theme="dark"] [class*="bg-yellow-50/"] { background-color: rgba(245, 158, 11, 0.15) !important; }
+[data-theme="dark"] [class*="bg-red-50/"],
+[data-theme="dark"] [class*="bg-rose-50/"] { background-color: rgba(239, 68, 68, 0.14) !important; }
+[data-theme="dark"] [class*="bg-purple-50/"] { background-color: rgba(139, 92, 246, 0.15) !important; }
+[data-theme="dark"] .text-blue-800 { color: #bfdbfe !important; }
+[data-theme="dark"] .text-yellow-800,
+[data-theme="dark"] .text-yellow-700 { color: #fde68a !important; }

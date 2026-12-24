@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { CheckCircle2, Circle, Loader2, Plus, Target, Sparkles } from "lucide-react"
+import { CheckCircle2, Circle, Loader2, Plus, Target, Sparkles, X } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 
 /**
@@ -12,10 +12,11 @@ import { useLanguage } from "@/contexts/language-context"
  * - 不跟 PDF 的日期走，只按第 N 天；学生自己选哪天开始，就从那天起算
  * - 有多个计划可以让不同的学生挑着做，进度各自存
  */
-type Item = { d: number; week: string; task: string }
+type Item = { d: number; week: string; task: string; weekEn?: string; taskEn?: string }
 type Plan = {
   id: string
   title: string
+  titleEn?: string
   template?: string
   start_date?: string
   items: Item[]
@@ -23,8 +24,9 @@ type Plan = {
   total: number
   done: number
   note?: string
+  noteEn?: string
 }
-type Tpl = { key: string; title: string; subtitle?: string; count: number; goals?: string[]; footer?: string }
+type Tpl = { key: string; title: string; titleEn?: string; subtitle?: string; subtitleEn?: string; count: number; goals?: string[]; footer?: string }
 
 function todayMY() {
   const f = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" })
@@ -43,11 +45,13 @@ function dayDate(start?: string, d?: number) {
 }
 
 export default function MyPlanPage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
+  const isEn = language === "en"
   const [plans, setPlans] = useState<Plan[]>([])
   const [tpls, setTpls] = useState<Tpl[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string>("")
+  const [cancelBusy, setCancelBusy] = useState<string>("")
   const busyRef = useRef(false)   // 同步锁：连点两下不同天数时会并发 PATCH，后一条会用旧 progress 覆盖前面的勾
   const [openNew, setOpenNew] = useState(false)
   const [startDate, setStartDate] = useState(todayMY())
@@ -97,6 +101,26 @@ export default function MyPlanPage() {
     } catch { /* 失败就留着，让他再按一次 */ } finally { busyRef.current = false; setBusy("") }
   }
 
+  async function cancelPlan(plan: Plan) {
+    if (cancelBusy) return
+    if (!window.confirm(t("取消这个计划？打勾记录也会一起清掉"))) return
+    setCancelBusy(plan.id)
+    try {
+      const r = await fetch("/api/study-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "remove", planId: plan.id }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d?.success) throw new Error(String(d?.error || "取消失败"))
+      setPlans((prev) => prev.filter((p) => p.id !== plan.id))
+    } catch (e: any) {
+      alert(String(e?.message || e))
+    } finally {
+      setCancelBusy("")
+    }
+  }
+
   const startedKeys = useMemo(() => plans.map((p) => p.template || ""), [plans])
   const available = tpls.filter((x) => !startedKeys.includes(x.key))
 
@@ -137,7 +161,17 @@ export default function MyPlanPage() {
         const weeks = Array.from(new Set(plan.items.map((x) => x.week)))
         return (
           <div key={plan.id} className="mt-4">
-            <div className="text-[15px] font-semibold text-neutral-900">{plan.title}</div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 text-[15px] font-semibold text-neutral-900">{isEn ? (plan.titleEn || plan.title) : plan.title}</div>
+              <button
+                type="button"
+                onClick={() => cancelPlan(plan)}
+                disabled={cancelBusy === plan.id}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11.5px] text-neutral-400 ring-1 ring-neutral-200 active:bg-neutral-50 disabled:opacity-50"
+              >
+                <X className="h-3 w-3" strokeWidth={2} />{cancelBusy === plan.id ? "…" : t("取消计划")}
+              </button>
+            </div>
             <div className="mt-0.5 text-[11.5px] text-neutral-500">
               {plan.start_date ? `${t("开始")} ${String(plan.start_date).slice(0, 10)} · ${t("第")} 1 ${t("天")}` : ""}
             </div>
@@ -145,7 +179,7 @@ export default function MyPlanPage() {
             <div className="mt-2 rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
               <div className="flex items-baseline justify-between">
                 <span className="text-[12.5px] text-neutral-500">{t("已完成")}</span>
-                <span className="text-[15px] font-semibold tabular-nums text-neutral-900">{plan.done} / {plan.total}</span>
+                <span className="text-[15px] font-semibold tabular-nums text-neutral-900">{plan.done} / {plan.total} · {pct}%</span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-neutral-100">
                 <div className="h-full rounded-full bg-neutral-900 transition-all" style={{ width: `${pct}%` }} />
@@ -154,7 +188,9 @@ export default function MyPlanPage() {
 
             {weeks.map((w) => (
               <div key={w} className="mt-3">
-                <div className="px-1 text-[11.5px] font-medium text-neutral-500">{w}</div>
+                <div className="px-1 text-[11.5px] font-medium text-neutral-500">
+                  {isEn ? (plan.items.find((x) => x.week === w)?.weekEn || w) : w}
+                </div>
                 <div className="mt-1.5 divide-y divide-neutral-100 rounded-2xl bg-white ring-1 ring-neutral-200/70">
                   {plan.items.filter((x) => x.week === w).map((it) => {
                     const done = plan.progress?.[String(it.d)]
@@ -176,7 +212,9 @@ export default function MyPlanPage() {
                           <Circle className="mt-0.5 h-5 w-5 shrink-0 text-neutral-300" strokeWidth={2} />
                         )}
                         <span className="min-w-0 flex-1">
-                          <span className={"block text-[13.5px] leading-snug " + (done ? "text-neutral-400 line-through" : "text-neutral-900")}>{it.task}</span>
+                          <span className={"block text-[13.5px] leading-snug " + (done ? "text-neutral-400 line-through" : "text-neutral-900")}>
+                            {isEn ? (it.taskEn || it.task) : it.task}
+                          </span>
                           <span className="mt-0.5 block text-[11px] text-neutral-400">
                             {t("第")} {it.d} {t("天")}{dd ? ` · ${dd}` : ""}
                           </span>
@@ -188,7 +226,7 @@ export default function MyPlanPage() {
               </div>
             ))}
 
-            {plan.note ? <div className="mt-2 px-1 text-[11px] leading-relaxed text-neutral-400">{plan.note}</div> : null}
+            {plan.note ? <div className="mt-2 px-1 text-[11px] leading-relaxed text-neutral-400">{isEn ? (plan.noteEn || plan.note) : plan.note}</div> : null}
           </div>
         )
       })}
@@ -206,8 +244,17 @@ export default function MyPlanPage() {
             </button>
           ) : (
             <div className="rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
-              <div className="flex items-center gap-1.5 text-[13px] font-medium text-neutral-900">
-                <Sparkles className="h-4 w-4 text-neutral-400" strokeWidth={1.8} />{t("选一个计划来做")}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[13px] font-medium text-neutral-900">
+                  <Sparkles className="h-4 w-4 text-neutral-400" strokeWidth={1.8} />{t("选一个计划来做")}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpenNew(false)}
+                  className="rounded-full px-2 py-1 text-[11.5px] text-neutral-400 ring-1 ring-neutral-200 active:bg-neutral-50"
+                >
+                  {t("取消")}
+                </button>
               </div>
               <div className="mt-2 flex items-center gap-2">
                 <input
@@ -222,7 +269,7 @@ export default function MyPlanPage() {
                 {available.map((x) => (
                   <div key={x.key} className="flex items-center gap-3 py-2.5">
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] text-neutral-900">{x.title}</span>
+                      <span className="block text-[13px] text-neutral-900">{isEn ? (x.titleEn || x.title) : x.title}</span>
                       <span className="mt-0.5 block text-[11px] text-neutral-400">{x.count} {t("天")}</span>
                     </span>
                     <button
@@ -247,7 +294,7 @@ export default function MyPlanPage() {
           {tpls.map((x) => (
             <div key={x.key} className="flex items-center gap-3 px-4 py-3">
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] text-neutral-900">{x.title}</span>
+                <span className="block text-[13px] text-neutral-900">{isEn ? (x.titleEn || x.title) : x.title}</span>
                 <span className="mt-0.5 block text-[11px] text-neutral-400">{x.count} {t("天")}</span>
               </span>
               <button
