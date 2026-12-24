@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useLanguage } from "@/contexts/language-context"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { gradeLetterDiff } from "@/lib/grades"
+import GradeSheet from "@/components/portal/GradeSheet"
 
 /**
  * 我的成绩（2026-12-12）
@@ -17,7 +18,7 @@ import { gradeLetterDiff } from "@/lib/grades"
  * 数据走 PocketBase 代理，服务端会 AND 上「studentId = 我自己」，前端改不掉。
  */
 
-type Grade = { id: string; subject: string; term: string; year: number; score: number | null; letter: string }
+type Grade = { id: string; subject: string; term: string; year: number; score: number | null; letter: string; grade_letter?: string }
 type Monthly = { id: string; subject: string; year: number; month: number; score: number | null; fullMarks: number }
 
 const TERM: Record<string, string> = {
@@ -53,7 +54,7 @@ export default function MyGradesPage() {
         const md = await mo.json().catch(() => ({}))
         if (!alive) return
         if (!gr.ok) { setErr(String(gd?.message || gd?.error || t("加载失败"))); return }
-        setGrades(Array.isArray(gd?.items) ? gd.items : [])
+        setGrades(Array.isArray(gd?.items) ? gd.items.map((g: any) => ({ ...g, letter: g.letter || g.grade_letter || "" })) : [])
         setMonthly(Array.isArray(md?.items) ? md.items : [])
       })
       .catch(() => alive && setErr(t("加载失败")))
@@ -159,34 +160,15 @@ export default function MyGradesPage() {
             {shownGrades.length === 0 ? (
               <div className="py-12 text-center text-[13px] text-neutral-400">{t("这学期还没有成绩")}</div>
             ) : (
-              <div className="mt-2 divide-y divide-neutral-100">
-                {shownGrades.map((g) => (
-                  <div key={g.id} className="flex items-center py-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[14px] text-neutral-900">{g.subject || "—"}</div>
-                      <div className="mt-0.5 text-[11.5px] text-neutral-400">
-                        {t(TERM[String(g.term || "")] || g.term || "")}
-                        {g.year ? ` · ${g.year}` : ""}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[15px] font-medium tabular-nums text-neutral-900">{g.score ?? "—"}</div>
-                      <div className="text-[11px] text-neutral-400">
-                        {g.letter || ""}
-                        {(() => {
-                          const cmp = gradeCmp(g)
-                          if (!cmp) return null
-                          return (
-                            <span className={"ml-1.5 " + (cmp.delta > 0 ? "text-emerald-600" : cmp.delta < 0 ? "text-rose-600" : "text-neutral-400")}>
-                              {cmp.from}→{cmp.to} {cmp.delta > 0 ? `+${cmp.delta}级` : cmp.delta < 0 ? `${cmp.delta}级` : "0级"}
-                            </span>
-                          )
-                        })()}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <GradeSheet
+                rows={shownGrades.map((g) => ({
+                  id: g.id,
+                  subject: g.subject,
+                  score: g.score,
+                  letter: g.letter,
+                  cmp: gradeCmp(g),
+                }))}
+              />
             )}
           </>
         )
