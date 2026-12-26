@@ -9,10 +9,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useGrades, GradeRecord, GradeStats } from "@/hooks/useGrades"
 import { useStudents } from "@/hooks/useStudents"
-import { Trophy, BarChart3, Search, Save, AlertCircle, GraduationCap, Building, Download, Loader2, Medal, AlertTriangle, ExternalLink } from "lucide-react"
+import { Trophy, BarChart3, Search, Save, AlertCircle, GraduationCap, Building, Download, Loader2, Medal, AlertTriangle, ExternalLink, ChevronRight, TrendingUp, TrendingDown, Minus } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { gradeLabel, gradeCanon, gradeRank, GRADE_CANON, gradeLetterDiff } from "@/lib/grades"
 import { scoreToGrade } from "@/lib/utils"
@@ -57,6 +58,7 @@ export default function GradesManagementPage() {
   const [reportTerm, setReportTerm] = useState("midterm")
   const [compareMode, setCompareMode] = useState(false)
   const [compareGrades, setCompareGrades] = useState<GradeRecord[]>([])
+  const [compareDetailId, setCompareDetailId] = useState<string | null>(null)
   const [year, setYear] = useState(CURRENT_YEAR)
   const [grades, setGrades] = useState<GradeRecord[]>([])
   const [allGrades, setAllGrades] = useState<GradeRecord[]>([]) // all subjects for analysis（跟着「录入分析」的 term）
@@ -334,7 +336,63 @@ export default function GradesManagementPage() {
         const tableSubjects = compareMode
           ? gradeSubjects.filter(subj => centerStudents.some((s: any) => compareMap[s.id]?.[subj]?.midterm || compareMap[s.id]?.[subj]?.final))
           : gradeSubjects
+        const compareRows = compareMode
+          ? centerStudents.map((s: any) => {
+              const avg = studentAvgPair(s.id, tableSubjects)
+              const diff = studentTotalDiff(s.id, tableSubjects)
+              return { s, avg, diff }
+            }).filter((r: any) => r.avg.mid != null || r.avg.fin != null || r.diff)
+          : []
+        const sortedCompareRows = [...compareRows].sort((a: any, b: any) => (b.diff?.sum ?? -999) - (a.diff?.sum ?? -999))
+        const diffRows = compareRows.filter((r: any) => r.diff)
+        const bestRow = [...diffRows].sort((a: any, b: any) => b.diff.sum - a.diff.sum)[0]
+        const worstRow = [...diffRows].sort((a: any, b: any) => a.diff.sum - b.diff.sum)[0]
+        const avgProgress = diffRows.length
+          ? Math.round(diffRows.reduce((sum: number, r: any) => sum + r.diff.sum, 0) / diffRows.length * 10) / 10
+          : null
+        const detailStudent = compareRows.find((r: any) => r.s.id === compareDetailId)?.s || null
+        const detailSubjects = detailStudent
+          ? tableSubjects.filter(subj => compareMap[detailStudent.id]?.[subj]?.midterm || compareMap[detailStudent.id]?.[subj]?.final)
+          : []
         return (
+          <>
+          {compareMode && (
+            <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Card>
+                <CardContent className="flex items-center gap-3 p-4">
+                  <div className="rounded-xl bg-emerald-50 p-2 text-emerald-600"><TrendingUp className="h-5 w-5" /></div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-500">{t("进步最多")}</p>
+                    {bestRow && bestRow.diff ? (
+                      <p className="truncate text-lg font-bold text-emerald-600">{bestRow.diff!.sum > 0 ? `+${bestRow.diff!.sum}级` : `${bestRow.diff!.sum}级`} <span className="text-xs font-normal text-slate-500">{bestRow.s.name || bestRow.s.student_name}</span></p>
+                    ) : <p className="text-lg font-bold text-slate-300">—</p>}
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="flex items-center gap-3 p-4">
+                  <div className="rounded-xl bg-rose-50 p-2 text-rose-600"><TrendingDown className="h-5 w-5" /></div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-500">{t("退步最多")}</p>
+                    {worstRow && worstRow.diff ? (
+                      <p className="truncate text-lg font-bold text-rose-600">{worstRow.diff!.sum > 0 ? `+${worstRow.diff!.sum}级` : `${worstRow.diff!.sum}级`} <span className="text-xs font-normal text-slate-500">{worstRow.s.name || worstRow.s.student_name}</span></p>
+                    ) : <p className="text-lg font-bold text-slate-300">—</p>}
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="flex items-center gap-3 p-4">
+                  <div className="rounded-xl bg-slate-100 p-2 text-slate-600"><Minus className="h-5 w-5" /></div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-500">{t("全班平均进步")}</p>
+                    <p className={`text-lg font-bold ${avgProgress != null && avgProgress > 0 ? "text-emerald-600" : avgProgress != null && avgProgress < 0 ? "text-rose-600" : "text-slate-600"}`}>
+                      {avgProgress != null ? (avgProgress > 0 ? `+${avgProgress}级` : `${avgProgress}级`) : "—"}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
           <Card className="mb-6">
             <CardHeader className="pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -364,6 +422,73 @@ export default function GradesManagementPage() {
               </div>
             </CardHeader>
             <CardContent className="p-0">
+              {compareMode ? (
+                <>
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead className="w-10 text-xs">#</TableHead>
+                          <TableHead className="text-xs">{t("学生")}</TableHead>
+                          <TableHead className="w-20 text-xs">{t("年级")}</TableHead>
+                          <TableHead className="w-36 text-right text-xs">{t("平均")}</TableHead>
+                          <TableHead className="w-24 text-center text-xs">{t("进步")}</TableHead>
+                          <TableHead className="w-20 text-center text-xs">{t("查看")}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {sortedCompareRows.length === 0 ? (
+                          <TableRow><TableCell colSpan={6} className="py-8 text-center text-xs text-slate-400">{t("暂无对比数据")}</TableCell></TableRow>
+                        ) : sortedCompareRows.map((r: any, i: number) => {
+                          const sum = r.diff?.sum ?? null
+                          return (
+                            <TableRow key={r.s.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setCompareDetailId(r.s.id)}>
+                              <TableCell className="font-mono text-xs text-slate-400">{i + 1}</TableCell>
+                              <TableCell className="text-sm font-medium text-slate-800">{r.s.name || r.s.student_name}</TableCell>
+                              <TableCell className="text-xs text-slate-500">{r.s.standard || r.s.grade}</TableCell>
+                              <TableCell className="text-right font-mono text-sm text-slate-700">
+                                {r.avg.mid ?? "—"} <span className="text-slate-300">→</span> <span className="font-bold">{r.avg.fin ?? "—"}</span>
+                              </TableCell>
+                              <TableCell className="text-center text-sm font-bold">
+                                {sum != null ? (
+                                  <span className={sum > 0 ? "text-emerald-600" : sum < 0 ? "text-rose-600" : "text-slate-400"}>{sum > 0 ? `+${sum}级` : `${sum}级`}</span>
+                                ) : <span className="text-slate-300">—</span>}
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={(e) => { e.stopPropagation(); setCompareDetailId(r.s.id) }}>
+                                  {t("查看")}<ChevronRight className="ml-1 h-3 w-3" />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <div className="divide-y divide-slate-100 md:hidden">
+                    {sortedCompareRows.length === 0 ? (
+                      <p className="py-10 text-center text-sm text-slate-400">{t("暂无对比数据")}</p>
+                    ) : sortedCompareRows.map((r: any) => {
+                      const sum = r.diff?.sum ?? null
+                      return (
+                        <button key={r.s.id} type="button" onClick={() => setCompareDetailId(r.s.id)} className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left active:bg-slate-50">
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-semibold text-slate-800">{r.s.name || r.s.student_name}</span>
+                            <span className="mt-0.5 block text-xs text-slate-500">{r.s.standard || r.s.grade} · {t("平均")} {r.avg.mid ?? "—"} → {r.avg.fin ?? "—"}</span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1">
+                            <span className={"text-sm font-bold " + (sum != null && sum > 0 ? "text-emerald-600" : sum != null && sum < 0 ? "text-rose-600" : "text-slate-400")}>
+                              {sum != null ? (sum > 0 ? `+${sum}级` : `${sum}级`) : "—"}
+                            </span>
+                            <ChevronRight className="h-4 w-4 text-slate-300" />
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </>
+              ) : (
+              <>
               {/* 滚动容器：必须中和 shadcn Table 自带的 overflow-auto 内层 div，否则 sticky 表头失效 */}
               <div className="grades-table-scroll hidden max-h-[70vh] overflow-auto md:block">
                 <Table>
@@ -582,8 +707,64 @@ export default function GradesManagementPage() {
                   })
                 )}
               </div>
+              </>
+              )}
             </CardContent>
           </Card>
+          <Dialog open={!!compareDetailId} onOpenChange={(open) => { if (!open) setCompareDetailId(null) }}>
+            <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle className="text-left">{detailStudent?.name || detailStudent?.student_name || t("对比明细")}</DialogTitle>
+                {detailStudent && (
+                  <p className="text-left text-xs text-slate-500">
+                    {detailStudent.standard || detailStudent.grade}
+                    {detailStudent && (() => {
+                      const r = compareRows.find((x: any) => x.s.id === detailStudent.id)
+                      if (!r) return null
+                      return <> · {t("平均")} {r.avg.mid ?? "—"} → {r.avg.fin ?? "—"} · {t("进步")} {r.diff ? (r.diff.sum > 0 ? `+${r.diff.sum}级` : `${r.diff.sum}级`) : "—"}</>
+                    })()}
+                  </p>
+                )}
+              </DialogHeader>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="text-xs">{t("科目")}</TableHead>
+                      <TableHead className="text-center text-xs">{t("中期")}</TableHead>
+                      <TableHead className="text-center text-xs">{t("年终")}</TableHead>
+                      <TableHead className="text-center text-xs">{t("进步")}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {detailStudent && detailSubjects.map((subj) => {
+                      const cmp = compareMap[detailStudent.id]?.[subj]
+                      const midL = subjectLetter(cmp?.midterm)
+                      const finL = subjectLetter(cmp?.final)
+                      const delta = subjectDiff(cmp)
+                      return (
+                        <TableRow key={subj}>
+                          <TableCell className="text-sm text-slate-700">{subj}</TableCell>
+                          <TableCell className="text-center">
+                            {cmp?.midterm ? <span className="font-mono text-sm text-slate-600">{cmp.midterm.score} <Badge className={gradeBadgeCls(midL)}>{midL || "—"}</Badge></span> : <span className="text-slate-300">—</span>}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            {cmp?.final ? <span className="font-mono text-sm font-semibold text-slate-800">{cmp.final.score} <Badge className={gradeBadgeCls(finL)}>{finL || "—"}</Badge></span> : <span className="text-slate-300">—</span>}
+                          </TableCell>
+                          <TableCell className="text-center text-sm font-bold">
+                            {delta != null ? (
+                              <span className={delta > 0 ? "text-emerald-600" : delta < 0 ? "text-rose-600" : "text-slate-400"}>{delta > 0 ? `+${delta}级` : `${delta}级`}</span>
+                            ) : <span className="text-slate-300">—</span>}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </DialogContent>
+          </Dialog>
+          </>
         )
       })()}
 

@@ -6,6 +6,7 @@ import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { gradeLetterDiff } from "@/lib/grades"
+import GradeSheet from "@/components/portal/GradeSheet"
 
 /**
  * 家长端成绩（2026-12-06 改版）
@@ -206,37 +207,15 @@ export default function ParentGradesPage() {
             {shownGrades.length === 0 ? (
               <div className="py-12 text-center text-[13px] text-neutral-400">{t("这学期还没有成绩")}</div>
             ) : (
-          <div className="mt-2 divide-y divide-neutral-100">
-            {shownGrades.map((g) => (
-              <div key={g.id} className="flex items-center py-3">
-                <div className="min-w-0 flex-1">
-                  <div className="text-[14px] text-neutral-900">{g.subject || "—"}</div>
-                  <div className="mt-0.5 text-[11.5px] text-neutral-400">
-                    {t(TERM[String(g.term || "")] || g.term || "")}
-                    {g.year ? ` · ${g.year}` : ""}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-[15px] font-medium tabular-nums text-neutral-900">
-                    {g.score ?? "—"}
-                    <Trend delta={schoolDelta(g)} />
-                  </div>
-                  <div className="text-[11px] text-neutral-400">
-                    {g.letter || ""}
-                    {(() => {
-                      const cmp = schoolGradeCmp(g)
-                      if (!cmp) return null
-                      return (
-                        <span className={"ml-1.5 " + (cmp.delta > 0 ? "text-emerald-600" : cmp.delta < 0 ? "text-rose-600" : "text-neutral-400")}>
-                          {cmp.from}→{cmp.to} {cmp.delta > 0 ? `+${cmp.delta}级` : cmp.delta < 0 ? `${cmp.delta}级` : "0级"}
-                        </span>
-                      )
-                    })()}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <GradeSheet
+            rows={shownGrades.map((g) => ({
+              id: g.id,
+              subject: g.subject,
+              score: g.score,
+              letter: g.letter,
+              cmp: schoolGradeCmp(g),
+            }))}
+          />
             )}
           </>
         )
