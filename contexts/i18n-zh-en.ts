@@ -698,6 +698,8 @@ export const ZH_TO_EN: Record<string, string> = {
   "全部排名": "All Ranks",
   "全部排行": "All Rankings",
   "全部月份": "All Months",
+  "已显示": "Shown",
+  "显示更多": "Show more",
   "全部有卡 ✅": "All Have Cards ✅",
   "全部班级": "All Classes",
   "全部科目 ·": "All Subjects ·",
