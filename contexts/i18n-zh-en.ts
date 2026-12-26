@@ -1108,6 +1108,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "对账报告": "Reconciliation Report",
   "对账状态": "Reconciliation Status",
   "导入": "Import",
+  "搜索": "Search",
   "导入流水": "Import Transactions",
   "导入银行流水": "Import Bank Statements",
   "导出": "Export",
