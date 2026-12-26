@@ -50,6 +50,13 @@ export default function InstallPage() {
           版本 v{LATEST_VERSION_NAME} · 约 8 MB · 安卓手机
         </p>
 
+        <div className="mt-6 flex flex-col items-center">
+          <div className="rounded-2xl border border-gray-200 bg-white p-3">
+            <img src="/install-qr.svg" alt="扫码打开安装页" className="h-28 w-28" />
+          </div>
+          <p className="mt-2 text-[11px] text-gray-400">用另一台手机扫码打开这一页</p>
+        </div>
+
         <div className="mt-8 rounded-2xl border border-amber-200 bg-white p-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
             <Smartphone className="h-4 w-4 text-amber-600" />

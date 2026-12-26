@@ -242,6 +242,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "全部交易记录": "All Transactions",
   "返回全部": "Back to All",
   "今日": "Today",
+  "手机 App 下载": "Download app",
   "全部": "All",
   "全部年份": "All years",
   "条未读": "unread",
