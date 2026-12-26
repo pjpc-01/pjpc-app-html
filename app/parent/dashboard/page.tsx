@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import React, { useEffect, useState } from "react"
-import { CreditCard, CalendarDays, ClipboardList, FileText, Hand, CalendarClock, CalendarCheck, Table2, ListChecks } from "lucide-react"
+import { CreditCard, CalendarDays, ClipboardList, FileText, Hand, CalendarClock, CalendarCheck, Table2, ListChecks, Smartphone, ChevronRight } from "lucide-react"
 import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
 import { useLanguage } from "@/contexts/language-context"
@@ -173,6 +173,14 @@ export default function ParentHomePage() {
               )
             })}
           </div>
+
+          <Link href="/install" className="mt-5 flex items-center justify-between rounded-xl px-1 py-2 text-[12.5px] text-neutral-500">
+            <span className="flex items-center gap-2">
+              <Smartphone className="h-4 w-4" strokeWidth={1.7} />
+              {t("手机 App 下载")}
+            </span>
+            <ChevronRight className="h-4 w-4 text-neutral-300" />
+          </Link>
         </>
       )}
     </div>

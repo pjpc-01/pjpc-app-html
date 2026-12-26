@@ -62,7 +62,7 @@ export default function FinanceOverview() {
               </div>
             ) : (
               <>
-                <div className="text-2xl font-bold">RM {Number(financialStats.monthlyRevenue || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                <div className="whitespace-nowrap text-xl font-bold xl:text-2xl">RM {Number(financialStats.monthlyRevenue || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                 <p className="text-xs text-muted-foreground">{t("本月实时收入")}</p>
               </>
             )}
@@ -122,17 +122,17 @@ export default function FinanceOverview() {
               </div>
             ) : (
               <>
-                <div className="text-2xl font-bold">RM {Number(financialStats.totalRevenue || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                <div className="whitespace-nowrap text-xl font-bold xl:text-2xl">RM {Number(financialStats.totalRevenue || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                 <p className="text-xs text-muted-foreground">{t("累计总收入")}</p>
               </>
             )}
           </CardContent>
         </Card>
 
-        <Card className="hover:shadow-md transition-shadow border-blue-200 bg-blue-50/50">
+        <Card className="hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-blue-700">{t("本月净利润")}</CardTitle>
-            <Wallet className="h-4 w-4 text-blue-600" />
+            <CardTitle className="text-sm font-medium">{t("本月净利润")}</CardTitle>
+            <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             {financialLoading ? (
@@ -142,7 +142,7 @@ export default function FinanceOverview() {
               </div>
             ) : (
               <>
-                <div className={`text-2xl font-bold ${financialStats.netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                <div className={`whitespace-nowrap text-xl font-bold xl:text-2xl ${financialStats.netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                   RM {Number(financialStats.netProfit || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
                 <p className="text-xs text-muted-foreground">{t("收入 - 支出")}</p>
@@ -179,14 +179,14 @@ export default function FinanceOverview() {
                       </div>
                       <div className="text-xs text-gray-500">{transaction.paymentMethod}</div>
                     </div>
-                    <Badge
-                      variant={transaction.status === 'completed' ? 'default' : 
-                              transaction.status === 'pending' ? 'secondary' : 'destructive'}
-                      className="ml-2"
-                    >
-                      {transaction.status === 'completed' ? '已完成' : 
-                       transaction.status === 'pending' ? '处理中' : '失败'}
-                    </Badge>
+                    {transaction.status !== 'completed' && (
+                      <Badge
+                        variant={transaction.status === 'pending' ? 'secondary' : 'destructive'}
+                        className="ml-2"
+                      >
+                        {transaction.status === 'pending' ? '处理中' : '失败'}
+                      </Badge>
+                    )}
                   </div>
                 ))}
               </div>
@@ -215,9 +215,9 @@ export default function FinanceOverview() {
                   .sort(([a], [b]) => a.localeCompare(b))
                   .slice(-6)
                   .map(([month, revenue]) => (
-                    <div key={month} className="flex justify-between items-center">
-                      <span className="text-sm">{month}</span>
-                      <Badge variant="outline">RM {Number(revenue || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Badge>
+                    <div key={month} className="flex items-center justify-between gap-3">
+                      <span className="text-sm text-slate-600">{month}</span>
+                      <span className="font-mono text-sm text-slate-900">RM {Number(revenue || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
                   ))}
               </div>

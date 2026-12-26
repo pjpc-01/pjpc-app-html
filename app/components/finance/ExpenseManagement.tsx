@@ -36,7 +36,6 @@ import {
   Trash2, 
   Download, 
   Calendar as CalendarIcon, 
-  ArrowDownCircle,
   Tag,
   CreditCard,
   FileText,
@@ -377,6 +376,8 @@ export default function ExpenseManagement() {
 
   // Month filter
   const [monthFilter, setMonthFilter] = useState("all")
+  const [visibleCount, setVisibleCount] = useState(50)
+  useEffect(() => { setVisibleCount(50) }, [monthFilter, centerFilter, centerParam])
   const currentMonth = toLocalMonthKey()
   const months = [...new Set(safeExpenses.map(e => (e.date || "").slice(0, 7)).filter(Boolean))].sort().reverse()
 
@@ -389,6 +390,7 @@ export default function ExpenseManagement() {
   })
 
   const filteredTotal = filteredExpenses.reduce((sum, e) => sum + (e.amount || 0), 0)
+  const visibleExpenses = filteredExpenses.slice(0, visibleCount)
 
   // 2026-12-17 老板：总汇（总支出/笔数/最大单笔/分类汇总）要跟所选月份走，不是一直放全量
   const totalExpenses = filteredTotal
@@ -403,11 +405,6 @@ export default function ExpenseManagement() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap justify-between items-end gap-2">
-        <div>
-          <div className="flex items-center gap-2">
-            <ArrowDownCircle className="h-6 w-6 text-red-500" />
-          </div>
-        </div>
         <div className="flex flex-wrap items-center gap-3">
           <Select value={centerFilter} onValueChange={setCenterFilter}>
             <SelectTrigger className="w-32">
@@ -746,19 +743,25 @@ export default function ExpenseManagement() {
       {/* Category Breakdown */}
       {Object.keys(categoryTotals).length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">{t("分类支出汇总")}</CardTitle>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">{t("分类支出汇总")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {Object.entries(categoryTotals).sort(([,a], [,b]) => b - a).map(([catKey, total]) => {
-                const cColor = cat.colorOf(catKey)
+            <div className="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+              {Object.entries(categoryTotals).sort(([, a], [, b]) => b - a).map(([catKey, total]) => {
+                const pct = totalExpenses > 0 ? (total / totalExpenses) * 100 : 0
                 return (
-                  <div key={catKey} className="p-3 rounded-lg border"
-                    style={{ backgroundColor: cColor + "14", borderColor: cColor + "44", color: cColor }}>
-                    <p className="text-xs font-medium opacity-70">{cat.labelOf(catKey)}</p>
-                    <p className="text-lg font-bold">RM {total.toLocaleString()}</p>
-                    <p className="text-xs opacity-60">{totalExpenses > 0 ? ((total / totalExpenses) * 100).toFixed(1) : 0}%</p>
+                  <div key={catKey}>
+                    <div className="flex items-baseline justify-between gap-3 text-xs">
+                      <span className="truncate text-neutral-700">{cat.labelOf(catKey)}</span>
+                      <span className="shrink-0 font-mono text-neutral-900">
+                        RM {total.toLocaleString()}
+                        <span className="ml-2 text-neutral-400">{pct.toFixed(1)}%</span>
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1 rounded-full bg-neutral-100">
+                      <div className="h-1 rounded-full bg-neutral-800" style={{ width: `${pct}%` }} />
+                    </div>
                   </div>
                 )
               })}
@@ -804,7 +807,7 @@ export default function ExpenseManagement() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredExpenses.map((expense) => (
+                {visibleExpenses.map((expense) => (
                   <TableRow key={expense.id} className="group">
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
@@ -813,10 +816,10 @@ export default function ExpenseManagement() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge className="font-normal border" variant="outline"
-                        style={{ color: cat.colorOf(expense.category), borderColor: cat.colorOf(expense.category) + "55", backgroundColor: cat.colorOf(expense.category) + "14" }}>
+                      <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: cat.colorOf(expense.category) }} />
                         {cat.labelOf(expense.category)}
-                      </Badge>
+                      </span>
                     </TableCell>
                     <TableCell className="text-slate-600">{expense.description}</TableCell>
                     <TableCell className="text-slate-500 text-xs">
@@ -880,6 +883,14 @@ export default function ExpenseManagement() {
                 ))}
               </TableBody>
             </Table>
+          )}
+          {filteredExpenses.length > visibleCount && (
+            <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
+              <span className="text-xs text-slate-500">{t("已显示")} {visibleExpenses.length} / {filteredExpenses.length}</span>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setVisibleCount((v) => v + 50)}>
+                {t("显示更多")}
+              </Button>
+            </div>
           )}
         </CardContent>
       </Card>

@@ -196,9 +196,9 @@ function formatMonthLabel(monthKey: string): string {
 // ─── 概览指标块 ─────────────────────────────────────────────────────────────
 
 const KPI_TONES: Record<string, string> = {
-  amber: "bg-amber-50 text-amber-600",
-  green: "bg-emerald-50 text-emerald-600",
-  rose: "bg-rose-50 text-rose-600",
+  amber: "bg-neutral-100 text-neutral-600",
+  green: "bg-neutral-100 text-neutral-600",
+  rose: "bg-neutral-100 text-neutral-600",
 }
 
 function KpiTile({
@@ -215,7 +215,7 @@ function KpiTile({
   tone?: "amber" | "green" | "rose"
 }) {
   return (
-    <div className="group rounded-2xl border border-amber-100/80 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-5">
+    <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:p-5">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${KPI_TONES[tone]}`}>
@@ -257,15 +257,14 @@ export default function ModernAdminDashboard({ activeTab, setActiveTab }: Modern
       setLoading(true)
       try {
         // 全部走真分页（fetchAllPaged）：以前 perPage=500，发票 663 行只算到前 500 张 —— 首页金额是错的。
-        // ⚠️ 只有 payments / invoices 有 deleted 字段；students / teachers / expenses 没有，
-        //    对它们用 deleted!=true 会被 PB 判为非法字段直接 400（整包数据取不回来）。
+        // expenses 2026-12-26 起也有 deleted 字段（软删重复入账）；students / teachers 仍没有。
         // students 集合没有 created/updated 字段，sort=-created 会 400 → 按名字排
         const queries: Record<string, () => Promise<any[]>> = {
           centers: () => fetchAllPaged('centers', 'sort=code'),
           students: () => fetchAllPaged('students', 'sort=name&expand=centerId'),
           teachers: () => fetchAllPaged('teachers', 'sort=-created&expand=centerId'),
           payments: () => fetchAllPaged('payments', `sort=-created&filter=${encodeURIComponent('deleted!=true')}`),
-          expenses: () => fetchAllPaged('expenses', 'sort=-date'),
+          expenses: () => fetchAllPaged('expenses', `sort=-date&filter=${encodeURIComponent('deleted!=true')}`),
           invoices: () => fetchAllPaged('invoices', `sort=-created&filter=${encodeURIComponent('deleted!=true')}`),
           feeItems: () => fetchAllPaged('fee_items', 'sort=-created'),
           refunds: () => fetchAllPaged('refunds', 'sort=-created'),
@@ -552,45 +551,41 @@ export default function ModernAdminDashboard({ activeTab, setActiveTab }: Modern
   return (
     <div className="space-y-6">
       {/* Header + Center Filter */}
-      <div className="bg-gradient-to-br from-yellow-100 via-yellow-50 to-amber-50 rounded-2xl p-6 sm:p-8 relative overflow-hidden shadow-sm border border-yellow-200">
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-1">
-                {t("概览")}
-              </h2>
-              <PageHelpButton title={t("数据分析仪表板")} description={t("欢迎回来，")} />
-            </div>
-            <p className="text-amber-700 text-sm sm:text-base">
-              {t("欢迎回来，")}{userProfile?.name || "管理员"}
-              <span className="mx-1.5 text-amber-400">·</span>
-              <span className="tabular-nums">
-                {new Date().toLocaleDateString("zh-CN", { timeZone: "Asia/Kuala_Lumpur", month: "long", day: "numeric", weekday: "long" })}
-              </span>
-            </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <h2 className="text-2xl font-semibold text-slate-900">
+              {t("概览")}
+            </h2>
+            <PageHelpButton title={t("数据分析仪表板")} description={t("欢迎回来，")} />
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs text-amber-700 font-medium mr-1">{t("分行筛选：")}</span>
-            {centerFilterOptions.map((opt) => (
-              <Button
-                key={opt.id}
-                size="sm"
-                variant={selectedCenter === opt.id ? "default" : "outline"}
-                onClick={() => setSelectedCenter(opt.id)}
-                className={
-                  selectedCenter === opt.id
-                    ? "bg-amber-600 hover:bg-amber-700 text-white border-amber-600"
-                    : "bg-white/60 border-amber-300 text-amber-800 hover:bg-amber-100"
-                }
-              >
-                <Building2 className="h-3.5 w-3.5 mr-1" />
-                {opt.code}
-              </Button>
-            ))}
-          </div>
+          <p className="mt-1 text-sm text-slate-500">
+            {t("欢迎回来，")}{userProfile?.name || "管理员"}
+            <span className="mx-1.5 text-slate-300">·</span>
+            <span className="tabular-nums">
+              {new Date().toLocaleDateString("zh-CN", { timeZone: "Asia/Kuala_Lumpur", month: "long", day: "numeric", weekday: "long" })}
+            </span>
+          </p>
         </div>
-        <div className="absolute top-0 right-0 w-64 h-64 bg-yellow-200/30 rounded-full -mr-20 -mt-20 blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-40 h-40 bg-amber-200/30 rounded-full -ml-10 -mb-10 blur-2xl" />
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-xs text-slate-500 mr-1">{t("分行筛选：")}</span>
+          {centerFilterOptions.map((opt) => (
+            <Button
+              key={opt.id}
+              size="sm"
+              variant="outline"
+              onClick={() => setSelectedCenter(opt.id)}
+              className={
+                selectedCenter === opt.id
+                  ? "bg-slate-900 hover:bg-slate-800 text-white border-slate-900"
+                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+              }
+            >
+              <Building2 className="h-3.5 w-3.5 mr-1" />
+              {opt.code}
+            </Button>
+          ))}
+        </div>
       </div>
 
 
@@ -633,18 +628,18 @@ export default function ModernAdminDashboard({ activeTab, setActiveTab }: Modern
 
       {/* Birthday Card */}
       {birthdayStudents.length > 0 && (
-        <Card className="border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50">
+        <Card className="shadow-none ring-1 ring-slate-200">
           <CardContent className="p-4">
-            <h3 className="text-sm font-semibold text-amber-700 mb-3 flex items-center gap-2">
-              <Cake className="h-4 w-4" /> {t("🎂 本月寿星 (")}{birthdayStudents.length}{t("人)")}
+            <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <Cake className="h-4 w-4 text-slate-400" /> {t("本月寿星 (")}{birthdayStudents.length}{t("人)")}
             </h3>
             <div className="flex flex-wrap gap-2">
               {birthdayStudents.map(s => {
                 const day = new Date(s.date_of_birth!).getDate()
                 return (
                   <a key={s.id} href={`/student-management?id=${s.id}`}
-                    className="inline-flex items-center gap-2 bg-white rounded-full px-3 py-1.5 border border-amber-200 hover:border-amber-400 hover:shadow-sm transition-all text-sm">
-                    <span className="w-6 h-6 rounded-full bg-amber-100 flex items-center justify-center text-xs font-bold text-amber-700">{day}</span>
+                    className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-slate-200 hover:ring-slate-300">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-100 text-xs font-semibold text-neutral-700">{day}</span>
                     <span className="text-gray-700 font-medium">{s.name}</span>
                     <span className="text-xs text-gray-400">{formatGrade(s.grade)}</span>
                   </a>
@@ -676,23 +671,23 @@ export default function ModernAdminDashboard({ activeTab, setActiveTab }: Modern
                       <stop offset="100%" stopColor={EXPENSE_COLOR} stopOpacity={0.05} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#fde68a" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
                   <XAxis
                     dataKey="month"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#92400e", fontSize: 11 }}
+                    tick={{ fill: "#64748b", fontSize: 11 }}
                   />
                   <YAxis
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#92400e", fontSize: 11 }}
+                    tick={{ fill: "#64748b", fontSize: 11 }}
                     tickFormatter={(v) => `RM${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
                   />
                   <Tooltip
                     contentStyle={{
                       borderRadius: "8px",
-                      border: "1px solid #fde68a",
+                      border: "1px solid #e5e7eb",
                       boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
                       fontSize: "12px",
                     }}
@@ -728,10 +723,10 @@ export default function ModernAdminDashboard({ activeTab, setActiveTab }: Modern
       </section>
 
       {/* Center Comparison Table */}
-      <Card className="border-amber-200/60 shadow-sm">
-        <div className="p-4 sm:p-6 border-b border-amber-100">
+      <Card className="shadow-none ring-1 ring-slate-200">
+        <div className="p-4 sm:p-6 border-b border-slate-100">
           <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-            <Building2 className="h-5 w-5 text-amber-600" />
+            <Building2 className="h-5 w-5 text-slate-400" />
             {t("分行数据对比")}
           </h3>
           <p className="text-xs text-muted-foreground mt-1">{t("各分行核心指标对比（累计，不受月份影响）")}</p>
@@ -741,13 +736,13 @@ export default function ModernAdminDashboard({ activeTab, setActiveTab }: Modern
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="text-amber-800 font-semibold">{t("分行")}</TableHead>
-                  <TableHead className="text-amber-800 font-semibold text-right">{t("学生总数")}</TableHead>
-                  <TableHead className="text-amber-800 font-semibold text-right">{t('dashboard.active_students')}</TableHead>
-                  <TableHead className="text-amber-800 font-semibold text-right">{t("教师数")}</TableHead>
-                  <TableHead className="text-amber-800 font-semibold text-right">{t('finance.total_income')}</TableHead>
-                  <TableHead className="text-amber-800 font-semibold text-right">{t('finance.total_expenses')}</TableHead>
-                  <TableHead className="text-amber-800 font-semibold text-right">{t("净利润")}</TableHead>
+                  <TableHead className="text-xs font-medium text-slate-500">{t("分行")}</TableHead>
+                  <TableHead className="text-xs font-medium text-slate-500 text-right">{t("学生总数")}</TableHead>
+                  <TableHead className="text-xs font-medium text-slate-500 text-right">{t('dashboard.active_students')}</TableHead>
+                  <TableHead className="text-xs font-medium text-slate-500 text-right">{t("教师数")}</TableHead>
+                  <TableHead className="text-xs font-medium text-slate-500 text-right">{t('finance.total_income')}</TableHead>
+                  <TableHead className="text-xs font-medium text-slate-500 text-right">{t('finance.total_expenses')}</TableHead>
+                  <TableHead className="text-xs font-medium text-slate-500 text-right">{t("净利润")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -768,11 +763,11 @@ export default function ModernAdminDashboard({ activeTab, setActiveTab }: Modern
                     {centerComparisonData.map((c) => {
                       const netProfit = c.income - c.expenses
                       return (
-                        <TableRow key={c.id} className="hover:bg-amber-50/50 transition-colors">
+                        <TableRow key={c.id} className="hover:bg-slate-50">
                           <TableCell>
                             <div className="flex items-center gap-2">
-                              <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center">
-                                <Building2 className="h-4 w-4 text-amber-600" />
+                              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100">
+                                <Building2 className="h-4 w-4 text-slate-500" />
                               </div>
                               <div>
                                 <div className="font-medium text-sm">{c.code}</div>
@@ -781,11 +776,7 @@ export default function ModernAdminDashboard({ activeTab, setActiveTab }: Modern
                             </div>
                           </TableCell>
                           <TableCell className="text-right font-medium">{c.students}</TableCell>
-                          <TableCell className="text-right">
-                            <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-xs">
-                              {c.activeStudents}
-                            </Badge>
-                          </TableCell>
+                          <TableCell className="text-right font-medium">{c.activeStudents}</TableCell>
                           <TableCell className="text-right font-medium">{c.teachers}</TableCell>
                           <TableCell className="text-right font-medium text-emerald-600">
                             RM {c.income.toLocaleString()}
@@ -802,11 +793,11 @@ export default function ModernAdminDashboard({ activeTab, setActiveTab }: Modern
                       )
                     })}
                     {/* Total row */}
-                    <TableRow className="border-t-2 border-amber-200 bg-amber-50/30 font-semibold">
+                    <TableRow className="border-t border-slate-200 bg-slate-50 font-semibold">
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-lg bg-amber-200 flex items-center justify-center">
-                            <Layers className="h-4 w-4 text-amber-700" />
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100">
+                            <Layers className="h-4 w-4 text-slate-500" />
                           </div>
                           <span>{t("全部合计")}</span>
                         </div>

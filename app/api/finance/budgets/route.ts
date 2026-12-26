@@ -55,7 +55,7 @@ async function computeSpent(
   const filter = buildExpenseFilter(category, month, year)
   // 真分页（以前 perPage=500，支出超 500 笔预算执行数就偏小）
   const items = await pbListAll('expenses', `filter=${encodeURIComponent(filter)}`).catch(() => [] as any[])
-  return items.reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0)
+  return items.filter((e: any) => e.deleted !== true).reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0)
 }
 
 // ──────────────────────────────────────────────

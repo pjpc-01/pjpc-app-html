@@ -10,6 +10,7 @@ export interface Expense {
   method: string
   centerId?: string
   split_group?: string
+  deleted?: boolean
   receipt?: string  // file field — PB returns filename string
   expand?: {
     centerId?: {
@@ -34,7 +35,7 @@ export const useExpenses = () => {
         sort: '-date',
         fullList: true,
       })
-      setExpenses(data)
+      setExpenses((Array.isArray(data) ? data : []).filter((e) => e.deleted !== true))
     } catch (err) {
       console.error('Error fetching expenses:', err)
       setError(err instanceof Error ? err.message : '获取支出记录失败')

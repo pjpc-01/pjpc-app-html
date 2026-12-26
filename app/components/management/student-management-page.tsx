@@ -609,160 +609,52 @@ export default function StudentManagementPage() {
   }
 
   return (
-    <div className="max-w-full space-y-8">
-        {/* 页面标题和操作栏 */}
-        <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-md border border-amber-200/40 p-8">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-yellow-50/80 to-amber-50/80 rounded-xl p-6 border border-amber-200/50">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-gradient-to-r from-amber-600 to-orange-600 rounded-xl flex items-center justify-center shadow-md">
-                  <Users className="h-6 w-6 text-white" />
-                </div>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={refetch} 
-                disabled={loading}
-                className="bg-white/60 backdrop-blur-sm border-amber-200/40 hover:bg-amber-50/80 text-amber-800"
-              >
-                <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-                {t("刷新")}
-              </Button>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={handleBulkExport}
-                className="bg-white/60 backdrop-blur-sm border-amber-200/40 hover:bg-amber-50/80 text-amber-800"
-              >
-                <Download className="h-4 w-4 mr-2" />
-                {t("导出")}
-              </Button>
-              <div className="relative">
-                <input 
-                  type="file" 
-                  accept=".csv" 
-                  className="hidden" 
-                  id="student-import-input"
-                  onChange={handleBulkImport}
-                />
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={() => document.getElementById('student-import-input')?.click()}
-                  className="bg-white/60 backdrop-blur-sm border-amber-200/40 hover:bg-amber-50/80 text-amber-800"
-                >
-                  <Upload className="h-4 w-4 mr-2" />
-                  {t("导入")}
-                </Button>
-              </div>
-              {/* 年末升级：预览 + 一键执行（六年级→中一/预备班、明年新生按生日） */}
-              <Button
-                variant="outline"
-                onClick={() => setIsPromotionOpen(true)}
-              >
-                <ArrowUpRight className="h-4 w-4 mr-2" />
-                {t("年末升级")}
-              </Button>
-              <Button 
-                onClick={() => setIsAddDialogOpen(true)}
-                className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white shadow-lg hover:shadow-xl transition-all duration-200"
-              >
-                <UserPlus className="h-4 w-4 mr-2" />
-                {t("添加学生")}
-              </Button>
-            </div>
+    <div className="max-w-full space-y-4">
+        {/* 操作栏：PageLayout 已经有标题，这里不再重复一个空 banner */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={refetch} disabled={loading} className="text-slate-600">
+            <RefreshCw className={`h-4 w-4 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+            {t("刷新")}
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleBulkExport}>{t("导出")}</Button>
+          <div className="relative">
+            <input type="file" accept=".csv" className="hidden" id="student-import-input" onChange={handleBulkImport} />
+            <Button variant="outline" size="sm" onClick={() => document.getElementById('student-import-input')?.click()}>{t("导入")}</Button>
           </div>
+          <Button variant="outline" size="sm" onClick={() => setIsPromotionOpen(true)}>{t("年末升级")}</Button>
+          <Button size="sm" onClick={() => setIsAddDialogOpen(true)} className="bg-neutral-900 text-white hover:bg-neutral-800">
+            <UserPlus className="h-4 w-4 mr-1.5" />
+            {t("添加学生")}
+          </Button>
         </div>
 
-        {/* 统计卡片 */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Card className="bg-white/90 backdrop-blur-sm border border-amber-200/40 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden">
-            
-            <CardContent className="p-6 relative">
-              <div className="flex items-center justify-between">
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-amber-800">{t('dashboard.total_students')}</p>
-                  <p className="text-3xl font-bold bg-gradient-to-r from-amber-700 to-orange-700 bg-clip-text text-transparent">
-                    {stats.total}
-                  </p>
-                  <p className="text-xs text-amber-600 flex items-center">
-                    <TrendingUp className="h-3 w-3 mr-1" />
-                    {t("实时数据")}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-gradient-to-r from-amber-500 to-orange-500 rounded-xl flex items-center justify-center shadow-lg">
-                  <Users className="h-6 w-6 text-white" />
-                </div>
-              </div>
+        {/* 统计：四个数字就够，不要渐变卡片和装饰图标 */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Card className="shadow-none ring-1 ring-slate-200">
+            <CardContent className="p-4">
+              <p className="text-xs text-slate-500">{t('dashboard.total_students')}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{stats.total}</p>
             </CardContent>
           </Card>
-
-          <Card className="bg-white/90 backdrop-blur-sm border border-amber-200/40 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden">
-            
-            <CardContent className="p-6 relative">
-              <div className="flex items-center justify-between">
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-amber-800">{t('dashboard.active_students')}</p>
-                  <p className="text-3xl font-bold bg-gradient-to-r from-yellow-700 to-amber-700 bg-clip-text text-transparent">
-                    {stats.active}
-                  </p>
-                  <p className="text-xs text-yellow-700 flex items-center">
-                    <UserCheck className="h-3 w-3 mr-1" />
-                    {t("活跃状态")}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-gradient-to-r from-yellow-500 to-amber-500 rounded-xl flex items-center justify-center shadow-lg">
-                  <UserCheck className="h-6 w-6 text-white" />
-                </div>
-              </div>
+          <Card className="shadow-none ring-1 ring-slate-200">
+            <CardContent className="p-4">
+              <p className="text-xs text-slate-500">{t('dashboard.active_students')}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{stats.active}</p>
             </CardContent>
           </Card>
-
-          <Card className="bg-white/90 backdrop-blur-sm border border-amber-200/40 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden">
-            
-            <CardContent className="p-6 relative">
-              <div className="flex items-center justify-between">
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-amber-800">{t("小学生")}</p>
-                  <p className="text-3xl font-bold bg-gradient-to-r from-orange-600 to-amber-700 bg-clip-text text-transparent">
-                    {stats.primaryCount}
-                  </p>
-                  <p className="text-xs text-orange-600 flex items-center">
-                    <GraduationCap className="h-3 w-3 mr-1" />
-                    {t("一年级到六年级")}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-gradient-to-r from-orange-400 to-amber-500 rounded-xl flex items-center justify-center shadow-lg">
-                  <GraduationCap className="h-6 w-6 text-white" />
-                </div>
-              </div>
+          <Card className="shadow-none ring-1 ring-slate-200">
+            <CardContent className="p-4">
+              <p className="text-xs text-slate-500">{t("小学生")}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{stats.primaryCount}</p>
             </CardContent>
           </Card>
-
-          <Card className="bg-white/90 backdrop-blur-sm border border-amber-200/40 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden">
-            
-            <CardContent className="p-6 relative">
-              <div className="flex items-center justify-between">
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-amber-800">{t("中学生")}</p>
-                  <p className="text-3xl font-bold bg-gradient-to-r from-amber-600 to-orange-700 bg-clip-text text-transparent">
-                    {stats.secondaryCount}
-                  </p>
-                  <p className="text-xs text-amber-600 flex items-center">
-                    <GraduationCap className="h-3 w-3 mr-1" />
-                    {t("初一到高三")}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-gradient-to-r from-amber-400 to-orange-500 rounded-xl flex items-center justify-center shadow-lg">
-                  <GraduationCap className="h-6 w-6 text-white" />
-                </div>
-              </div>
+          <Card className="shadow-none ring-1 ring-slate-200">
+            <CardContent className="p-4">
+              <p className="text-xs text-slate-500">{t("中学生")}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{stats.secondaryCount}</p>
             </CardContent>
           </Card>
-      </div>
+        </div>
 
       {/* 筛选组件 */}
       <AdvancedFilters
@@ -780,58 +672,22 @@ export default function StudentManagementPage() {
 
       
         {/* 视图模式切换和统计信息 */}
-        <div className="bg-white/80 backdrop-blur-sm border border-amber-200/30 rounded-2xl shadow-md p-6">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <div className="flex items-center bg-amber-100/70 rounded-lg p-1">
-                <Button
-                  variant={viewMode === 'table' ? 'default' : 'ghost'}
-                  size="sm"
-                  onClick={() => setViewMode('table')}
-                  className={viewMode === 'table' ? 'bg-white shadow-sm text-amber-900' : 'text-amber-700 hover:text-amber-900 hover:bg-amber-50'}
-                >
-                  <Table className="h-4 w-4 mr-2" />
-                  {t("表格视图")}
-                </Button>
-                <Button
-                  variant={viewMode === 'grid' ? 'default' : 'ghost'}
-                  size="sm"
-                  onClick={() => setViewMode('grid')}
-                  className={viewMode === 'grid' ? 'bg-white shadow-sm text-amber-900' : 'text-amber-700 hover:text-amber-900 hover:bg-amber-50'}
-                >
-                  <BarChart3 className="h-4 w-4 mr-2" />
-                  {t("网格视图")}
-                </Button>
-                <Button
-                  variant={viewMode === 'analytics' ? 'default' : 'ghost'}
-                  size="sm"
-                  onClick={() => setViewMode('analytics')}
-                  className={viewMode === 'analytics' ? 'bg-white shadow-sm text-amber-900' : 'text-amber-700 hover:text-amber-900 hover:bg-amber-50'}
-                >
-                  <PieChart className="h-4 w-4 mr-2" />
-                  {t("数据分析")}
-                </Button>
-              </div>
-            </div>
-
-            {/* 筛选结果统计 */}
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 rounded-lg">
-                <Users className="h-4 w-4 text-amber-600" />
-                <span className="text-sm font-medium text-amber-800">
-                  {t("显示")} {filteredStudents.length} {t("个学生")}
-                </span>
-              </div>
-              {filters.searchTerm && (
-                <div className="flex items-center gap-2 px-3 py-2 bg-orange-50 rounded-lg">
-                  <Search className="h-4 w-4 text-orange-600" />
-                  <span className="text-sm text-orange-800">
-                    {t("搜索: &quot;")}{filters.searchTerm}&quot;
-                  </span>
-                </div>
-              )}
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+            <Button variant="ghost" size="sm" onClick={() => setViewMode('table')} className={viewMode === 'table' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}>
+              <Table className="h-4 w-4 mr-1.5" />{t("表格视图")}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setViewMode('grid')} className={viewMode === 'grid' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}>
+              <BarChart3 className="h-4 w-4 mr-1.5" />{t("网格视图")}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setViewMode('analytics')} className={viewMode === 'analytics' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}>
+              <PieChart className="h-4 w-4 mr-1.5" />{t("数据分析")}
+            </Button>
           </div>
+          <p className="text-sm text-slate-500">
+            {t("显示")} {filteredStudents.length} {t("个学生")}
+            {filters.searchTerm ? <> · {t("搜索")}: {filters.searchTerm}</> : null}
+          </p>
         </div>
 
       {/* 学生列表 */}
@@ -860,7 +716,7 @@ export default function StudentManagementPage() {
                   </div>
                 </div>
               ) : (
-                <Card className="bg-white/80 backdrop-blur-sm border border-amber-200/30 shadow-md rounded-2xl overflow-hidden">
+                <Card className="overflow-hidden shadow-none ring-1 ring-slate-200">
           <CardContent className="p-0">
             <StudentList 
               students={paginatedStudents}
