@@ -94,7 +94,7 @@ export const useFinancialStats = (centerCode?: string) => {
       setError(null)
 
       // 只有带 deleted 字段的集合才能过滤；否则 PB 遇到未知字段会直接报错，这里 catch 后静默返回空
-      const HAS_DELETED = new Set(['invoices', 'payments', 'receipts', 'refunds', 'teacher_salary_records'])
+      const HAS_DELETED = new Set(['invoices', 'payments', 'receipts', 'refunds', 'teacher_salary_records', 'expenses'])
       const grab = async (coll: string, sort: string): Promise<any[]> => {
         try {
           const opts: any = { fullList: true, sort }

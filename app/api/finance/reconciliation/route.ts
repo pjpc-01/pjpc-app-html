@@ -166,7 +166,7 @@ export async function POST(request: NextRequest) {
       // --- 2c. Try to match against expenses (amount ≈ amount, date within 3 days) ---
       if (!matched) {
         try {
-          const expFilter = `amount~${txAmount}`
+          const expFilter = `amount~${txAmount} && deleted!=true`
           const expResult = await pbGet(token, "expenses", {
             filter: expFilter,
             perPage: "50",
