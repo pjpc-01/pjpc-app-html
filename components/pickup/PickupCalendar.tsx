@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Button } from "@/components/ui/button"
 import { formatGrade, isLatePickup } from "@/lib/utils"
 import { fetchSecureData } from "@/lib/secure-api-client"
 import { useLanguage } from "@/contexts/language-context"
@@ -25,6 +26,7 @@ type Rec = {
   pickup_by: string
   relationship: string
   status: string
+  notes?: string
   parent_confirmed: boolean
   expand?: { studentId?: { id: string; name: string; grade: string } }
 }
@@ -41,6 +43,9 @@ export default function PickupCalendar() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [picked, setPicked] = useState("")
+  const [edit, setEdit] = useState<null | { id: string; date: string; time: string; pickup_by: string; status: string; notes: string }>(null)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState("")
 
   const load = useCallback(async () => {
     try {
@@ -85,6 +90,48 @@ export default function PickupCalendar() {
     })
     return m
   }, [filtered])
+
+  const saveEdit = async () => {
+    if (!edit) return
+    setSaving(true); setMsg("")
+    try {
+      const res = await fetch("/api/pickup", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: edit.id, pickup_date: edit.date, pickup_time: edit.time, pickup_by: edit.pickup_by, status: edit.status, notes: edit.notes }),
+      })
+      const json = await res.json()
+      if (!json.success) throw new Error(json.error || "更新失败")
+      setEdit(null)
+      setMsg(t("保存成功"))
+      await load()
+    } catch (e: any) {
+      setMsg(String(e?.message || e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const delRow = async () => {
+    if (!edit) return
+    if (!window.confirm(t("确定删除") + " ?")) return
+    setSaving(true); setMsg("")
+    try {
+      const res = await fetch("/api/pickup", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: edit.id }),
+      })
+      const json = await res.json()
+      if (!json.success) throw new Error(json.error || "删除失败")
+      setEdit(null); setMsg(t("删除成功"))
+      await load()
+    } catch (e: any) {
+      setMsg(String(e?.message || e))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const [y, mo] = month.split("-").map(Number)
   // 月历格子：统一走 lib/calendar-grid（周一开头）
@@ -172,7 +219,7 @@ export default function PickupCalendar() {
             {/* 某天明细 */}
             {picked && (
               <div className="rounded-lg border">
-                <div className="border-b bg-gray-50 px-3 py-2 text-sm font-medium">{picked} · {dayRows.length} {t("笔")}</div>
+                <div className="flex items-center justify-between border-b bg-gray-50 px-3 py-2 text-sm font-medium"><span>{picked} · {dayRows.length} {t("笔")}</span>{msg && <span className="text-xs text-emerald-600">{msg}</span>}</div>
                 {dayRows.length === 0 ? (
                   <div className="p-4 text-center text-sm text-muted-foreground">{t("当天没有接送记录")}</div>
                 ) : (
@@ -184,13 +231,48 @@ export default function PickupCalendar() {
                         <th className="px-3 py-2">{t("年级")}</th>
                         <th className="px-3 py-2">{t("接人者")}</th>
                         <th className="px-3 py-2">{t("状态")}</th>
+                        <th className="px-3 py-2">{t("备注")}</th>
+                        <th className="px-3 py-2"></th>
                       </tr>
                     </thead>
                     <tbody>
                       {dayRows
                         .slice()
                         .sort((a, b) => String(a.pickup_time).localeCompare(String(b.pickup_time)))
-                        .map(r => (
+                        .map(r => {
+                          if (edit && edit.id === r.id) {
+                            return (
+                              <tr key={r.id} className="border-b bg-amber-50/50 last:border-0">
+                                <td className="px-3 py-2">
+                                  <div className="flex flex-col gap-1">
+                                    <Input type="date" value={edit.date} onChange={e => setEdit({ ...edit, date: e.target.value })} className="h-8 w-36 text-xs" />
+                                    <Input value={edit.time} onChange={e => setEdit({ ...edit, time: e.target.value })} className="h-8 w-24 font-mono text-xs" placeholder="19:30" />
+                                  </div>
+                                </td>
+                                <td className="px-3 py-2">{r.expand?.studentId?.name || "-"}</td>
+                                <td className="px-3 py-2 text-xs text-muted-foreground">{formatGrade(r.expand?.studentId?.grade)}</td>
+                                <td className="px-3 py-2">
+                                  <Input value={edit.pickup_by} onChange={e => setEdit({ ...edit, pickup_by: e.target.value })} className="h-8 w-24 text-xs" />
+                                </td>
+                                <td className="px-3 py-2">
+                                  <select value={edit.status} onChange={e => setEdit({ ...edit, status: e.target.value })} className="h-8 rounded-md border px-2 text-xs">
+                                    <option value="picked_up">{t("已接走")}</option>
+                                    <option value="delayed">{t("延迟")}</option>
+                                    <option value="cancelled">{t("取消")}</option>
+                                  </select>
+                                </td>
+                                <td className="px-3 py-2">
+                                  <Input value={edit.notes} onChange={e => setEdit({ ...edit, notes: e.target.value })} className="h-8 text-xs" />
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap">
+                                  <Button size="sm" disabled={saving} onClick={saveEdit}>{t("保存")}</Button>
+                                  <Button size="sm" variant="ghost" disabled={saving} onClick={() => { setEdit(null); setMsg("") }}>{t("取消")}</Button>
+                                  <Button size="sm" variant="ghost" className="text-red-600" disabled={saving} onClick={delRow}>{t("删除")}</Button>
+                                </td>
+                              </tr>
+                            )
+                          }
+                          return (
                           <tr key={r.id} className="border-b last:border-0">
                             <td className={`px-3 py-2 font-mono text-xs ${isLatePickup(r.pickup_time) ? "text-red-600 font-bold" : ""}`}>{r.pickup_time || "-"}</td>
                             <td className="px-3 py-2">{r.expand?.studentId?.name || "-"}</td>
@@ -207,8 +289,13 @@ export default function PickupCalendar() {
                                 {t(r.status === "picked_up" ? "已接走" : r.status === "delayed" ? "延迟" : r.status === "cancelled" ? "取消" : "已安排")}
                               </Badge>
                             </td>
+                            <td className="max-w-[160px] truncate px-3 py-2 text-xs text-muted-foreground" title={r.notes || ""}>{r.notes || "-"}</td>
+                            <td className="px-3 py-2 whitespace-nowrap">
+                              <Button size="sm" variant="ghost" onClick={() => { setMsg(""); setEdit({ id: r.id, date: String(r.pickup_date || "").slice(0, 10), time: r.pickup_time || "", pickup_by: r.pickup_by || "", status: r.status, notes: r.notes || "" }) }}>{t("编辑")}</Button>
+                            </td>
                           </tr>
-                        ))}
+                          )
+                        })}
                     </tbody>
                   </table>
                 )}
