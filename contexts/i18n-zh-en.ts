@@ -245,6 +245,8 @@ export const ZH_TO_EN: Record<string, string> = {
   "本月寿星 (": "Birthdays this month (",
   "手机 App 下载": "Download app",
   "全部": "All",
+  "搜索姓名、邮箱或账号": "Search name, email or account",
+  "管理员 / 行政": "Admin / Office",
   "全部年份": "All years",
   "条未读": "unread",
   "暂时没有通知": "No notifications yet",

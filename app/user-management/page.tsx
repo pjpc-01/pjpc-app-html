@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Loader2, Trash2, ArrowLeft, Users, ShieldOff, Shield,
-  CheckCircle2, MailCheck, MailX, UserCog, UserPlus, Search,
+  MailX, UserPlus, Search,
 } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import PermissionEditor from "@/components/admin/PermissionEditor"
@@ -37,6 +37,7 @@ export default function UserManagementPage() {
   // 173 个账号混在一张表里，按角色分类 + 关键字找人
   const [q, setQ] = useState("")
   const [roleFilter, setRoleFilter] = useState("all")
+  const [visibleCount, setVisibleCount] = useState(50)
 
   const isAdmin = userProfile?.role === "admin"
 
@@ -74,6 +75,8 @@ export default function UserManagementPage() {
   useEffect(() => {
     if (isAdmin) { fetchUsers(); fetchRoles(); fetchProfiles() }
   }, [isAdmin])
+
+  useEffect(() => { setVisibleCount(50) }, [q, roleFilter])
 
   const handleTabChange = (tab: string) => { if (tab === "users") fetchRoles() }
 
@@ -180,22 +183,21 @@ export default function UserManagementPage() {
   const getLinkedName = (user: any) => {
     if (user.teacher_id) {
       const t = teachers.find(t => t.id === user.teacher_id)
-      return t ? `👨‍🏫 ${t.name || t.teacher_name}` : null
+      return t ? `教师 · ${t.name || t.teacher_name}` : null
     }
     if (user.student_id) {
       const s = students.find(s => s.id === user.student_id)
-      return s ? `🎓 ${s.name || s.student_name}` : null
+      return s ? `学生 · ${s.name || s.student_name}` : null
     }
     return null
   }
 
-  // 角色计数（筛选下拉里直接带人数，一眼看出哪类账号多）
-  const roleCounts = users.reduce<Record<string, number>>((acc: Record<string, number>, u: any) => {
+  // 身份筛选：按真实角色分（目前只有家长 / 学生 / 老师 / 管理员 / 行政），不再把管理员和行政混成一类
+  const roleCounts = users.reduce<Record<string, number>>((acc, u) => {
     const k = u.role || "unknown"
     acc[k] = (acc[k] || 0) + 1
     return acc
   }, {})
-  // 只摆真的有人用的角色，并按人数从多到少排（0 人的角色不占位）
   const filterRoles = Object.keys(roleCounts).sort((a, b) => (roleCounts[b] || 0) - (roleCounts[a] || 0))
   const ROLE_ZH: Record<string, string> = {
     student: "学生", parent: "家长", teacher: "老师", admin: "管理员",
@@ -207,8 +209,9 @@ export default function UserManagementPage() {
   const filtered = users.filter((u) => {
     if (roleFilter !== "all" && (u.role || "") !== roleFilter) return false
     if (!keyword) return true
-    return [u.name, u.email].some((v) => String(v || "").toLowerCase().includes(keyword))
+    return [u.name, u.email, u.username].some((v) => String(v || "").toLowerCase().includes(keyword))
   })
+  const visible = filtered.slice(0, visibleCount)
 
   if (!isAdmin) {
     return (
@@ -259,26 +262,35 @@ export default function UserManagementPage() {
                   </span>
                 )}
               </CardTitle>
-              <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="relative flex-1">
+              <div className="mt-3 space-y-2">
+                <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
-                    placeholder={t("搜索姓名或邮箱")}
+                    placeholder={t("搜索姓名、邮箱或账号")}
                     className="pl-8"
                   />
                 </div>
-                <select
-                  value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                  className="h-9 rounded-md border border-gray-200 bg-white px-3 text-sm"
-                >
-                  <option value="all">{`${t("全部角色")} (${users.length})`}</option>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setRoleFilter("all")}
+                    className={`rounded-full px-3 py-1 text-xs ${roleFilter === "all" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                  >
+                    {t("全部")} {users.length}
+                  </button>
                   {filterRoles.map((v) => (
-                    <option key={v} value={v}>{`${roleLabel(v)} (${roleCounts[v] || 0})`}</option>
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setRoleFilter(v)}
+                      className={`rounded-full px-3 py-1 text-xs ${roleFilter === v ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                    >
+                      {roleLabel(v)} {roleCounts[v] || 0}
+                    </button>
                   ))}
-                </select>
+                </div>
               </div>
             </CardHeader>
             <CardContent className="p-0">
@@ -301,7 +313,7 @@ export default function UserManagementPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filtered.map((user) => (
+                      {visible.map((user) => (
                         <TableRow key={user.id}>
                           <TableCell className="font-medium">{user.name || "—"}</TableCell>
                           <TableCell className="text-muted-foreground">{user.email}</TableCell>
@@ -310,7 +322,7 @@ export default function UserManagementPage() {
                               value={user.role || "teacher"}
                               onChange={(e) => changeRole(user.id, e.target.value)}
                               disabled={updating === user.id || user.id === userProfile?.id}
-                              className="text-sm rounded-md border border-amber-200 bg-white px-2 py-1 font-medium hover:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-300 disabled:opacity-50 cursor-pointer"
+                              className="cursor-pointer rounded-md border border-slate-200 bg-white px-2 py-1 text-sm font-medium hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-200 disabled:opacity-50"
                             >
                               {roleOptions.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
                             </select>
@@ -340,9 +352,9 @@ export default function UserManagementPage() {
                             <button onClick={() => toggleVerified(user.id, user.verified)} disabled={updating === user.id}
                               className="inline-flex items-center gap-1 hover:opacity-80 disabled:opacity-50">
                               {user.verified ? (
-                                <Badge className="bg-green-50 text-green-700 border-green-200"><MailCheck className="h-3 w-3 mr-1" />{t("已验证")}</Badge>
+                                <span className="text-xs text-slate-400">{t("已验证")}</span>
                               ) : (
-                                <Badge variant="outline" className="text-muted-foreground"><MailX className="h-3 w-3 mr-1" />{t("未验证")}</Badge>
+                                <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-700"><MailX className="h-3 w-3 mr-1" />{t("未验证")}</Badge>
                               )}
                             </button>
                           </TableCell>
@@ -367,6 +379,14 @@ export default function UserManagementPage() {
                       ))}
                     </TableBody>
                   </Table>
+                </div>
+              )}
+              {filtered.length > visibleCount && (
+                <div className="flex items-center justify-between border-t px-4 py-3">
+                  <span className="text-xs text-slate-500">{t("已显示")} {visible.length} / {filtered.length}</span>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setVisibleCount((v) => v + 50)}>
+                    {t("显示更多")}
+                  </Button>
                 </div>
               )}
             </CardContent>
