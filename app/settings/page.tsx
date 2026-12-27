@@ -16,9 +16,8 @@ import {
   Settings as SettingsIcon,
   Building2,
   Percent,
-  Shield,
   History,
-  Users,
+  Shield,
   Save,
   RefreshCw,
   CheckCircle2,
@@ -32,12 +31,8 @@ import {
   Eye,
   Pencil,
   Trash2,
-  UserCog,
-  Palette,
 } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
-import AccountSettings from "@/components/settings/account-settings"
-import ThemePicker from "@/components/settings/theme-picker"
 import { goBack } from "@/lib/back"
 
 export default function SettingsPage() {
@@ -86,97 +81,6 @@ export default function SettingsPage() {
   const [auditTotal, setAuditTotal] = useState(0)
   const [logsLoading, setLogsLoading] = useState(true)
 
-  // --- Users (overview) ---
-  const [userStats, setUserStats] = useState({ total: 0, active: 0, pending: 0, admin: 0 })
-
-  // --- Role & Permission Management ---
-  type Permission = {
-    id: string
-    label: string
-    description: string
-  }
-
-  type RolePermissions = {
-    [roleId: string]: {
-      [permId: string]: boolean
-    }
-  }
-
-  const ROLES = [
-    { id: "admin", label: "管理员", color: "bg-amber-100 text-amber-700", desc: "系统超级管理员，拥有全部权限" },
-    { id: "teacher", label: "教师", color: "bg-orange-100 text-orange-700", desc: "教师角色，管理课程和学生" },
-    { id: "parent", label: "家长", color: "bg-green-100 text-green-700", desc: "家长角色，查看孩子信息" },
-    { id: "accountant", label: "财务", color: "bg-amber-100 text-amber-700", desc: "财务角色，管理收费和报表" },
-  ]
-
-  const PERMISSIONS: Permission[] = [
-    { id: "dashboard", label: "仪表板", description: "查看系统总览和统计数据" },
-    { id: "students_view", label: "查看学生", description: "浏览学生列表和信息" },
-    { id: "students_manage", label: "管理学生", description: "添加、编辑、删除学生" },
-    { id: "teachers_view", label: "查看教师", description: "浏览教师列表和信息" },
-    { id: "teachers_manage", label: "管理教师", description: "添加、编辑、删除教师" },
-    { id: "finance_view", label: "查看财务", description: "浏览财务数据和报表" },
-    { id: "finance_manage", label: "管理财务", description: "创建发票、管理收费" },
-    { id: "courses_view", label: "查看课程", description: "浏览课程安排" },
-    { id: "courses_manage", label: "管理课程", description: "创建和编辑课程" },
-    { id: "attendance", label: "考勤管理", description: "管理学生和教师签到" },
-    { id: "schedule", label: "课表管理", description: "管理课程时间表" },
-    { id: "settings", label: "系统设置", description: "访问和修改系统配置" },
-    { id: "users_manage", label: "用户管理", description: "管理用户账户和权限" },
-  ]
-
-  // Default permissions: admin has everything, others have limited
-  const defaultPermissions: RolePermissions = {
-    admin: Object.fromEntries(PERMISSIONS.map((p) => [p.id, true])),
-    teacher: {
-      dashboard: true,
-      students_view: true,
-      students_manage: false,
-      teachers_view: true,
-      teachers_manage: false,
-      finance_view: false,
-      finance_manage: false,
-      courses_view: true,
-      courses_manage: false,
-      attendance: true,
-      schedule: true,
-      settings: false,
-      users_manage: false,
-    },
-    parent: {
-      dashboard: true,
-      students_view: true,
-      students_manage: false,
-      teachers_view: true,
-      teachers_manage: false,
-      finance_view: true,
-      finance_manage: false,
-      courses_view: true,
-      courses_manage: false,
-      attendance: true,
-      schedule: true,
-      settings: false,
-      users_manage: false,
-    },
-    accountant: {
-      dashboard: true,
-      students_view: true,
-      students_manage: false,
-      teachers_view: true,
-      teachers_manage: false,
-      finance_view: true,
-      finance_manage: true,
-      courses_view: false,
-      courses_manage: false,
-      attendance: false,
-      schedule: false,
-      settings: false,
-      users_manage: false,
-    },
-  }
-
-  const [rolePermissions, setRolePermissions] = useState<RolePermissions>(defaultPermissions)
-  const [selectedRole, setSelectedRole] = useState("teacher")
 
   // --- Centers Management ---
   const [centersList, setCentersList] = useState<any[]>([])
@@ -201,27 +105,10 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (isAdmin) {
-      fetchStats()
       fetchAuditLogs()
       fetchCenters()
     }
   }, [isAdmin])
-
-  const fetchStats = async () => {
-    try {
-      const res = await fetch("/api/users")
-      const data = await res.json()
-      if (data.success && data.users) {
-        const users = data.users
-        setUserStats({
-          total: users.length,
-          active: users.filter((u: any) => u.verified).length,
-          pending: users.filter((u: any) => !u.verified).length,
-          admin: users.filter((u: any) => u.role === "admin").length,
-        })
-      }
-    } catch {}
-  }
 
   const fetchAuditLogs = async () => {
     setLogsLoading(true)
@@ -274,10 +161,6 @@ export default function SettingsPage() {
       background="bg-gray-50"
       actions={
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-xs flex items-center gap-1">
-            <CheckCircle2 className="h-3 w-3 text-green-500" />
-            {userStats.total} {t("用户")}
-          </Badge>
           <Button variant="outline" onClick={() => goBack("/")}>
             <ArrowLeft className="h-4 w-4 mr-2" />
             {t("返回仪表板")}
@@ -299,75 +182,13 @@ export default function SettingsPage() {
             </div>
           )}
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 bg-amber-100 rounded-lg">
-                <Users className="h-5 w-5 text-amber-700" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">{t("总用户")}</p>
-                <p className="text-xl font-bold">{userStats.total}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 bg-green-100 rounded-lg">
-                <CheckCircle2 className="h-5 w-5 text-green-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">{t("已验证用户")}</p>
-                <p className="text-xl font-bold">{userStats.active}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 bg-yellow-100 rounded-lg">
-                <AlertTriangle className="h-5 w-5 text-yellow-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">{t("未验证用户")}</p>
-                <p className="text-xl font-bold">{userStats.pending}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 bg-orange-100 rounded-lg">
-                <Shield className="h-5 w-5 text-orange-700" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">{t('admin.admin')}</p>
-                <p className="text-xl font-bold">{userStats.admin}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 bg-amber-100 rounded-lg">
-                <History className="h-5 w-5 text-amber-700" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">{t("审核日志")}</p>
-                <p className="text-xl font-bold">{auditTotal > 0 ? auditTotal.toLocaleString() : auditLogs.length}</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
         {/* Settings Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="w-full flex-wrap">
             <TabsTrigger value="params" className="flex items-center gap-2"><Sliders className="h-4 w-4" />{t("系统参数")}</TabsTrigger>
             <TabsTrigger value="bank" className="flex items-center gap-2"><Building2 className="h-4 w-4" />{t("银行")}</TabsTrigger>
             <TabsTrigger value="rates" className="flex items-center gap-2"><Percent className="h-4 w-4" />{t("费率")}</TabsTrigger>
-            <TabsTrigger value="permissions" className="flex items-center gap-2"><Shield className="h-4 w-4" />{t("权限")}</TabsTrigger>
             <TabsTrigger value="audit" className="flex items-center gap-2"><History className="h-4 w-4" />{t("日志")}</TabsTrigger>
-            <TabsTrigger value="account" className="flex items-center gap-2"><UserCog className="h-4 w-4" />{t("账户")}</TabsTrigger>
-            <TabsTrigger value="theme" className="flex items-center gap-2"><Palette className="h-4 w-4" />{t("主题")}</TabsTrigger>
           </TabsList>
 
           {/* 1. Bank Account Settings */}
@@ -783,28 +604,6 @@ export default function SettingsPage() {
             </Card>
           </TabsContent>
 
-          {/* Account Settings */}
-          <TabsContent value="account">
-            <AccountSettings />
-          </TabsContent>
-
-          {/* 主题（换肤） */}
-          <TabsContent value="theme" className="space-y-4 mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Palette className="h-5 w-5" />
-                  {t("界面主题")}
-                </CardTitle>
-                <CardDescription>
-                  {t("换主题只改配色和动效，不影响任何数据。选完立刻生效，下次打开还是这个。")}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ThemePicker />
-              </CardContent>
-            </Card>
-          </TabsContent>
         </Tabs>
       </div>
     </PageLayout>
