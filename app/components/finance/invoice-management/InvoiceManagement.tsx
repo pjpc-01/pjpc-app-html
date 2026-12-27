@@ -763,12 +763,7 @@ Prospek Cemerlang`,
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="whitespace-nowrap text-3xl font-bold">{t('finance.invoice_management')}</h1>
-          <p className="text-gray-600">{t("管理学校发票和付款状态")}</p>
-        </div>
-        
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
@@ -851,101 +846,46 @@ Prospek Cemerlang`,
         </div>
       </div>
 
-      {/* Statistics - 随中心 tab + 账期一起计算，只看当前选中的那一期 */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-blue-600" />
-              <div>
-                <p className="text-sm text-gray-600">{t("发票数")}</p>
-                <p className="text-2xl font-bold">{centerFilteredInvoices.length}</p>
-              </div>
+      {/* 汇总：一张紧凑面板，数字只标异常 */}
+      <div className="rounded-xl bg-white p-3 ring-1 ring-slate-200/70">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+          <div>
+            <div className="text-[11px] text-slate-500">{t("发票数")}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">{centerFilteredInvoices.length}</div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t('student.paid')}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">
+              {centerFilteredInvoices.filter(inv => inv.status === 'paid').length}
             </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5 text-green-600" />
-              <div>
-                <p className="text-sm text-gray-600">{t('student.paid')}</p>
-                <p className="text-2xl font-bold">
-                  {centerFilteredInvoices.filter(inv => inv.status === 'paid').length}
-                </p>
-              </div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t('student.pending_payment')}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">
+              {centerFilteredInvoices.filter(inv => inv.status === 'issued' || inv.status === 'partially_paid').length}
             </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-yellow-600" />
-              <div>
-                <p className="text-sm text-gray-600">{t('student.pending_payment')}</p>
-                <p className="text-2xl font-bold">
-                  {centerFilteredInvoices.filter(inv => inv.status === 'issued' || inv.status === 'partially_paid').length}
-                </p>
-              </div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t('其中逾期')}</div>
+            <div className={`text-lg font-semibold tabular-nums ${centerFilteredInvoices.filter(inv => isInvoiceOverdue(inv)).length > 0 ? 'text-red-600' : 'text-slate-900'}`}>
+              {centerFilteredInvoices.filter(inv => isInvoiceOverdue(inv)).length}
             </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-red-600" />
-              <div>
-                <p className="text-sm text-gray-600">{t('student.overdue')}</p>
-                <p className="text-2xl font-bold">
-                  {centerFilteredInvoices.filter(inv => isInvoiceOverdue(inv)).length}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 金额统计：开票总额 / 已收 / 未收 / 本月未收 - 随中心 tab 一起算 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-blue-600" />
-              <div>
-                <p className="text-sm text-gray-600">{t("开票总额 (RM)")}</p>
-                <p className="text-2xl font-bold text-blue-700">RM {centerTotalInvoiced.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5 text-green-600" />
-              <div>
-                <p className="text-sm text-gray-600">{t("已收金额 (RM)")}</p>
-                <p className="text-2xl font-bold text-green-700">RM {centerTotalPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-red-600" />
-              <div>
-                <p className="text-sm text-gray-600">{t("未收金额 (RM)")}</p>
-                <p className="text-2xl font-bold text-red-700">RM {centerTotalUnpaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-100 pt-3 md:grid-cols-3">
+          <div>
+            <div className="text-[11px] text-slate-500">{t("开票总额 (RM)")}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">RM {centerTotalInvoiced.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t("已收金额 (RM)")}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">RM {centerTotalPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t("未收金额 (RM)")}</div>
+            <div className={`text-lg font-semibold tabular-nums ${centerTotalUnpaid > 0 ? 'text-red-600' : 'text-slate-900'}`}>RM {centerTotalUnpaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          </div>
+        </div>
       </div>
 
       {/* 视图切换：列表 / 按学生看板 */}

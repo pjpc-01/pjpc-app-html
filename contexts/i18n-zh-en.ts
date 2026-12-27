@@ -2562,6 +2562,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "通知设置": "Notification Settings",
   "通知邮箱": "Notification Email",
   "逾期": "Overdue",
+  "其中逾期": "Overdue (of above)",
   "逾期付款": "Overdue Payment",
   "逾期催收": "Overdue Collection",
   "逾期发票": "Overdue Invoice",
