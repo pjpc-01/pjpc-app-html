@@ -131,8 +131,9 @@ export default function MyPhonePage() {
 
   const inTime = todayRow?.in_time || ""
   const outTime = todayRow?.out_time || ""
-  const custodyNow = state === "custody" ? (toMin(inTime) === null ? null : nowMin() - toMin(inTime)!) : null
   const usingNow = state === "using" ? (toMin(outTime) === null ? null : nowMin() - toMin(outTime)!) : null
+  // 只有今天的保管记录才显示「我要领回手机」；隔天没领回的旧记录不再给领回按钮
+  const canReturn = state === "custody" && String(todayRow?.log_date || "").slice(0, 10) === today
   const purposeLabel = (k?: string) => {
     const p = PURPOSE.find((x) => x.key === String(k || ""))
     return p ? (language === "zh" ? p.zh : p.en) : ""
@@ -182,7 +183,7 @@ export default function MyPhonePage() {
                 {state === "custody" ? t("保管中") : t("使用中")}
               </div>
               <div className="mt-0.5 text-[15px] font-semibold tabular-nums text-neutral-900">
-                {state === "custody" ? dur(custodyNow) : dur(usingNow)}
+                {state === "using" ? dur(usingNow) : "—"}
               </div>
             </div>
           </div>
@@ -195,7 +196,7 @@ export default function MyPhonePage() {
           </div>
         )}
 
-        {state === "custody" ? (
+        {canReturn ? (
           <>
             <div className="mt-3 text-[11.5px] text-neutral-500">{t("使用目的（选一个）")}</div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -253,7 +254,7 @@ export default function MyPhonePage() {
           </div>
         )}
 
-        {state === "custody" && (
+        {canReturn && (
           <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] text-emerald-800">
             <Check className="h-4 w-4" />
             {t("手机已交柜台，要领回时再点一次")}
@@ -285,7 +286,7 @@ export default function MyPhonePage() {
                     <Clock className="h-3 w-3 text-neutral-300" />{r.in_time || "—"}
                   </span>
                   <span className="mx-1.5 text-neutral-300">→</span>
-                  <span className="tabular-nums">{r.out_time || "—"}</span>
+                  <span className="tabular-nums">{r.out_time || (String(r.log_date || "").slice(0, 10) < today ? t("未领回") : "—")}</span>
                 </div>
               </div>
               <div className="mt-1 flex flex-wrap gap-x-3 pl-[78px] text-[11px] text-neutral-500">
