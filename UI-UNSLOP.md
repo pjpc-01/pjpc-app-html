@@ -61,7 +61,7 @@
   - 桌面表格删除重复的「发票状态」列（原来已缴费会显示两个「已缴费」）；已缴费改普通文字，只留未缴/逾期/部分缴费 badge
   - 修掉返回列表时残留的反引号；表头与日期列 nowrap，学生名截断加 title
   - 实测高度：桌面 `2,615px → 1,811px`，手机 `3,985px → 3,342px`
-  - commit `f9c595f6`
+  - commit `a11a0aab`
 - [ ] 收据 `/finance/receipts`
 - [ ] 付款 `/finance/payments`
 - [ ] 家长付款 `/finance/parent-payments`
