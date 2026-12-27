@@ -188,7 +188,7 @@ export function InvoiceList({
     const totalPaid = completedPayments.reduce((sum, p) => sum + (p.amount || 0), 0)
 
     if (totalPaid >= invoice.totalAmount) {
-      return <Badge variant="default">{t("已缴费")}</Badge>
+      return <span className="text-xs text-slate-600">{t("已缴费")}</span>
     } else if (totalPaid > 0) {
       return <Badge variant="secondary">{t("半缴费")}</Badge>
     } else {
@@ -196,23 +196,6 @@ export function InvoiceList({
         ? <Badge variant="destructive">{t("逾期")}</Badge>
         : <Badge variant="outline">{t("未缴费")}</Badge>
     }
-  }
-
-  // ── Invoice status badge (Chinese labels per task spec) ──
-  const getInvoiceStatusBadge = (status: string) => {
-    const statusMap: Record<string, { variant: "default" | "secondary" | "destructive" | "outline"; text: string }> = {
-      // 语义：草稿=空框 / 已发出·已发送=浅灰(票开了但没人付) / 已缴费=墨黑(结清) / 逾期·已取消=红
-      // 以前 issued 和 paid 都是 default，两个徽章长得一模一样，看不出区别
-      draft: { variant: "outline", text: "草稿" },
-      issued: { variant: "secondary", text: "已发出" },
-      sent: { variant: "secondary", text: "已发送" },
-      pending: { variant: "secondary", text: "待处理" },
-      overdue: { variant: "destructive", text: "逾期" },
-      paid: { variant: "default", text: "已缴费" },
-      cancelled: { variant: "destructive", text: "已取消" }
-    }
-    const statusInfo = statusMap[status] || { variant: "outline" as const, text: status }
-    return <Badge variant={statusInfo.variant}>{statusInfo.text}</Badge>
   }
 
   const formatDate = (dateString: string) => {
@@ -292,16 +275,12 @@ export function InvoiceList({
     }
 
     return (
-      <>`
+      <>
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              <div>
-                <CardTitle>{t("发票列表")}</CardTitle>
-                <CardDescription>{t("管理所有发票记录")}</CardDescription>
-              </div>
+            <div>
+              <CardTitle className="text-[15px]">{t("发票列表")}</CardTitle>
             </div>
             <div className="flex gap-1 border rounded-lg overflow-hidden">
               <button
@@ -390,16 +369,15 @@ export function InvoiceList({
                       aria-label={t('teacher.select_all')}
                     />
                   </TableHead>
-                  <TableHead>{t("发票号码")}</TableHead>
-                  <TableHead>{t("发票状态")}</TableHead>
-                  <TableHead>{t('student.student_no')}</TableHead>
-                  <TableHead>{t('student.student_name')}</TableHead>
-                  <TableHead>{t('student.grade')}</TableHead>
+                  <TableHead className="whitespace-nowrap">{t("发票号码")}</TableHead>
+                  <TableHead className="whitespace-nowrap">{t('student.student_no')}</TableHead>
+                  <TableHead className="whitespace-nowrap">{t('student.student_name')}</TableHead>
+                  <TableHead className="whitespace-nowrap">{t('student.grade')}</TableHead>
                   <TableHead className="text-right">{t('finance.amount')}</TableHead>
                   <TableHead>{t("缴费状态")}</TableHead>
-                  <TableHead>{t("开票日期")}</TableHead>
-                  <TableHead>{t("账期")}</TableHead>
-                  <TableHead>{t("到期日期")}</TableHead>
+                  <TableHead className="whitespace-nowrap">{t("开票日期")}</TableHead>
+                  <TableHead className="whitespace-nowrap">{t("账期")}</TableHead>
+                  <TableHead className="whitespace-nowrap">{t("到期日期")}</TableHead>
                   <TableHead>{t('teacher.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -426,11 +404,8 @@ export function InvoiceList({
                         )}
                       </div>
                     </TableCell>
-                    <TableCell>
-                      {getInvoiceStatusBadge(invoice.status)}
-                    </TableCell>
-                    <TableCell>{invoice.studentNumber || '-'}</TableCell>
-                    <TableCell>{invoice.studentName}</TableCell>
+                    <TableCell className="whitespace-nowrap">{invoice.studentNumber || '-'}</TableCell>
+                    <TableCell className="max-w-[210px] truncate" title={invoice.studentName}>{invoice.studentName}</TableCell>
                     <TableCell>{formatGrade((invoice as any).studentGrade)}</TableCell>
                     {/* 金额右对齐 + 等宽数字：一列钱扫下来个位要对齐才比得出来 */}
                     <TableCell className="text-right font-semibold text-green-600 tabular-nums whitespace-nowrap">
@@ -440,14 +415,14 @@ export function InvoiceList({
                       {/* 这一列以前没有 nowrap，列一窄「未缴费」三个字就被挤成竖排 */}
                       {getPaymentStatusBadge(invoice.id)}
                     </TableCell>
-                    <TableCell>{formatDate(invoice.issueDate)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{formatDate(invoice.issueDate)}</TableCell>
                     <TableCell className="whitespace-nowrap">{
                       (() => {
                         const m = String((invoice as any).period || '').match(/^(\d{4})-(\d{2})/)
                         return m ? `${m[1]}年${Number(m[2])}月` : '—'
                       })()
                     }</TableCell>
-                    <TableCell>{formatDate(invoice.dueDate)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{formatDate(invoice.dueDate)}</TableCell>
                     <TableCell>
                       <RowActions
                         primary={{
@@ -499,8 +474,6 @@ export function InvoiceList({
                               {t("开票月")} {invoiceNumberMismatchMonth(invoice)}
                             </span>
                           )}
-                          {/* 草稿/已取消 才单独标；其余「已缴费/逾期」跟缴费徽章重复，手机上只留一个 */}
-                          {(invoice.status === 'draft' || invoice.status === 'cancelled') && getInvoiceStatusBadge(invoice.status)}
                           {getPaymentStatusBadge(invoice.id)}
                         </div>
                         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-gray-500">
