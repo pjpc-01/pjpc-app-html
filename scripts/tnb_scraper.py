@@ -79,7 +79,8 @@ async def extract_billing_from_body(page):
 
     # Billing Summary also carries the payable total + due date — keep them,
     # the payment reminder reads due_date and it is not derivable from bill_date.
-    due_match = re.search(r'Due\s*Date\s*(\d{1,2}[-/]\w{3}[-/]\d{2,4})', body, re.IGNORECASE)
+    # 页面文字是 "Due Date: 08-Jan-2027"（带冒号），原来没带冒号匹配不到
+    due_match = re.search(r'Due\s*Date\s*:?\s*(\d{1,2}[-/]\w{3}[-/]\d{2,4})', body, re.IGNORECASE)
     if due_match:
         bill['due_date'] = due_match.group(1)
     amt_due = re.search(r'Amount\s+Due\s*RM\s*([\d,.]+)', body, re.IGNORECASE)
@@ -116,45 +117,24 @@ async def extract_billing_from_body(page):
     return bill
 
 async def switch_account(page, account_number, account_id):
-    try:
-        toggle = await page.query_selector('#dropdownMenuButtonTop, [data-toggle="dropdown"], .dropdown-toggle')
-        if toggle and await toggle.is_visible():
-            await toggle.click(timeout=3000)
-            await asyncio.sleep(1.5)
-    except:
-        pass
+    """Switch account by direct URL (?accountId=<GUID>).
 
+    The dropdown click path is broken: the site's JS calls
+    /AccountManagement/IndividualDashboard/CheckIsPrepaymentCA which returns
+    403 {"tncRequired":true} while an updated-T&C acceptance is pending, and the
+    handler's error callback silently does nothing (dashboard stays on 98B for
+    every account). The dashboard honours ?accountId=<li id> directly, no T&C needed.
+    """
+    base = 'https://myaccount.mytnb.com.my/AccountManagement/IndividualDashboard'
     try:
-        item = await page.query_selector(f'li[id="{account_id}"]')
-        if item:
-            await page.evaluate(f"""
-                (function() {{
-                    const el = document.getElementById('{account_id}');
-                    if (el) {{ el.click(); }}
-                }})()
-            """)
-            await asyncio.sleep(3)
-            return True
-    except:
-        pass
-
-    try:
-        await page.evaluate(f"""
-            (function() {{
-                const items = document.querySelectorAll('.accountListItem, li.list-group-item');
-                for (const item of items) {{
-                    if (item.innerText.includes('{account_number}')) {{
-                        item.click();
-                        return;
-                    }}
-                }}
-            }})()
-        """)
+        await page.goto(f'{base}?accountId={account_id}', wait_until='domcontentloaded', timeout=30000)
         await asyncio.sleep(3)
-        return True
-    except:
-        pass
-
+        body = await page.evaluate('() => document.body.innerText')
+        if account_number in body:
+            return True
+        print(f"     WARN: ?accountId={account_id} 页面未出现账号 {account_number}")
+    except Exception as e:
+        print(f"     switch_account 失败: {e}")
     return False
 
 async def main():
@@ -212,14 +192,16 @@ async def main():
 
         for i, acc in enumerate(accounts):
             print(f"\n[3.{i+1}] {acc['name']} ({acc['number']})")
-            if i == 0:
-                pass  # default
-            else:
-                await switch_account(page, acc['number'], acc['id'])
+            switched = await switch_account(page, acc['number'], acc['id'])
+            if not switched:
+                print(f"     WARN: 切换到 {acc['number']} 失败，本账号数据不可信")
 
             await asyncio.sleep(2)
             await dismiss_all(page)
             bill = await extract_billing_from_body(page)
+            # 页面正文里的账号/名取自表头；用账号列表的权威值覆盖，避免取到别的账号
+            bill['account_name'] = acc['name']
+            bill['account_number'] = acc['number']
             bill['branch'] = BRANCH_MAP.get(acc['number'], 'Unknown')
             print(f"     RM {bill.get('current_charges', 0):.2f} ({bill.get('status', '?')})")
             # 存一份当期账单页面截图，靠它当凭证（upsert 会挂到对应支出上）

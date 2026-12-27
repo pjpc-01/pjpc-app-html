@@ -87,7 +87,7 @@ export async function PATCH(request: NextRequest) {
   try {
     const pb = await getPocketBase()
     const body = await request.json()
-    const { id, status, pickup_time, notes, parent_confirmed } = body
+    const { id, status, pickup_time, notes, parent_confirmed, pickup_by, pickup_date } = body
 
     if (!id) {
       return NextResponse.json({ error: '缺少必需字段: id' }, { status: 400 })
@@ -100,6 +100,8 @@ export async function PATCH(request: NextRequest) {
     if (pickup_time !== undefined) updates.pickup_time = pickup_time
     if (notes !== undefined) updates.notes = notes
     if (parent_confirmed !== undefined) updates.parent_confirmed = parent_confirmed
+    if (pickup_by !== undefined) updates.pickup_by = pickup_by
+    if (pickup_date !== undefined) updates.pickup_date = pickup_date
 
     const record = await pb.collection('pickup_records').update(id, updates)
     return NextResponse.json({ success: true, data: record })
@@ -107,6 +109,27 @@ export async function PATCH(request: NextRequest) {
     console.error('❌ 更新接送失败:', error)
     return NextResponse.json(
       { error: '更新接送失败', details: error instanceof Error ? error.message : '未知错误' },
+      { status: 500 }
+    )
+  }
+}
+
+// DELETE — 删除接送记录
+export async function DELETE(request: NextRequest) {
+  const gate = await requireRoles(request, ['admin', 'teacher', 'office_admin'])
+  if ('error' in gate) return gate.error
+  try {
+    const pb = await getPocketBase()
+    const body = await request.json()
+    const { id } = body
+    if (!id) return NextResponse.json({ error: '缺少必需字段: id' }, { status: 400 })
+    await authenticateAdmin()
+    await pb.collection('pickup_records').delete(id)
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('❌ 删除接送失败:', error)
+    return NextResponse.json(
+      { error: '删除接送失败', details: error instanceof Error ? error.message : '未知错误' },
       { status: 500 }
     )
   }

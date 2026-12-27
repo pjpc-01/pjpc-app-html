@@ -33,10 +33,10 @@
 **已完成**：
 - 工具链 JDK 21 + Android SDK 35（`~/.hermes/tools`，无 sudo）
 - `mobile/` Capacitor 壳，`server.url=https://pjpcapp.com` → 网页改完全端立刻生效
-- `/api/app-version` 版本握手 + 维护窗口（01:00–06:15）
+- `/api/app-version` 版本握手 + 维护窗口（00:45–06:15）
 - 图标 + 启动画面 + 正式签名 keystore（`mobile/android/pjpc-release.jks`，密码在 `.env.local`）
   - 2026-12-19：`scripts/make-app-icon.py` 改成从 `public/logo.png` 生成（图标 15 张 + 启动画面 11 张 + `mobile/icon-preview.png`），不再画临时「P」；启动画面原来还是 Capacitor 默认图，已换成 logo
-- **GitHub Release `v0.1.0`（3.0MB，公开可下载）**：https://github.com/pjpc-01/pjpc-app-html/releases/tag/v0.1.0
+- **GitHub Release `v0.2.6` / versionCode 8（8.4MB，公开可下载）**：https://github.com/pjpc-01/pjpc-app-html/releases/tag/v0.2.6 （只留最新一版，旧版由 publish-mobile-release.py 自动删）
 
 **还没做（按顺序）**：
 1. ~~**keystore 离线备份到 D 盘**~~ **已做**（2026-12-19 核实：`/mnt/d/pjpc-backup/mobile/` 有 `pjpc-release.jks`、0.2.4 / 0.2.5 APK，已补 `密码.txt`）

@@ -169,10 +169,19 @@ async def enrich_from_details(page, accounts):
     details = {}
     for lk in links:
         try:
-            await page.goto(lk, wait_until='domcontentloaded', timeout=40000)
-            await page.wait_for_timeout(4000)
-            txt = await page.inner_text('body')
-            d = parse_detail(txt)
+            d = {}
+            for attempt in range(2):
+                await page.goto(lk, wait_until='domcontentloaded', timeout=40000)
+                # 详情页是 React 慢渲染：固定 4 秒会偶发抓空（98B 曾因 parse_detail={} 漏掉整张单）
+                for _ in range(12):
+                    await page.wait_for_timeout(1500)
+                    txt = await page.inner_text('body')
+                    if 'Current bill' in txt and 'My water accounts' in txt:
+                        break
+                d = parse_detail(txt)
+                if d:
+                    break
+                print(f"  detail retry {lk.split('acc=')[-1][:8]} (parse_detail 空)", file=sys.stderr)
             if d.get("number"):
                 details[d["number"]] = d
             print(f"  detail {lk.split('acc=')[-1][:8]}: {d}", file=sys.stderr)
@@ -209,6 +218,7 @@ async def enrich_from_details(page, accounts):
     for a in accounts:
         d = details.get(str(a["number"]).strip())
         if not d:
+            print(f"  WARN 详情未取到 {a.get('number')} ({a.get('name')}) — 列表页金额(Amount due)不是当期账单，别入库", file=sys.stderr)
             continue
         if "current_bill" in d:
             a["amount"] = a["current_charges"] = d["current_bill"]
