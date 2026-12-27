@@ -1,0 +1,115 @@
+# UI 去 AI 味（unslop）执行清单
+
+> 来源：老板给的 X「How to unslop your UI」10 条 + PJPC 实际页面。
+> 开工前读这份；做完一页打一个 `[x]`；收工回读。**不要只凭记忆说改过。**
+
+## 10 条审法
+
+- [ ] 不要彩色左边框
+- [ ] 删掉多余文字（大标题 / 副标题 / 装饰说明）
+- [ ] 弹窗不叠弹窗
+- [ ] 文案直白，不写文艺句
+- [ ] 先批评自己的设计，再删一轮
+- [ ] 徽章只标异常状态（正常态用普通文字）
+- [ ] 加载时版式不跳动
+- [ ] 整行可点，别只点小图标
+- [ ] 多看真实 App
+- [ ] 只用一种骨架屏
+
+## 已改页面（`[x]`）
+
+- [x] **财务支出** `/finance/expenses`
+  - 17 个彩色分类卡片 → 两列紧凑列表 + 单色进度条
+  - 行内彩色 badge → 小圆点 + 文字；只保留「缺收据 / 分摊」异常 badge
+  - 长表默认 50 行 +「显示更多」
+  - 实测页面高度 `23,384px → 5,600px`
+  - commit `c62df427`
+- [x] **学生管理** `/student-management`
+  - 删除顶部空渐变 banner / 大标题
+  - 操作按钮收成一行中性色；4 张 KPI 改白底细边框
+  - 视图切换改中性分段，去 amber / 毛玻璃 / 大阴影
+  - 实测高度 `4,734px → 4,424px`
+  - commit `cec02f55` / `5157736b`
+- [x] **财务概览** `/finance/overview`
+  - 去掉「本月净利润」蓝底
+  - 最近交易删「已完成」badge，只保留处理中 / 失败
+  - 月度趋势金额改右对齐普通文字；KPI 金额 `whitespace-nowrap`
+  - commit `cec02f55` / `5157736b`
+- [x] **管理端首页** `/dashboard`
+  - 页头 / 中心筛选改中性
+  - KPI 卡改白底简卡；对比表去掉 `activeStudents` 绿色 badge
+  - commit `5157736b`
+- [x] **系统设置** `/settings`
+  - 7 个 tab → 4 个：系统参数 / 银行 / 费率 / 日志
+  - 删空「权限」tab、重复的「账户」「主题」tab（已收进 `/account`）
+  - 删用户统计卡（属于用户管理）
+  - commit `67bd4334`
+- [x] **用户管理** `/user-management`
+  - 顶部身份筛选改为真实角色 pill + 人数：全部 / 家长 / 学生 / 老师 / 管理员 / 行政
+  - 搜索支持姓名、邮箱、账号
+  - 角色下拉改中性边框；只给「未验证」挂琥珀 badge
+  - 绑定档案去 emoji，改「教师 · 姓名 / 学生 · 姓名」
+  - 50 行后「显示更多」
+  - commit `67bd4334`
+
+## 待做页面（`[ ]`，按优先顺序）
+
+### 财务
+- [ ] 发票列表 `/finance/invoices`
+- [ ] 收据 `/finance/receipts`
+- [ ] 付款 `/finance/payments`
+- [ ] 家长付款 `/finance/parent-payments`
+- [ ] 薪资 `/finance/payroll`
+- [ ] 债务 `/finance/debts`
+- [ ] 预算 `/finance/budget`
+- [ ] 月结单 `/finance/monthly-closing`
+- [ ] 银行对账 `/finance/bank`
+- [ ] 财务报告 `/finance/reports`
+
+### 教务
+- [ ] 成绩管理 `/grades`
+- [ ] 考勤 `/attendance`
+- [ ] 课程管理 `/course-management`
+- [ ] 学生报告 `/student-reports`
+- [ ] 学生请假 `/student-leave`
+- [ ] 每日日志 `/daily-logs`
+- [ ] 作业 `/homework`
+- [ ] 活动 `/activities`
+- [ ] 手机签到簿 `/phone-logs`
+
+### 教师
+- [ ] 教师列表 `/teacher-management`
+- [ ] 教师排班 `/teacher-attendance-reports`
+- [ ] 教学评估 `/teacher-teaching-report`
+- [ ] 绩效 `/teacher-performance`
+
+### 积分与贡献
+- [ ] 积分页 `/points`
+- [ ] 积分排行榜 `/points/leaderboard`
+- [ ] 积分规则 `/points/rules`
+- [ ] 贡献管理 `/contribution-management`
+
+### 家长 / 学生门户
+- [ ] 家长首页 `/parent`
+- [ ] 家长缴费 `/parent/payments`
+- [ ] 家长成绩 `/parent/grades`
+- [ ] 家长课表 `/parent/timetable`
+- [ ] 家长日历 `/parent/calendar`
+- [ ] 学生首页 `/my`
+- [ ] 学生成绩 `/my/grades`
+- [ ] 学生学习计划 `/my/plan`
+- [ ] 学生手机 `/my/phone`
+
+### 其他
+- [ ] 咖啡馆 `/cafe`
+- [ ] 资源库 `/resource-library`
+- [ ] 图鉴 `/student-codex`
+- [ ] TV 看板 `/tv-board`
+
+## 交付门槛（每页都照做）
+
+1. 改前截图 + 改后截图；1440 和 390 各一张。
+2. 至少一个量化指标：`document.documentElement.scrollHeight`、badge / 卡片数、横向溢出。
+3. 用 `git worktree` 在旧 commit 起 3002 做“改前 / 改后”对比；看不出改善就回退。
+4. `npx tsc --noEmit`、`npm run check:i18n`、`bash scripts/build-and-restart.sh` 通过。
+5. 不把其他会话未提交的 WIP 混进 UI 提交。
