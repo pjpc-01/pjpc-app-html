@@ -62,10 +62,11 @@ const DOT: Record<string, string> = {
   green: "bg-emerald-500",
   yellow: "bg-amber-500",
   red: "bg-red-500",
+  gray: "bg-neutral-400",
 }
-function rowLight(r?: Row): "green" | "yellow" | "red" {
+function rowLight(r?: Row): "green" | "yellow" | "red" | "gray" {
   if (!r) return "red"
-  if (!r.out_time) return "green"
+  if (!r.out_time) return String(r.log_date || "").slice(0, 10) < todayStr() ? "gray" : "green"
   return String(r.out_time) >= CLOSING_TIME ? "green" : "yellow"
 }
 
@@ -177,7 +178,7 @@ export default function PhoneLogsPage() {
     return k ? allBoard.filter((x) => String(x.s.name || "").toLowerCase().includes(k)) : allBoard
   }, [allBoard, q])
   const count = useMemo(() => {
-    const c = { green: 0, yellow: 0, red: 0 }
+    const c = { green: 0, yellow: 0, red: 0, gray: 0 }
     for (const x of allBoard) c[x.light]++
     return c
   }, [allBoard])
@@ -191,7 +192,7 @@ export default function PhoneLogsPage() {
 
   function statusText(r?: Row, light?: string) {
     if (!r || light === "red") return t("还没交")
-    if (!r.out_time) return `${t("保管中")} · ${t("交手机")} ${r.in_time || "—"}`
+    if (!r.out_time) return String(r.log_date || "").slice(0, 10) < todayStr() ? `${t("未领回")} · ${t("交手机")} ${r.in_time || "—"}` : `${t("保管中")} · ${t("交手机")} ${r.in_time || "—"}`
     if (light === "green") return `${t("18:00 后领回")} · ${r.in_time || "—"} → ${r.out_time}`
     return `${t("营业时间领回")} · ${r.in_time || "—"} → ${r.out_time}`
   }
@@ -274,6 +275,7 @@ export default function PhoneLogsPage() {
               <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-500" />{t("保管中 / 18:00 后领回")} {count.green}</span>
               <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500" />{t("营业时间领回")} {count.yellow}</span>
               <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-500" />{t("还没交")} {count.red}</span>
+              {count.gray > 0 && <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-neutral-400" />{t("未领回")} {count.gray}</span>}
             </div>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("搜学生")} className="rounded-lg border px-2 py-1 text-[12px] outline-none" />
           </div>
@@ -392,7 +394,7 @@ export default function PhoneLogsPage() {
                       <td className="border px-1.5 py-1 text-neutral-400">{r.seq || i + 1}</td>
                       <td className="border px-1.5 py-1 tabular-nums">{String(r.log_date || "").slice(0, 10)}</td>
                       <td className="border px-1.5 py-1 tabular-nums">{r.in_time || ""}</td>
-                      <td className="border px-1.5 py-1 tabular-nums">{r.out_time || ""}</td>
+                      <td className="border px-1.5 py-1 tabular-nums">{r.out_time || (String(r.log_date || "").slice(0, 10) < todayStr() ? t("未领回") : "")}</td>
                       <td className="border px-1.5 py-1 tabular-nums text-neutral-600">{dur(r.custody_min)}</td>
                       <td className="border px-1.5 py-1 tabular-nums text-neutral-600">{r.out_time ? dur(r.usage_min) : "—"}</td>
                       <td className="border px-1.5 py-1">{purposeLabel(r.purpose)}</td>

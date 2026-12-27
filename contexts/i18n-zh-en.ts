@@ -1796,6 +1796,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "未缴费发票": "Unpaid Invoice",
   "未读消息": "Unread Messages",
   "未验证": "Unverified",
+  "未领回": "Not picked up",
   "未验证用户": "Unverified User",
   "本周出勤率趋势": "This Week's Attendance Trend",
   "本月净利润": "This Month's Net Profit",

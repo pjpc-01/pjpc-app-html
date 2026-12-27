@@ -142,7 +142,9 @@ export async function GET(request: NextRequest) {
       const last = todays.length
         ? todays.reduce((a: any, b: any) => (String(b.in_time || '').localeCompare(String(a.in_time || '')) >= 0 ? b : a))
         : null
-      const state = !last ? 'none' : !last.out_time ? 'custody' : 'using'
+      // 隔天还没领回的旧记录不算「保管中」—— 学生只是忘记按领回，不能拿它算超过小时
+      const lastIsToday = !!last && String(last.log_date || '').slice(0, 10) === today
+      const state = !last || !lastIsToday ? 'none' : !last.out_time ? 'custody' : 'using'
       return NextResponse.json({
         success: true,
         today,
