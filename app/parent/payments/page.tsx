@@ -46,6 +46,8 @@ type Tx = {
   status: string
   notes: string
   updated: string
+  reference: string
+  proofId: string
   receipt: { id: string; receiptNumber: string; totalAmount: number; receipt_date: string; status: string } | null
 }
 
@@ -75,6 +77,33 @@ const dmy = (v?: string) => {
   const s = String(v || "").slice(0, 10)
   if (!s) return "—"
   return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`
+}
+
+function ProofImage({ submissionId, className }: { submissionId: string; className?: string }) {
+  const [src, setSrc] = useState("")
+  useEffect(() => {
+    let alive = true
+    let objectUrl = ""
+    ;(async () => {
+      try {
+        const res = await fetch(`/api/parent-payments/proof?id=${encodeURIComponent(submissionId)}`, {
+          headers: { Authorization: "Bearer " + authToken() },
+          cache: "no-store",
+        })
+        if (!res.ok) return
+        const blob = await res.blob()
+        if (!alive) return
+        objectUrl = URL.createObjectURL(blob)
+        setSrc(objectUrl)
+      } catch { /* 拿不到就留空占位 */ }
+    })()
+    return () => {
+      alive = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [submissionId])
+  if (!src) return <div className={"animate-pulse rounded-lg bg-neutral-100 " + (className || "h-[72px] w-[54px]")} />
+  return <img src={src} alt="" className={"rounded-lg object-cover ring-1 ring-neutral-200 " + (className || "h-[72px] w-[54px]")} />
 }
 
 export default function ParentPaymentsPage() {
@@ -234,7 +263,7 @@ export default function ParentPaymentsPage() {
   }, [detail])
 
   useEffect(() => {
-    if (!detail || tab !== "transactions") return
+    if (!detail) return
     let alive = true
     setTxBusy(true)
     ;(async () => {
@@ -245,7 +274,12 @@ export default function ParentPaymentsPage() {
       } catch { if (alive) setTx([]) } finally { if (alive) setTxBusy(false) }
     })()
     return () => { alive = false }
-  }, [detail?.id, tab])
+  }, [detail?.id])
+
+  const detailReceipts = useMemo(
+    () => tx.flatMap((x) => (x.receipt ? [x.receipt] : [])),
+    [tx]
+  )
 
   const paidBy = useMemo(() => {
     const m: Record<string, number> = {}
@@ -565,6 +599,23 @@ export default function ParentPaymentsPage() {
               <span className={"font-semibold tabular-nums " + (due > 0 ? "text-neutral-900" : "text-emerald-700")}>RM {money(due)}</span>
             </div>
 
+            {detailReceipts.length > 0 && (
+              <div className="mt-2 space-y-2">
+                {detailReceipts.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => downloadReceipt(r)}
+                    disabled={!!downloading}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white py-2.5 text-[13px] font-medium text-neutral-900 disabled:opacity-50"
+                  >
+                    {downloading === `r:${r.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                    {downloading === `r:${r.id}` ? t("下载中...") : `${t("下载 Receipt")} · ${r.receiptNumber}`}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {pendingByInvoice[detail.id] ? (
               <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2.5 text-[12px] leading-relaxed text-amber-800">
                 {t("已提交转账凭证，等中心核对。核对通过后这张账单会变已付款。")}
@@ -626,28 +677,15 @@ export default function ParentPaymentsPage() {
                       <div className="flex justify-between gap-3"><span className="text-neutral-400">{t("更新")}</span><span className="text-neutral-700">{dmy(x.updated)}</span></div>
                       <div className="flex justify-between gap-3"><span className="text-neutral-400">{t("状态")}</span><span className="text-emerald-700">{x.status === "completed" ? t("已完成") : x.status}</span></div>
                     </div>
-                    {x.receipt ? (
-                      <div className="mt-3 flex items-center gap-3 rounded-xl border border-neutral-200 p-2.5">
-                        <div className="flex h-[72px] w-[54px] shrink-0 flex-col items-center justify-center rounded-md border border-neutral-200 bg-neutral-50 text-neutral-400">
-                          <Receipt className="h-5 w-5" />
-                          <span className="mt-1 text-[7px] font-semibold tracking-wide">RECEIPT</span>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-[12px] font-medium text-neutral-900">{x.receipt.receiptNumber}</div>
-                          <div className="mt-0.5 text-[11px] text-neutral-400">RM {money(x.receipt.totalAmount)} · {dmy(x.receipt.receipt_date)}</div>
-                          <button
-                            type="button"
-                            onClick={() => downloadReceipt(x.receipt!)}
-                            disabled={!!downloading}
-                            className="mt-1.5 text-[12px] font-medium text-neutral-900 underline underline-offset-2 disabled:opacity-50"
-                          >
-                            {downloading === `r:${x.receipt.id}` ? t("下载中...") : t("下载 Receipt")}
-                          </button>
+                    {x.proofId ? (
+                      <div className="mt-3 flex items-center gap-3">
+                        <ProofImage submissionId={x.proofId} className="h-16 w-12 shrink-0" />
+                        <div className="min-w-0 flex-1 text-[11.5px] text-neutral-400">
+                          {t("转账凭证")}
+                          {x.reference ? <div className="mt-0.5 truncate text-neutral-500">{x.reference}</div> : null}
                         </div>
                       </div>
-                    ) : (
-                      <div className="mt-3 rounded-xl bg-neutral-50 px-3 py-2 text-[11.5px] text-neutral-400">{t("收据还没生成")}</div>
-                    )}
+                    ) : null}
                   </div>
                 ))}
               </div>

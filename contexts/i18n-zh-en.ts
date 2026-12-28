@@ -4516,6 +4516,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "付款日期": "Payment date",
   "交易编号": "Transaction No.",
   "下载 Receipt": "Download Receipt",
+  "转账凭证": "Payment proof",
   "下载 Invoice": "Download Invoice",
   "全部全天参加": "Full day, every day",
   "全部不参加": "Not joining, every day",

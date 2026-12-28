@@ -50,6 +50,15 @@ export async function GET(request: NextRequest) {
     const byPayment = new Map<string, any>()
     for (const r of receipts) if (r.paymentId) byPayment.set(String(r.paymentId), r)
 
+    // 家长上传的转账凭证（parent_payments.payment_id 关联到 payments）
+    const submissionsRes = await pbFetchRaw(
+      `/api/collections/parent_payments/records?perPage=100&filter=${encodeURIComponent(`invoice_id="${pbEsc(invoiceId)}" && status="approved"`)}`,
+      { token }
+    )
+    const submissions: any[] = submissionsRes.ok ? ((await submissionsRes.json())?.items || []) : []
+    const subByPayment = new Map<string, any>()
+    for (const s of submissions) if (s.payment_id) subByPayment.set(String(s.payment_id), s)
+
     const rows = payments
       .map((p) => {
         const r = byPayment.get(String(p.id))
@@ -62,6 +71,8 @@ export async function GET(request: NextRequest) {
           status: p.status || '',
           notes: p.notes || '',
           updated: p.updated || '',
+          reference: subByPayment.get(String(p.id))?.reference || '',
+          proofId: subByPayment.get(String(p.id))?.proof ? String(subByPayment.get(String(p.id)).id) : "",
           receipt: r
             ? {
                 id: r.id,
