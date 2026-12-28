@@ -245,6 +245,27 @@
     ③ 2 门课程标题尾随空格 → 已 trim（`'Form 2 BC '`→`Form 2 BC`、`'STANDARD 3 BC '`→`STANDARD 3 BC`）
 - ✅ 已解决：凭证编号体系、资产负债表简版、26 张发票补账期、票号重复已重编 + 唯一索引
 
+### 🆕 2026-12-28 每周体检新发现（待处理）
+
+**只读全站体检（dev-check + 45 页真浏览器 + Back/筛选 + 智能会计师 + 全量 eslint + 死代码 + 用法扫描）**
+
+- 🟡 **支出重复入账 42 组 RM4,692.93（比上周报的大得多）**
+  - 全库 `deleted != true` 里，同日期 + 同金额 + 同类别 出现 2 条的有 **42 组**：7 月 5 组 RM252.03、8 月 1 组 RM158.70、9 月 6 组 RM533.34、10 月 14 组 RM2,161.28、11 月 16 组 RM1,587.58。每组描述相同、创建时间只差 20~60 秒（如 `FMH Frozen Food` RM112.45 在 07-11 09:01:39 / 09:02:03）。
+  - 全部创建于 12-16 与 12-17（48 + 12 笔）+ 09-22（12 笔）的回填批次；上周只查出 12 月那 4 组并已软删，7~11 月的都还在，支出报表虚高。
+  - 建议：同口径扫一遍其余 41 组（保留先建那条、软删后建那条），并在新增支出时给「同日期同金额已存在」提示。
+- 🟡 **白天 build 更密：本周 38 次停服、约 98 分钟**
+  - 12-21 2 次、12-22 10 次、12-23 7 次、12-24 5 次、12-26 6 次、12-27 4 次、12-28 4 次；每次 3001 停 2~4 分钟（少数 40~90 秒）。上周 10 次 / 25 分钟。
+  - 09:08 前 3001 仍 inactive（另一会话在改 `PaymentManagement.tsx` 并 build）。
+- 🟡 **工作区又挂未提交改动 + `.next.bak/` 残留**
+  - `app/components/finance/PaymentManagement.tsx`（125 行改动）、`contexts/i18n-zh-en.ts`（+1）正在改、未提交；`git status` 外带未跟踪 `.next.bak/` 1.1 GB。
+- 🟡 **孤儿组件换代（还是 5 个）**
+  - 已清：`components/ui/toggle.tsx`、`components/teacher/TodayPanel.tsx`、`components/teacher/TeacherQuickActions.tsx`、`ui/tooltip.tsx`。
+  - 新：`app/tv-board/components/DataErrorBoundary.tsx`、`app/tv-board/components/LoadingIndicator.tsx`、`app/tv-board/hooks/useSmartAPI.ts`、`components/settings/account-settings.tsx`；沿用 `hooks/use-toast.ts`。全库 import 0。
+- 🟡 **老师请假 2 条 pending 仍在**：12-14 12:59「旅游」（01-18~01-22）、12-16「处理家里事情」（12-18 已过）；后台 `/teacher-attendance-reports` 能批但没人动。
+- 🟡 **零数据集合（沿用）**：`daily_logs` 0（连续三周）、`bank_transactions` / `bank_statements` / `homework_submissions` / `inventory_transactions` / `parent_payments` / `messages` / `suggestions` / `monthly_closings` / `debt_payments` / `reward_redemptions` / `student_achievements` / `activity_registrations` / `teacher_performance_evaluation` / `system_flags` 均 0 条。
+- ℹ️ **账务**：开票 332,997.00（+56,651）/ 实收 272,277.25 / 未收 12,862.50 → **60,719.75**（114 张）—— 12-25/26 提前开出 2027-01 账单 94 张 RM56,809.75，未到期；12 月发票 125 张只 10 张 issued + 1 部分；收付不一致 14 → 13 张；支出 253 → 292；凭证 290/292；12 月薪资未生成；73 单薪资无 `centerId`；银行流水 0、无现金账户。
+- 🟢 **其余全绿**：45 页 0 控制台错 / 0 失败请求 / 0 卡「加载中」/ 0 横向溢出；全量 eslint 0 error；Back 唯一报警仍 `/finance/expenses` about:blank（点到凭证图片的假阳性）。
+
 ### 🆕 2026-12-21 每周体检新发现（待处理）
 
 **只读全站体检（dev-check + 45 页真浏览器 + Back/筛选 + 智能会计师 + 全量 eslint + 死代码 + 用法扫描）**
