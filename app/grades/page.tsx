@@ -167,7 +167,7 @@ export default function GradesManagementPage() {
     for (const g of allGrades) {
       if (!map[g.subject]) map[g.subject] = { scores: [], dist: { A: 0, B: 0, C: 0, D: 0, F: 0 } }
       map[g.subject].scores.push(g.score!)
-      map[g.subject].dist[g.grade_letter] = (map[g.subject].dist[g.grade_letter] || 0) + 1
+      map[g.subject].dist[scoreToGrade(g.score)] = (map[g.subject].dist[scoreToGrade(g.score)] || 0) + 1
     }
     return Object.entries(map).map(([subj, d]) => ({
       subject: subj, avg: Math.round(d.scores.reduce((a, b) => a + b, 0) / d.scores.length * 10) / 10,
@@ -181,7 +181,7 @@ export default function GradesManagementPage() {
       if (g.term !== reportTerm) continue
       if (g.score == null) continue
       if (!map[g.studentId]) map[g.studentId] = {}
-      map[g.studentId][g.subject] = { score: g.score!, letter: g.grade_letter }
+      map[g.studentId][g.subject] = { score: g.score!, letter: scoreToGrade(g.score) }
     }
     return map
   }, [reportGrades, reportTerm])
@@ -193,12 +193,12 @@ export default function GradesManagementPage() {
       if (g.term !== "midterm" && g.term !== "final") continue
       if (!map[g.studentId]) map[g.studentId] = {}
       if (!map[g.studentId][g.subject]) map[g.studentId][g.subject] = {}
-      map[g.studentId][g.subject][g.term] = { score: g.score, letter: g.grade_letter }
+      map[g.studentId][g.subject][g.term] = { score: g.score, letter: scoreToGrade(g.score) }
     }
     return map
   }, [compareGrades])
 
-  const subjectLetter = (d?: { score: number; letter: string }) => d ? (d.letter || scoreToGrade(d.score)) : ""
+  const subjectLetter = (d?: { score: number; letter: string }) => d ? scoreToGrade(d.score) : ""
   const subjectDiff = (d?: { midterm?: { score: number; letter: string }; final?: { score: number; letter: string } }) =>
     d ? gradeLetterDiff(subjectLetter(d.midterm), subjectLetter(d.final)) : null
   const studentTotalDiff = (sid: string, subjects: string[]) => {
@@ -310,7 +310,7 @@ export default function GradesManagementPage() {
                     <TableCell className="font-medium">{g.expand?.studentId?.name || studentMap.infoMap[g.studentId]?.name || g.studentId}</TableCell>
                     <TableCell className="text-xs text-slate-500">{g.expand?.studentId?.grade || studentMap.infoMap[g.studentId]?.grade || "-"}</TableCell>
                     <TableCell>{isEditing ? <Input type="number" min={0} max={100} value={editScore} onChange={e => setEditScore(e.target.value)} className="w-16 h-8 text-sm" /> : <span className={g.score && g.score >= 80 ? "text-emerald-600 font-bold" : g.score && g.score < 50 ? "text-red-600" : ""}>{g.score ?? "-"}</span>}</TableCell>
-                    <TableCell>{g.grade_letter && <Badge className={gradeBadgeCls(g.grade_letter)}>{g.grade_letter}</Badge>}</TableCell>
+                    <TableCell>{g.score != null && <Badge className={gradeBadgeCls(scoreToGrade(g.score))}>{scoreToGrade(g.score)}</Badge>}</TableCell>
                     <TableCell>{isEditing ? <Input value={editComment} onChange={e => setEditComment(e.target.value)} className="h-8 text-sm" placeholder={t("评语...")} /> : <span className="text-xs text-slate-400 truncate max-w-[120px] block">{g.teacher_comment || "-"}</span>}</TableCell>
                     <TableCell>{isEditing ? <div className="flex gap-1"><Button size="sm" onClick={() => handleSave(g)}><Save className="h-3 w-3 mr-1" />{t('report.save')}</Button><Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>{t('report.cancel')}</Button></div> : <Button size="sm" variant="outline" onClick={() => { setEditingId(g.id); setEditScore(String(g.score ?? "")); setEditComment(g.teacher_comment || "") }}>{t("编辑")}</Button>}</TableCell>
                   </TableRow>

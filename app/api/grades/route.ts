@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { requirePermission } from '@/lib/role-perms'
 import { getPocketBase, authenticateAdmin } from '@/lib/pocketbase'
+import { scoreToGrade } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -70,9 +71,10 @@ export async function POST(request: NextRequest) {
       })
       if (existing.items.length > 0) {
         // Update existing
+        const nextScore = score ?? null
         const record = await pb.collection('grades').update(existing.items[0].id, {
-          score: score ?? null,
-          grade_letter: grade_letter ?? '',
+          score: nextScore,
+          grade_letter: nextScore != null ? scoreToGrade(Number(nextScore)) : (grade_letter ?? existing.items[0].grade_letter ?? ''),
           teacher_comment: teacher_comment ?? '',
           teacherId: teacherId ?? '',
         })
@@ -81,14 +83,9 @@ export async function POST(request: NextRequest) {
     } catch { /* not found, create new */ }
 
     // Auto-calculate grade letter if not provided
-    let finalGradeLetter = grade_letter
-    if (!finalGradeLetter && score !== null && score !== undefined) {
-      if (score >= 80) finalGradeLetter = 'A'
-      else if (score >= 70) finalGradeLetter = 'B'
-      else if (score >= 60) finalGradeLetter = 'C'
-      else if (score >= 50) finalGradeLetter = 'D'
-      else finalGradeLetter = 'F'
-    }
+    const finalGradeLetter = score !== null && score !== undefined
+      ? scoreToGrade(Number(score))
+      : (grade_letter ?? '')
 
     const record = await pb.collection('grades').create({
       studentId,
