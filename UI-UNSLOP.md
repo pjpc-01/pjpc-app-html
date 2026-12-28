@@ -109,7 +109,7 @@
   - 收据下载移到明细页签：付款后才出现「下载 Receipt · RCP 号」
   - 新增家长收据 PDF 路由 `/api/parent/receipt/pdf`，与后台收据共用 `lib/receipt-pdf.ts`
   - 新增 `/api/parent/invoice/transactions` 返回付款 + 收据 + 凭证；家长只能看自己孩子
-  - commit `pending`
+  - commit `9a4c854e`
 - [ ] 家长成绩 `/parent/grades`
 - [ ] 家长课表 `/parent/timetable`
 - [ ] 家长日历 `/parent/calendar`
