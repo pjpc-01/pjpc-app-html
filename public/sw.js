@@ -12,7 +12,7 @@
  * 现在改成 stale-while-revalidate：先用缓存立刻显示，同时后台拉新版写回缓存，
  * 下次打开就是新的。真要大改（换整套图）就 bump CACHE 版本号强制清。
  */
-const CACHE = 'pjpc-shell-v2'
+const CACHE = 'pjpc-shell-v3'
 const OFFLINE = '/offline.html'
 
 self.addEventListener('install', (event) => {
@@ -68,3 +68,46 @@ self.addEventListener('fetch', (event) => {
     )
   }
 })
+
+// 2026-12-28：Web Push（iOS 16.4+ 主屏幕 PWA / 其他浏览器）
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    try { data = { body: event.data ? event.data.text() : '' } } catch { data = {} }
+  }
+  const title = data.title || 'PJPC'
+  const options = {
+    body: data.body || '',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    data: { link: data.link || '/' },
+    tag: data.kind || 'pjpc-notification',
+  }
+  event.waitUntil((async () => {
+    try {
+      if (self.navigator && typeof self.navigator.setAppBadge === 'function') {
+        await self.navigator.setAppBadge(Number(data.badge || 1))
+      }
+    } catch { /* 部分浏览器不支持 badging */ }
+    try { await self.registration.showNotification(title, options) } catch { /* ignore */ }
+  })())
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const link = (event.notification.data && event.notification.data.link) || '/'
+  const url = link.startsWith('http') ? link : `https://pjpcapp.com${link.startsWith('/') ? '' : '/'}${link}`
+  event.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const c of list) {
+      try {
+        if ('focus' in c) await c.focus()
+        if ('navigate' in c) { await c.navigate(url); return }
+      } catch { /* next */ }
+    }
+    await self.clients.openWindow(url)
+  })())
+})
+
