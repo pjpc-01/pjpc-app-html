@@ -607,10 +607,10 @@ export default function ParentPaymentsPage() {
                     type="button"
                     onClick={() => downloadReceipt(r)}
                     disabled={!!downloading}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white py-2.5 text-[13px] font-medium text-neutral-900 disabled:opacity-50"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-neutral-900 py-2.5 text-[13px] font-medium text-white disabled:opacity-60"
                   >
                     {downloading === `r:${r.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                    {downloading === `r:${r.id}` ? t("下载中...") : `${t("下载 Receipt")} · ${r.receiptNumber}`}
+                    {downloading === `r:${r.id}` ? t("下载中...") : t("下载 Receipt")}
                   </button>
                 ))}
               </div>
