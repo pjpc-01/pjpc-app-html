@@ -60,7 +60,7 @@ import type { Payment } from "@/hooks/usePayments"
 import { toast } from "sonner"
 import {
   useReceiptTools, ReceiptActions, ReceiptDetailDialog,
-  ReceiptStatsCards, ReceiptSettingsDialog, ReceiptBinDialog,
+  ReceiptSettingsDialog, ReceiptBinDialog,
 } from "@/app/components/finance/shared/useReceiptTools"
 
 const formatDate = (dateStr: string) => {
@@ -369,7 +369,7 @@ export default function PaymentManagement() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
-        return <Badge className="bg-green-500 hover:bg-green-600">{t('assignment.completed')}</Badge>
+        return <span className="text-xs text-slate-600">{t('assignment.completed')}</span>
       case 'pending':
         return <Badge className="bg-yellow-500 hover:bg-yellow-600">{t('common.pending')}</Badge>
       case 'failed':
@@ -393,15 +393,7 @@ export default function PaymentManagement() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-end">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <CreditCard className="h-6 w-6 text-blue-500" />
-            {t("付款和收据")}
-          </h2>
-          <p className="text-slate-500">{t("处理学生缴费，自动生成收据并更新发票状态")}</p>
-        </div>
-
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Center tabs（参照积分榜：全部/PU1中学/BATU14小学） */}
         <div className="flex items-center gap-2 flex-wrap">
           <Button size="sm" variant={centerTab === "all" ? "default" : "outline"} onClick={() => setCenterTab("all")} className="h-8">
@@ -575,50 +567,49 @@ export default function PaymentManagement() {
           </Button>
         </div>
       </div>
-      <ReceiptStatsCards stats={receiptStats} />
-
-      {/* Stats Cards —— 只算当前月份 + 当前中心/搜索 */}
-      <div className="flex items-center justify-end gap-2 -mb-2">
-        <span className="text-sm text-slate-500">{t("月份")}</span>
-        <Select value={payMonth} onValueChange={setPayMonth}>
-          <SelectTrigger className="h-8 w-32"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("全部月份")}</SelectItem>
-            {paymentMonths.map(ym => <SelectItem key={ym} value={ym}>{ym}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-slate-500">{t("收款总额")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              RM {totalCollected.toLocaleString()}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-slate-500">{t("总退款金额")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-500">
-              RM {totalRefundedAmount.toLocaleString()}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-slate-500">{t("净收入")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-600">
-              RM {(totalCollected - totalRefundedAmount).toLocaleString()}
-            </div>
-          </CardContent>
-        </Card>
+      <div className="rounded-xl bg-white p-3 ring-1 ring-slate-200/70">
+        <div className="mb-3 flex items-center justify-end gap-2">
+          <span className="text-[11px] text-slate-500">{t("月份")}</span>
+          <Select value={payMonth} onValueChange={setPayMonth}>
+            <SelectTrigger className="h-8 w-32"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("全部月份")}</SelectItem>
+              {paymentMonths.map(ym => <SelectItem key={ym} value={ym}>{ym}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+          <div>
+            <div className="text-[11px] text-slate-500">{t("总收据数")}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">{receiptStats.total}</div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t("已开具")}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">{receiptStats.issued}</div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t("待处理")}</div>
+            <div className={`text-lg font-semibold tabular-nums ${receiptStats.draft > 0 ? 'text-amber-600' : 'text-slate-900'}`}>{receiptStats.draft}</div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t("收据总额")}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">RM {receiptStats.totalAmount.toLocaleString()}</div>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-100 pt-3 md:grid-cols-3">
+          <div>
+            <div className="text-[11px] text-slate-500">{t("收款总额")}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">RM {totalCollected.toLocaleString()}</div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t("总退款金额")}</div>
+            <div className={`text-lg font-semibold tabular-nums ${totalRefundedAmount > 0 ? 'text-red-600' : 'text-slate-900'}`}>RM {totalRefundedAmount.toLocaleString()}</div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t("净收入")}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">RM {(totalCollected - totalRefundedAmount).toLocaleString()}</div>
+          </div>
+        </div>
       </div>
 
       <Card>
@@ -670,15 +661,15 @@ export default function PaymentManagement() {
                       aria-label={t('teacher.select_all')}
                     />
                   </TableHead>
-                  <TableHead>{t('finance.date')}</TableHead>
-                  <TableHead>{t('common.student')}</TableHead>
-                  <TableHead>{t('finance.invoice_no')}</TableHead>
+                  <TableHead className="whitespace-nowrap">{t('finance.date')}</TableHead>
+                  <TableHead className="whitespace-nowrap">{t('common.student')}</TableHead>
+                  <TableHead className="whitespace-nowrap">{t('finance.invoice_no')}</TableHead>
                   <TableHead>{t("凭证号")}</TableHead>
                   <TableHead className="text-center">{t("收据")}</TableHead>
                   <TableHead>{t("支付方式")}</TableHead>
                   <TableHead className="text-right">{t("实付金额")}</TableHead>
-                  <TableHead className="text-center">{t('teacher.status')}</TableHead>
-                  <TableHead className="text-center">{t('teacher.actions')}</TableHead>
+                  <TableHead className="whitespace-nowrap text-center">{t('teacher.status')}</TableHead>
+                  <TableHead className="whitespace-nowrap text-center">{t('teacher.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -694,23 +685,23 @@ export default function PaymentManagement() {
                           aria-label={`选择付款记录 ${inv?.studentName || ''}`}
                         />
                       </TableCell>
-                      <TableCell className="text-slate-600">{formatDate(payment.date)}</TableCell>
-                      <TableCell className="font-medium">{inv?.studentName || "未知学生"}</TableCell>
-                      <TableCell className="text-slate-500 font-mono text-xs">{inv?.invoiceNumber || "N/A"}</TableCell>
-                      <TableCell className="text-slate-500 font-mono text-xs">{(payment as any).voucher_no || "—"}</TableCell>
+                      <TableCell className="whitespace-nowrap text-slate-600">{formatDate(payment.date)}</TableCell>
+                      <TableCell className="max-w-[220px] truncate font-medium" title={inv?.studentName || "未知学生"}>{inv?.studentName || "未知学生"}</TableCell>
+                      <TableCell className="whitespace-nowrap text-slate-500 font-mono text-xs">{inv?.invoiceNumber || "N/A"}</TableCell>
+                      <TableCell className="whitespace-nowrap text-slate-500 font-mono text-xs">{(payment as any).voucher_no || "—"}</TableCell>
                       <TableCell className="text-center">
                         <ReceiptActions receipt={receiptByPayment.get(payment.id)} tools={receiptTools} />
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="font-normal">{payment.method}</Badge>
+                        <span className="whitespace-nowrap text-xs text-slate-500">{payment.method}</span>
                       </TableCell>
-                      <TableCell className="text-right font-bold text-blue-600">
+                      <TableCell className="whitespace-nowrap text-right font-semibold text-slate-900 tabular-nums">
                         RM {payment.amount.toLocaleString()}
                         {partial && payment.status === 'completed' && (
                           <span className="text-xs text-amber-500 ml-1 font-normal">{t("(部分)")}</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell className="whitespace-nowrap text-center">
                         {getStatusBadge(payment.status)}
                       </TableCell>
                       <TableCell className="text-center">

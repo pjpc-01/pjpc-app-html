@@ -62,8 +62,13 @@
   - 修掉返回列表时残留的反引号；表头与日期列 nowrap，学生名截断加 title
   - 实测高度：桌面 `2,615px → 1,811px`，手机 `3,985px → 3,342px`
   - commit `a11a0aab`
-- [ ] 收据 `/finance/receipts`
-- [ ] 付款 `/finance/payments`
+- [x] **付款 / 收据** `/finance/payments`（`/finance/receipts` 重定向到此页）
+  - 去掉 PageLayout 下方重复的「付款和收据 / 处理学生缴费，自动生成收据并更新发票状态」标题
+  - 4 张收据卡 + 3 张金额卡 → 一张紧凑汇总面板；年份表头改成 2 行（收据 4 项 / 收款 3 项）
+  - 「已完成」状态改普通文字，只留待处理/失败/退款 badge；支付方式 badge 改普通文字
+  - 表头、日期、发票号、凭证号、收据号、支付方式、金额 nowrap；学生名截断加 title
+  - 实测高度：桌面 `2,169px → 1,707px`，手机 `2,759px → 1,940px`
+  - commit `f3756897`
 - [ ] 家长付款 `/finance/parent-payments`
 - [ ] 薪资 `/finance/payroll`
 - [ ] 债务 `/finance/debts`

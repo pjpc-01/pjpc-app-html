@@ -188,7 +188,7 @@ export function ReceiptActions({ receipt, tools }: { receipt: any; tools: Receip
   if (!receipt) return <span className="text-xs text-slate-300">{t("未生成")}</span>
   return (
     <div className="flex items-center justify-center">
-      <span className="font-mono text-[11px] text-slate-500 mr-1">{receipt.receiptNumber}</span>
+      <span className="whitespace-nowrap font-mono text-[11px] text-slate-500 mr-1">{receipt.receiptNumber}</span>
       <RowActions
         primary={{
           label: t("查看"), icon: Eye,

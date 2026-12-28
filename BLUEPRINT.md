@@ -1,7 +1,13 @@
 # PJPC 安亲班管理系统 — 战略蓝图
 
-> 最后更新：2026-12-22（功能回填：夜间模式、学习计划中英/取消/详情页、手机签到圆灯改版、Time Off 按小时；上次体检 2026-12-21）
+> 最后更新：2026-12-28（每周体检；上次功能更新 2026-12-22）
 > 一句话：**一所安亲班的完整操作系统** — 从学生入学到毕业、从收费到出粮、从打卡到家长通知，全流程覆盖
+
+> 🆕 **2026-12-28 每周体检（只读，全站）**：45 页 0 控制台错 · 0 失败请求 · 0 stuckLoading · 0 横向溢出；全量 eslint 0 error。巡检途中 09:06 另一会话正在改 `PaymentManagement.tsx` 并跑 build，3001 停了约 9 分钟（09:06:50 inactive）。
+> 本周新发现 4 类：① **支出历史重复入账面比上周大得多** —— 全库同日期 / 同金额 / 同类别 **42 组、多记 RM4,692.93**（7 月 5 / 8 月 1 / 9 月 6 / 10 月 14 / 11 月 16 组），都是 12-16 / 12-17 回填时同批写两次（间隔 20~60 秒、描述相同），上周只查出 12 月那 4 组（已软删）② **白天 build 更密**：12-21~12-28 营业时段停服 **38 次、约 98 分钟**（12-22 十次、12-23 七次、12-26 六次、12-24 五次），上周 10 次 / 25 分钟 ③ 工作区又挂未提交：`app/components/finance/PaymentManagement.tsx`（125 行）、`contexts/i18n-zh-en.ts`，另有 1.1G `.next.bak/` 残留 ④ 孤儿组件换代：toggle / TodayPanel / TeacherQuickActions / tooltip 已清，新 4 个 `app/tv-board/components/DataErrorBoundary.tsx`、`app/tv-board/components/LoadingIndicator.tsx`、`app/tv-board/hooks/useSmartAPI.ts`、`components/settings/account-settings.tsx`，加老 `hooks/use-toast.ts`。
+> 账务：开票 332,997.00 / 实收 272,277.25 / **未收 60,719.75**（114 张）—— 多为 12-25/26 提前开出的 2027-01 账单 94 张 RM56,809.75，未到期，不是欠款恶化；收付不一致 14 → 13 张；支出 253 → 292 笔、凭证 290/292；12 月薪资未生成（月中，正常）；银行流水 0、无现金账户、73 单薪资无 `centerId` 沿用。
+> 未动项：老师请假 2 条 pending（12-14 旅游 / 12-16 处理家里事情）；`daily_logs` 仍 0 条（连续三周）；`bank_transactions` / `homework_submissions` / `inventory_transactions` / `bank_statements` / `messages` / `monthly_closings` / `suggestions` / `system_flags` 等仍 0 条。
+> 明细见 `PRIORITY.md`「🆕 2026-12-28 每周体检新发现（待处理）」。
 
 > 🆕 **2026-12-21 每周体检（只读，全站）**：45 页 0 控制台错 · 0 失败请求 · 0 卡「加载中」 · 0 横向溢出；全量 eslint 0 error；3001+8090 正常。
 > 本周新发现 4 类：① **支出回填 3 组重复入账 RM2,215.50** —— `Loan` RM1,080（10-30）、`Little House (21/9-25/9)` RM520.50（09-25）、`Car maintenance` RM615（11-28）各多记一笔，同日期同金额、隔 10~40 秒两次保存（EXP-202612-043/044、060/061、137/138），本周共回填 135 笔支出（118 → 253）② **营业时间 build 又变密**：12-17 七次 + 12-20 三次 = 10 次白天重启，每次 3001 停约 3 分钟（累计约 25 分钟），上周 4 次 ③ **未提交改动被 build 上线**：teacher-leave 的 Time Off（按小时）+ `teacher_id ~` 修复、`lib/plan-templates.ts` +226 行（跑酷/卡牌/羽球/罗杰斯模板）、migration `1797463453_updated_teacher_leave_record.js` 未提交，12-20 10:19 BUILD 已含 ④ **2 条老师请假（12-14、12-16）提交后一直 pending 没批**。
