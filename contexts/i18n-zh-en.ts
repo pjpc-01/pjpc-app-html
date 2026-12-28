@@ -3168,6 +3168,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "总人数": "Total",
   "已发出": "Issued",
   "总收据数": "Total Receipts",
+  "收据总额": "Receipt total",
   "总金额": "Total Amount",
   "PJPC 损益报表": "PJPC Profit & Loss",
   "学费收入": "Tuition Income",
