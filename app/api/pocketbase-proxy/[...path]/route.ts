@@ -340,6 +340,7 @@ async function proxyRequest(method: string, request: NextRequest) {
   const headers: Record<string, string> = {}
   let auditActor: { id: string; name: string; role: string } | null = null
   let body: any // string | ArrayBuffer（multipart 上传要用 arrayBuffer）
+  let loginIdentity = ""
 
   if (!isAuthEndpoint(pbPath)) {
     // ★ 图片文件（<img> 标签不会带 Authorization）放行，其余必须登录
@@ -620,7 +621,22 @@ async function proxyRequest(method: string, request: NextRequest) {
   }
 
   const targetUrl = `${POCKETBASE_URL}${targetPath}${targetSearch}`
+  const isUserLogin = method === 'POST' && /^\/api\/collections\/users\/auth-with-password\/?$/.test(pbPath)
+  if (isUserLogin && typeof body === 'string' && body) {
+    try { loginIdentity = String(JSON.parse(body)?.identity || '') } catch { /* ignore */ }
+  }
   const response = await fetch(targetUrl, { method, headers, body })
+
+  if (isUserLogin) {
+    try {
+      const d = await response.clone().json().catch(() => null)
+      if (response.ok && d?.record?.id) {
+        await recordLogin({ record: d.record, success: true, request })
+      } else {
+        await recordLogin({ identity: loginIdentity, success: false, note: d?.message || `HTTP ${response.status}`, request })
+      }
+    } catch { /* 登录日志失败不影响登录 */ }
+  }
 
   // ★ 统一审计：PB 0.39.6 的 hooks 拿不到请求头，记不到「谁改的」→ 在代理这层补记
   if ((method === 'POST' || method === 'PATCH' || method === 'DELETE') && response.ok) {
@@ -671,6 +687,46 @@ async function proxyRequest(method: string, request: NextRequest) {
     status: response.status,
     headers: { 'Content-Type': 'application/json' }
   })
+}
+
+
+async function recordLogin(opts: {
+  record?: any
+  identity?: string
+  success: boolean
+  note?: string
+  request: NextRequest
+}) {
+  try {
+    const tok = await getAdminTokenOrNull()
+    if (!tok) return
+    const r = opts.record || {}
+    const ip = String(opts.request.headers.get('x-forwarded-for') || opts.request.headers.get('x-real-ip') || '')
+      .split(',')[0].trim().slice(0, 60)
+    const ua = String(opts.request.headers.get('user-agent') || '').slice(0, 300)
+    const identity = String(opts.identity || '')
+    await fetch(`${POCKETBASE_URL}/api/collections/login_logs/records`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+      body: JSON.stringify({
+        user_id: String(r.id || ''),
+        user_name: String(r.name || r.username || ''),
+        email: String(r.email || (identity.includes('@') ? identity : '')),
+        role: String(r.role || ''),
+        success: opts.success,
+        ip_address: ip,
+        user_agent: ua,
+        note: String(opts.note || '').slice(0, 300),
+      }),
+    })
+    if (opts.success && r.id) {
+      await fetch(`${POCKETBASE_URL}/api/collections/users/records/${encodeURIComponent(r.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+        body: JSON.stringify({ last_login: new Date().toISOString() }),
+      })
+    }
+  } catch { /* 登录日志失败不影响登录 */ }
 }
 
 export async function GET(req: NextRequest)    { return proxyRequest('GET', req) }

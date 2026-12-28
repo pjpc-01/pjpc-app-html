@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Loader2, Trash2, ArrowLeft, Users, ShieldOff, Shield,
-  MailX, UserPlus, Search,
+  MailX, UserPlus, Search, History,
 } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import PermissionEditor from "@/components/admin/PermissionEditor"
@@ -38,6 +38,10 @@ export default function UserManagementPage() {
   const [q, setQ] = useState("")
   const [roleFilter, setRoleFilter] = useState("all")
   const [visibleCount, setVisibleCount] = useState(50)
+  const [tab, setTab] = useState("users")
+  const [loginLogs, setLoginLogs] = useState<any[]>([])
+  const [loginLogsLoading, setLoginLogsLoading] = useState(false)
+  const [loginSearch, setLoginSearch] = useState("")
 
   const isAdmin = userProfile?.role === "admin"
 
@@ -72,13 +76,26 @@ export default function UserManagementPage() {
     } catch {}
   }
 
+  const fetchLoginLogs = async () => {
+    setLoginLogsLoading(true)
+    try {
+      const res = await fetch("/api/login-logs?limit=300", { cache: "no-store" })
+      const d = await res.json()
+      setLoginLogs(Array.isArray(d?.logs) ? d.logs : [])
+    } catch { setLoginLogs([]) } finally { setLoginLogsLoading(false) }
+  }
+
   useEffect(() => {
     if (isAdmin) { fetchUsers(); fetchRoles(); fetchProfiles() }
   }, [isAdmin])
 
+  useEffect(() => {
+    if (isAdmin && tab === "login") fetchLoginLogs()
+  }, [isAdmin, tab])
+
   useEffect(() => { setVisibleCount(50) }, [q, roleFilter])
 
-  const handleTabChange = (tab: string) => { if (tab === "users") fetchRoles() }
+  const handleTabChange = (next: string) => { setTab(next); if (next === "users") fetchRoles(); if (next === "login" && !loginLogs.length) fetchLoginLogs() }
 
   const changeRole = async (userId: string, newRole: string) => {
     setUpdating(userId)
@@ -245,10 +262,11 @@ export default function UserManagementPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="users" onValueChange={handleTabChange}>
-        <TabsList className="grid grid-cols-2 w-full max-w-md">
+      <Tabs value={tab} onValueChange={handleTabChange}>
+        <TabsList className="grid grid-cols-3 w-full max-w-lg">
           <TabsTrigger value="users" className="flex items-center gap-2"><Users className="h-4 w-4" />{t("用户列表")}</TabsTrigger>
           <TabsTrigger value="permissions" className="flex items-center gap-2"><Shield className="h-4 w-4" />{t("角色权限")}</TabsTrigger>
+          <TabsTrigger value="login" className="flex items-center gap-2"><History className="h-4 w-4" />{t("登录记录")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="users" className="space-y-4 mt-4">
@@ -309,6 +327,7 @@ export default function UserManagementPage() {
                         <TableHead>{t("绑定档案")}</TableHead>
                         <TableHead>{t('user.verify')}</TableHead>
                         <TableHead>{t('admin.registration_time')}</TableHead>
+                        <TableHead>{t("最后登录")}</TableHead>
                         <TableHead className="text-right">{t('teacher.actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -361,6 +380,9 @@ export default function UserManagementPage() {
                           <TableCell className="text-sm text-muted-foreground">
                             {new Date(user.created).toLocaleDateString("zh-CN")}
                           </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {user.last_login ? new Date(user.last_login).toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—"}
+                          </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1">
                               {updating === user.id && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
@@ -395,6 +417,64 @@ export default function UserManagementPage() {
 
         <TabsContent value="permissions" className="mt-4">
           <PermissionEditor />
+        </TabsContent>
+
+        <TabsContent value="login" className="mt-4 space-y-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <History className="h-4 w-4" />{t("登录记录")}
+                {!loginLogsLoading && <span className="text-sm font-normal text-muted-foreground">({loginLogs.length})</span>}
+              </CardTitle>
+              <div className="relative mt-3">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input value={loginSearch} onChange={(e) => setLoginSearch(e.target.value)} placeholder={t("搜索姓名或邮箱")} className="pl-8" />
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {loginLogsLoading ? (
+                <div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin" /></div>
+              ) : (() => {
+                const lq = loginSearch.trim().toLowerCase()
+                const rows = loginLogs.filter((l) => !lq || [l.user_name, l.email, l.role].some((v) => String(v || "").toLowerCase().includes(lq)))
+                if (!rows.length) return <div className="text-center py-12 text-muted-foreground">{t("暂无登录记录")}</div>
+                return (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{t("时间")}</TableHead>
+                          <TableHead>{t("student.name")}</TableHead>
+                          <TableHead>{t("账号")}</TableHead>
+                          <TableHead>{t("admin.role")}</TableHead>
+                          <TableHead>{t("结果")}</TableHead>
+                          <TableHead>{t("设备")}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {rows.map((l) => (
+                          <TableRow key={l.id}>
+                            <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                              {new Date(l.created).toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}
+                            </TableCell>
+                            <TableCell className="text-sm">{l.user_name || "—"}</TableCell>
+                            <TableCell className="text-xs text-muted-foreground">{l.email || "—"}</TableCell>
+                            <TableCell className="text-xs">{roleLabel(l.role) || "—"}</TableCell>
+                            <TableCell className="text-xs">
+                              {l.success ? <span className="text-emerald-700">{t("登录成功")}</span> : <span className="text-rose-700">{t("登录失败")}{l.note ? ` · ${l.note}` : ""}</span>}
+                            </TableCell>
+                            <TableCell className="max-w-[260px] truncate text-xs text-muted-foreground" title={`${l.ip_address || ""} ${l.user_agent || ""}`}>
+                              {l.ip_address || "—"}{l.user_agent ? ` · ${l.user_agent}` : ""}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )
+              })()}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 
