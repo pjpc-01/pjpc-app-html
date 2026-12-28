@@ -37,6 +37,18 @@ type Inv = {
 
 type Pay = { id: string; invoiceId?: string; amount?: number; date?: string; voucher_no?: string }
 
+type Tx = {
+  id: string
+  date: string
+  amount: number
+  method: string
+  voucher_no: string
+  status: string
+  notes: string
+  updated: string
+  receipt: { id: string; receiptNumber: string; totalAmount: number; receipt_date: string; status: string } | null
+}
+
 /** 门户里的下载必须带 Authorization：<a href> 不会带 token，点下去只会拿到「请先登录」 */
 function authToken(): string {
   try {
@@ -76,13 +88,15 @@ export default function ParentPaymentsPage() {
   const [detail, setDetail] = useState<Inv | null>(null)
   const [tab, setTab] = useState<"details" | "transactions">("details")
   const [downloading, setDownloading] = useState("")
+  const [tx, setTx] = useState<Tx[]>([])
+  const [txBusy, setTxBusy] = useState(false)
 
   /** 账单 PDF：必须 fetch + blob，<a href> 点下去只会显示「请先登录」 */
   const downloadInvoice = async (inv: Inv) => {
-    setDownloading(inv.id)
+    setDownloading(`i:${inv.id}`)
     try {
       const res = await fetch(`/api/parent/invoice/pdf?id=${encodeURIComponent(inv.id)}`, {
-        headers: { Authorization: authToken() },
+        headers: { Authorization: "Bearer " + authToken() },
         cache: "no-store",
       })
       if (!res.ok) {
@@ -94,6 +108,32 @@ export default function ParentPaymentsPage() {
       const a = document.createElement("a")
       a.href = url
       a.download = `${inv.invoiceNumber || "Invoice"}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 4000)
+    } catch (e: any) {
+      toast.error(String(e?.message || e))
+    } finally {
+      setDownloading("")
+    }
+  }
+  const downloadReceipt = async (receipt: NonNullable<Tx["receipt"]>) => {
+    setDownloading(`r:${receipt.id}`)
+    try {
+      const res = await fetch(`/api/parent/receipt/pdf?id=${encodeURIComponent(receipt.id)}`, {
+        headers: { Authorization: "Bearer " + authToken() },
+        cache: "no-store",
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d?.error || `下载失败（${res.status}）`)
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `${receipt.receiptNumber || "Receipt"}.pdf`
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -192,6 +232,20 @@ export default function ParentPaymentsPage() {
     })()
     return () => { alive = false }
   }, [detail])
+
+  useEffect(() => {
+    if (!detail || tab !== "transactions") return
+    let alive = true
+    setTxBusy(true)
+    ;(async () => {
+      try {
+        const r = await fetch(`/api/parent/invoice/transactions?id=${encodeURIComponent(detail.id)}`, { cache: "no-store" })
+        const d = await r.json()
+        if (alive && d?.success) setTx(Array.isArray(d.rows) ? d.rows : [])
+      } catch { if (alive) setTx([]) } finally { if (alive) setTxBusy(false) }
+    })()
+    return () => { alive = false }
+  }, [detail?.id, tab])
 
   const paidBy = useMemo(() => {
     const m: Record<string, number> = {}
@@ -454,26 +508,25 @@ export default function ParentPaymentsPage() {
           ))}
         </div>
 
-        <div className="mb-3 mt-3 flex gap-2">
-          <button
-            type="button"
-            onClick={() => downloadInvoice(detail)}
-            disabled={!!downloading}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-neutral-900 py-2.5 text-[13px] font-medium text-white disabled:opacity-60"
-          >
-            {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            {downloading ? t("下载中...") : t("下载 PDF")}
-          </button>
-          <a
-            href={`/parent/messages?invoice=${encodeURIComponent(detail.invoiceNumber)}`}
-            className="flex flex-1 items-center justify-center rounded-xl border border-orange-200 py-2.5 text-[13px] font-medium text-orange-700"
-          >
-            {t("发送消息")}
-          </a>
-        </div>
-
         {tab === "details" ? (
           <>
+            <div className="mb-3 mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => downloadInvoice(detail)}
+                disabled={!!downloading}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-neutral-900 py-2.5 text-[13px] font-medium text-white disabled:opacity-60"
+              >
+                {downloading === `i:${detail.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                {downloading === `i:${detail.id}` ? t("下载中...") : t("下载 Invoice")}
+              </button>
+              <a
+                href={`/parent/messages?invoice=${encodeURIComponent(detail.invoiceNumber)}`}
+                className="flex flex-1 items-center justify-center rounded-xl border border-neutral-200 py-2.5 text-[13px] font-medium text-neutral-700"
+              >
+                {t("发送消息")}
+              </a>
+            </div>
             <div className="mt-4 space-y-1.5 text-[12.5px]">
               <div className="flex justify-between gap-3"><span className="shrink-0 text-neutral-400">{t("Reference")}</span><span className="truncate text-neutral-900">{detail.invoiceNumber}</span></div>
               <div className="flex justify-between gap-3"><span className="shrink-0 text-neutral-400">{t("学生")}</span><span className="truncate text-neutral-900">{kids.find((x) => x.id === detail.studentId)?.name || nameOf[detail.studentId] || ""}</span></div>
@@ -546,29 +599,59 @@ export default function ParentPaymentsPage() {
           </>
         ) : (
           <>
-            <div className="mt-4 text-[12px] font-medium text-neutral-400">{t("收款记录")}</div>
-            {paidRows.length === 0 ? (
+            <div className="mt-4 text-[12px] font-medium text-neutral-400">{t("Transactions")}</div>
+            {txBusy ? (
+              <div className="mt-3 space-y-2">
+                {[1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-neutral-200/40" />)}
+              </div>
+            ) : tx.length === 0 ? (
               <div className="py-10 text-center text-[13px] text-neutral-400">{t("还没有记录")}</div>
             ) : (
-              <div className="mt-1 divide-y divide-neutral-100">
-                {paidRows.map((x) => (
-                  <div key={x.id} className="flex items-baseline justify-between py-3 text-[13px]">
-                    <span className="text-neutral-500">
-                      {dmy(x.date)}{x.voucher_no ? ` · ${x.voucher_no}` : ""}
-                    </span>
-                    <span className="tabular-nums text-neutral-900">RM {money(Number(x.amount || 0))}</span>
+              <div className="mt-1 space-y-3">
+                {tx.map((x) => (
+                  <div key={x.id} className="rounded-2xl bg-white p-4 ring-1 ring-neutral-200/70">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-[11px] text-neutral-400">{t("付款方式")}</div>
+                        <div className="mt-0.5 truncate text-[13px] font-medium text-neutral-900">{x.method || "—"}</div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-[11px] text-neutral-400">{t("金额")}</div>
+                        <div className="mt-0.5 text-[16px] font-semibold tabular-nums text-neutral-900">RM {money(x.amount)}</div>
+                      </div>
+                    </div>
+                    <div className="mt-3 space-y-1 text-[12px]">
+                      <div className="flex justify-between gap-3"><span className="text-neutral-400">{t("交易编号")}</span><span className="truncate font-mono text-[11px] text-neutral-700">{x.voucher_no || x.id}</span></div>
+                      <div className="flex justify-between gap-3"><span className="text-neutral-400">{t("付款日期")}</span><span className="text-neutral-700">{dmy(x.date)}</span></div>
+                      <div className="flex justify-between gap-3"><span className="text-neutral-400">{t("更新")}</span><span className="text-neutral-700">{dmy(x.updated)}</span></div>
+                      <div className="flex justify-between gap-3"><span className="text-neutral-400">{t("状态")}</span><span className="text-emerald-700">{x.status === "completed" ? t("已完成") : x.status}</span></div>
+                    </div>
+                    {x.receipt ? (
+                      <div className="mt-3 flex items-center gap-3 rounded-xl border border-neutral-200 p-2.5">
+                        <div className="flex h-[72px] w-[54px] shrink-0 flex-col items-center justify-center rounded-md border border-neutral-200 bg-neutral-50 text-neutral-400">
+                          <Receipt className="h-5 w-5" />
+                          <span className="mt-1 text-[7px] font-semibold tracking-wide">RECEIPT</span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[12px] font-medium text-neutral-900">{x.receipt.receiptNumber}</div>
+                          <div className="mt-0.5 text-[11px] text-neutral-400">RM {money(x.receipt.totalAmount)} · {dmy(x.receipt.receipt_date)}</div>
+                          <button
+                            type="button"
+                            onClick={() => downloadReceipt(x.receipt!)}
+                            disabled={!!downloading}
+                            className="mt-1.5 text-[12px] font-medium text-neutral-900 underline underline-offset-2 disabled:opacity-50"
+                          >
+                            {downloading === `r:${x.receipt.id}` ? t("下载中...") : t("下载 Receipt")}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-3 rounded-xl bg-neutral-50 px-3 py-2 text-[11.5px] text-neutral-400">{t("收据还没生成")}</div>
+                    )}
                   </div>
                 ))}
               </div>
             )}
-            <div className="mt-3 flex justify-between rounded-2xl bg-white px-4 py-3 text-[13px] ring-1 ring-neutral-200/70">
-              <span className="text-neutral-600">{t("已付")}</span>
-              <span className="tabular-nums text-neutral-900">RM {money(paid)}</span>
-            </div>
-            <div className="mt-2 flex justify-between px-1 text-[14px]">
-              <span className="text-neutral-600">{t("还欠")}</span>
-              <span className={"font-semibold tabular-nums " + (due > 0 ? "text-neutral-900" : "text-emerald-700")}>RM {money(due)}</span>
-            </div>
           </>
         )}
       </div>

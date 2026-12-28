@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PB_URL, pbFetchRaw } from '@/lib/pb-fetch'
-import { renderHtmlToPdf, pdfResponseFrom } from '@/lib/render-html-pdf'
+import { pdfResponseFrom } from '@/lib/render-html-pdf'
 import { requireRoles } from '@/lib/api-auth'
-import { getAdminToken } from '@/lib/pb-admin-token'
-import { generateReceiptHTML } from '@/lib/pdf-generator'
+import { renderReceiptPdf } from '@/lib/receipt-pdf'
 
 /**
  * 收据 PDF（系统自己的模板，唯一出口）
@@ -24,59 +22,6 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 
-async function pbGet(token: string, collection: string, query: Record<string, string>) {
-  const params = new URLSearchParams(query)
-  const res = await pbFetchRaw(`/api/collections/${collection}/records?${params}`, { token: token })
-  if (!res.ok) throw new Error(`PB ${collection} ${res.status}`)
-  return res.json()
-}
-
-/** 按学生分行选收据抬头；没有对应就退回默认设置 */
-function pickPreset(settings: any[], center: string) {
-  if (!settings.length) return null
-  const byCenter = settings.find((s) => String(s.name || '').toUpperCase() === String(center || '').toUpperCase())
-  if (byCenter) return byCenter
-  return settings.find((s) => s.isDefault) || settings[0]
-}
-
-async function renderPdf(receiptNumber: string): Promise<{ pdf: Buffer; name: string }> {
-  const token = await getAdminToken()
-  // pbFetchRaw 自己会加 Bearer 前缀，这里只能传裸 token（传带 Bearer 的会被拼成两个 → PB 当匿名 → 空列表）
-  const auth = token
-
-  const res = await pbGet(auth, 'receipts', {
-    filter: `receiptNumber="${receiptNumber}" && deleted!=true`,
-    perPage: '1',
-  })
-  const receipt = res?.items?.[0]
-  if (!receipt) throw Object.assign(new Error(`找不到收据 ${receiptNumber}`), { code: 404 })
-
-  // 学生姓名 + 分行（决定抬头）
-  let studentName = receipt.studentId || ''
-  let center = ''
-  if (receipt.studentId) {
-    try {
-      const st = await pbFetchRaw(`/api/collections/students/records/${receipt.studentId}`, { token: auth })
-      if (st.ok) {
-        const s = await st.json()
-        studentName = s?.student_name || s?.name || studentName
-        center = s?.center || ''
-      }
-    } catch {
-      /* 学生查不到就用票面姓名 */
-    }
-  }
-
-  const settingsRes = await pbGet(auth, 'receipt_settings', { perPage: '50', sort: '-created' })
-  const preset = pickPreset(settingsRes?.items || [], center)
-  if (!preset) throw Object.assign(new Error('没有收据设置'), { code: 500 })
-
-  const html = generateReceiptHTML(receipt as any, preset as any, studentName)
-
-  const pdfBuffer = await renderHtmlToPdf(html, { settleMs: 250 })
-  return { pdf: pdfBuffer, name: `Receipt_${receiptNumber}.pdf` }
-}
-
 /** 院长助理用 x-pjpc-agent-token 调；和登录态等价 */
 function isAgent(req: NextRequest): boolean {
   const key = process.env.PJPC_AGENT_TOKEN || ''
@@ -91,7 +36,7 @@ export async function GET(req: NextRequest) {
   const number = (req.nextUrl.searchParams.get('receiptNumber') || '').trim().toUpperCase()
   if (!number) return NextResponse.json({ error: 'receiptNumber required' }, { status: 400 })
   try {
-    return pdfResponseFrom(await renderPdf(number))
+    return pdfResponseFrom(await renderReceiptPdf(number))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }
@@ -111,7 +56,7 @@ export async function POST(req: NextRequest) {
   const number = String(body?.receiptNumber || '').trim().toUpperCase()
   if (!number) return NextResponse.json({ error: 'receiptNumber required' }, { status: 400 })
   try {
-    return pdfResponseFrom(await renderPdf(number))
+    return pdfResponseFrom(await renderReceiptPdf(number))
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'render failed' }, { status: e?.code || 500 })
   }
