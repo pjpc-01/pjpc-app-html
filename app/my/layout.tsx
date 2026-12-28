@@ -6,6 +6,7 @@ import { useEffect, useState } from "react"
 import { Home, CalendarDays, BookOpen, Trophy, X, LogOut, Bell, ChevronRight, Settings, MessageSquarePlus } from "lucide-react"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
+import { setAppBadgeCount } from "@/lib/app-badge"
 
 /**
  * 学生端外壳（2026-12-06）
@@ -55,6 +56,12 @@ export default function MyLayout({ children }: { children: React.ReactNode }) {
       .catch(() => {})
     return () => { alive = false }
   }, [pathname])
+
+  useEffect(() => {
+    void setAppBadgeCount(unread)
+  }, [unread])
+
+  useEffect(() => () => { void setAppBadgeCount(0) }, [])
 
   const active = (href: string) => (href === "/my" ? pathname === "/my" : pathname === href || pathname.startsWith(href + "/"))
 

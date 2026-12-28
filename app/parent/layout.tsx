@@ -7,6 +7,7 @@ import { Home, User, X, LogOut, Bell, MessageSquare, ChevronRight, Settings, Hel
 import NotificationsPanel from "@/components/parent/NotificationsPanel"
 import { useParentChild } from "@/hooks/useParentChild"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
+import { setAppBadgeCount } from "@/lib/app-badge"
 import { useLanguage } from "@/contexts/language-context";
 
 /**
@@ -93,6 +94,12 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
       window.removeEventListener("pjpc:open-sheet", onOpenSheet)
     }
   }, [pathname])
+
+  useEffect(() => {
+    void setAppBadgeCount(unread + chatUnread)
+  }, [unread, chatUnread])
+
+  useEffect(() => () => { void setAppBadgeCount(0) }, [])
 
   const active = (href: string) => pathname === href || pathname.startsWith(href + "/")
 

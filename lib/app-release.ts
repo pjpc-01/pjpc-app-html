@@ -6,8 +6,8 @@
  * 不会出现「接口说 0.2.4、安装页还挂着 0.2.3」这种事。
  */
 
-export const LATEST_VERSION_CODE = 8
-export const LATEST_VERSION_NAME = '0.2.6'
+export const LATEST_VERSION_CODE = 9
+export const LATEST_VERSION_NAME = '0.2.7'
 
 /**
  * 低于这个 versionCode 就强制更新（整屏拦住）。

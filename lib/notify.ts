@@ -9,6 +9,7 @@
  */
 
 import { pushToUser } from '@/lib/push'
+import { pushWebToUser } from '@/lib/web-push'
 
 const PB_URL = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090'
 
@@ -127,6 +128,12 @@ export async function notify(token: string, opts: NotifyOptions): Promise<string
     // 顺手推一条到手机（FCM）。没配 Firebase 就什么都不做，
     // 也不 await —— 推送慢不能拖住业务接口。
     void pushToUser(token, uid, {
+      title: String(opts.title || 'PJPC'),
+      body: String(opts.body || ''),
+      link: opts.link || '',
+      kind: opts.kind || 'system',
+    }).catch(() => {})
+    void pushWebToUser(token, uid, {
       title: String(opts.title || 'PJPC'),
       body: String(opts.body || ''),
       link: opts.link || '',

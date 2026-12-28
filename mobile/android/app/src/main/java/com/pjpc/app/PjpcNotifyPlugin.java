@@ -29,6 +29,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 
+import me.leolin.shortcutbadger.ShortcutBadger;
+
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -141,6 +143,7 @@ public class PjpcNotifyPlugin extends Plugin {
         SharedPreferences sp = getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         sp.edit().remove(KEY_TOKEN).remove(KEY_SEEN).apply();
         WorkManager.getInstance(getContext()).cancelUniqueWork("pjpc-notify-poll");
+        try { ShortcutBadger.removeCount(getContext()); } catch (Exception e) { /* ignore */ }
         call.resolve();
     }
 
@@ -177,4 +180,18 @@ public class PjpcNotifyPlugin extends Plugin {
         WorkManager.getInstance(getContext()).cancelUniqueWork("pjpc-notify-poll");
         call.resolve();
     }
+
+    /** 桌面图标未读数（launcher 支持才会显示数字；不支持就静默忽略） */
+    @PluginMethod
+    public void setBadge(PluginCall call) {
+        int count = call.getInt("count", 0);
+        try {
+            if (count <= 0) ShortcutBadger.removeCount(getContext());
+            else ShortcutBadger.applyCount(getContext(), count);
+        } catch (Exception e) {
+            // 某些 launcher 不支持 badge，不影响 App 使用
+        }
+        call.resolve();
+    }
+
 }
