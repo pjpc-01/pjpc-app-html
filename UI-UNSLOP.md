@@ -68,7 +68,7 @@
   - 「已完成」状态改普通文字，只留待处理/失败/退款 badge；支付方式 badge 改普通文字
   - 表头、日期、发票号、凭证号、收据号、支付方式、金额 nowrap；学生名截断加 title
   - 实测高度：桌面 `2,169px → 1,707px`，手机 `2,759px → 1,940px`
-  - commit `pending`
+  - commit `f3756897`
 - [ ] 家长付款 `/finance/parent-payments`
 - [ ] 薪资 `/finance/payroll`
 - [ ] 债务 `/finance/debts`
