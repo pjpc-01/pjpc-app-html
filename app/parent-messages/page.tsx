@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react"
 import { Loader2, Send, ImagePlus, X } from "lucide-react"
 import PageLayout from "@/components/layouts/PageLayout"
 import { useLanguage } from "@/contexts/language-context"
+import AuthImage from "@/components/common/AuthImage"
 
 /**
  * 后台「家长沟通」（2026-12-07，会话制）
@@ -234,10 +235,9 @@ export default function ParentMessagesPage() {
                       >
                         {m.body && <p className="whitespace-pre-wrap break-words">{m.body}</p>}
                         {m.photos.map((f, i) => (
-                          <img
+                          <AuthImage
                             key={i}
                             src={`/api/messages/file?id=${m.id}&f=${encodeURIComponent(f)}`}
-                            alt=""
                             className="mt-1 max-h-64 w-auto rounded-lg"
                           />
                         ))}

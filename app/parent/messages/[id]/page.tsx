@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation"
 import { ChevronLeft, ImagePlus, Send, X } from "lucide-react"
 import { useParentPortal } from "@/hooks/useParentPortal"
 import { useLanguage } from "@/contexts/language-context"
+import AuthImage from "@/components/common/AuthImage"
 
 /**
  * 家长端一个会话的聊天（2026-12-07）
@@ -116,10 +117,9 @@ export default function ParentChatPage() {
                 >
                   {m.body && <p className="whitespace-pre-wrap break-words">{m.body}</p>}
                   {m.photos.map((f, i) => (
-                    <img
+                    <AuthImage
                       key={i}
                       src={`/api/parent/messages/file?id=${m.id}&f=${encodeURIComponent(f)}`}
-                      alt=""
                       className="mt-1 max-h-56 w-auto rounded-lg"
                     />
                   ))}
