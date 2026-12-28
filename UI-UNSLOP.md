@@ -102,7 +102,13 @@
 
 ### 家长 / 学生门户
 - [ ] 家长首页 `/parent`
-- [ ] 家长缴费 `/parent/payments`
+- [x] **家长缴费** `/parent/payments`
+  - 账单详情下载按钮移进 Invoice 页签：文案改「下载 Invoice」
+  - Transactions 页签改成交易卡片：付款方式 / 金额 / 交易编号 / 付款日期 / 更新 / 状态
+  - 每笔交易显示对应收据缩略卡 + 收据号 + 金额 + 日期 + 「下载 Receipt」
+  - 新增家长收据 PDF 路由 `/api/parent/receipt/pdf`，与后台收据共用 `lib/receipt-pdf.ts`
+  - 新增 `/api/parent/invoice/transactions` 返回付款 + 收据；家长只能看自己孩子
+  - commit `pending`
 - [ ] 家长成绩 `/parent/grades`
 - [ ] 家长课表 `/parent/timetable`
 - [ ] 家长日历 `/parent/calendar`
