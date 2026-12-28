@@ -108,7 +108,7 @@
   - 每笔交易显示对应收据缩略卡 + 收据号 + 金额 + 日期 + 「下载 Receipt」
   - 新增家长收据 PDF 路由 `/api/parent/receipt/pdf`，与后台收据共用 `lib/receipt-pdf.ts`
   - 新增 `/api/parent/invoice/transactions` 返回付款 + 收据；家长只能看自己孩子
-  - commit `pending`
+  - commit `158cb89a`
 - [ ] 家长成绩 `/parent/grades`
 - [ ] 家长课表 `/parent/timetable`
 - [ ] 家长日历 `/parent/calendar`
