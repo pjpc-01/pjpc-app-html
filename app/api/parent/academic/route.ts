@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireRoles } from '@/lib/api-auth'
 import { getAdminToken } from '@/lib/pb-admin-token'
 import { pbListAll } from '@/lib/pb-fetch'
+import { scoreToGrade } from '@/lib/utils'
 import { getParentScope } from '@/lib/parent-scope'
 
 export const runtime = 'nodejs'
@@ -52,7 +53,7 @@ export async function GET(request: NextRequest) {
         term: g.term || '',
         year: Number(g.year || 0),
         score: g.score === null || g.score === undefined ? null : Number(g.score),
-        letter: g.grade_letter || '',
+        letter: g.score === null || g.score === undefined ? (g.grade_letter || '') : scoreToGrade(Number(g.score)),
         comment: g.teacher_comment || '',
       })),
       monthly: monthly.map((m: any) => ({

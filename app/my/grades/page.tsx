@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/language-context"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { gradeLetterDiff } from "@/lib/grades"
 import GradeSheet from "@/components/portal/GradeSheet"
+import { scoreToGrade } from "@/lib/utils"
 
 /**
  * 我的成绩（2026-12-12）
@@ -54,7 +55,7 @@ export default function MyGradesPage() {
         const md = await mo.json().catch(() => ({}))
         if (!alive) return
         if (!gr.ok) { setErr(String(gd?.message || gd?.error || t("加载失败"))); return }
-        setGrades(Array.isArray(gd?.items) ? gd.items.map((g: any) => ({ ...g, letter: g.letter || g.grade_letter || "" })) : [])
+        setGrades(Array.isArray(gd?.items) ? gd.items.map((g: any) => ({ ...g, letter: g.score === null || g.score === undefined ? (g.letter || g.grade_letter || "") : scoreToGrade(Number(g.score)) })) : [])
         setMonthly(Array.isArray(md?.items) ? md.items : [])
       })
       .catch(() => alive && setErr(t("加载失败")))
