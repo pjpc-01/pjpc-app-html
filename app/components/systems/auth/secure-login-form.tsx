@@ -278,8 +278,7 @@ export default function SecureLoginForm() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
+    <>
         {/* Language switcher — top right */}
         <div className="flex justify-end mb-2">
           <LanguageSwitcher />
@@ -309,10 +308,10 @@ export default function SecureLoginForm() {
             )}
 
             <Tabs defaultValue="login" onValueChange={(v) => { console.log('[Tab Debug] onValueChange:', v); setActiveTab(v); }} className="w-full">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="login">{t('auth.login')}</TabsTrigger>
-                <TabsTrigger value="register">{t('auth.register')}</TabsTrigger>
-                <TabsTrigger value="reset">{t('auth.reset_password')}</TabsTrigger>
+              <TabsList className="grid h-auto w-full grid-cols-3">
+                <TabsTrigger value="login" className="whitespace-normal px-2 py-2 text-center text-[12px] leading-tight sm:text-sm">{t('auth.login')}</TabsTrigger>
+                <TabsTrigger value="register" className="whitespace-normal px-2 py-2 text-center text-[12px] leading-tight sm:text-sm">{t('auth.register')}</TabsTrigger>
+                <TabsTrigger value="reset" className="whitespace-normal px-2 py-2 text-center text-[12px] leading-tight sm:text-sm">{t('auth.reset_password')}</TabsTrigger>
               </TabsList>
 
               {/* 登录表单 */}
@@ -381,7 +380,7 @@ export default function SecureLoginForm() {
                         {t("登录中...")}
                       </>
                     ) : (
-                      "安全登录"
+                      t("安全登录")
                     )}
                   </Button>
                 </form>
@@ -484,7 +483,7 @@ export default function SecureLoginForm() {
                         {t("注册中...")}
                       </>
                     ) : (
-                      "提交注册申请"
+                      t("提交注册申请")
                     )}
                   </Button>
                 </form>
@@ -511,7 +510,7 @@ export default function SecureLoginForm() {
                         {t("发送中...")}
                       </>
                     ) : (
-                      "发送重置邮件"
+                      t("发送重置邮件")
                     )}
                   </Button>
                 </form>
@@ -549,7 +548,7 @@ export default function SecureLoginForm() {
               className="w-full border-blue-300 text-blue-700 hover:bg-blue-100"
             >
               <SmartphoneNfc className="h-4 w-4 mr-2" />
-              {nfcScanning ? "扫描中..." : "📱 手机 NFC 刷卡登入"}
+              {nfcScanning ? t("扫描中...") : t("📱 手机 NFC 刷卡登入")}
             </Button>
           </CardContent>
         </Card>
@@ -571,7 +570,6 @@ export default function SecureLoginForm() {
             </div>
           </CardContent>
         </Card>
-      </div>
-    </div>
+    </>
   )
 }
