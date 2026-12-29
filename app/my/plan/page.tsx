@@ -59,7 +59,7 @@ export default function MyPlanPage() {
   async function load() {
     const d = await fetch("/api/study-plan", { cache: "no-store" }).then((r) => r.json()).catch(() => null)
     setPlans(Array.isArray(d?.plans) ? d.plans : [])
-    const tp = await fetch("/api/study-plan?templates=1", { cache: "no-store" }).then((r) => r.json()).catch(() => null)
+    const tp = await fetch("/api/study-plan?templates=1&includePlans=1", { cache: "no-store" }).then((r) => r.json()).catch(() => null)
     setTpls(Array.isArray(tp?.templates) ? tp.templates : [])
     setLoading(false)
   }

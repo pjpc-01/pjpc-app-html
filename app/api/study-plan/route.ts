@@ -50,15 +50,49 @@ export async function GET(request: NextRequest) {
   if (searchParams.get('templates')) {
     // full=1 连每天的任务一起给（老师/管理员要拿模板当底稿改内容时用）
     const full = searchParams.get('full') === '1'
-    return NextResponse.json({
-      success: true,
-      templates: PLAN_TEMPLATES.map((x) => ({
-        key: x.key, title: x.title, titleEn: x.titleEn || '',
-        subtitle: x.subtitle || '', subtitleEn: x.subtitleEn || '',
-        count: x.items.length, footer: x.footer || '', footerEn: x.footerEn || '',
-        ...(full ? { items: x.items, goals: x.goals || [], goalsEn: x.goalsEn || [] } : {}),
-      })),
-    })
+    const templates: any[] = PLAN_TEMPLATES.map((x) => ({
+      key: x.key, title: x.title, titleEn: x.titleEn || '',
+      subtitle: x.subtitle || '', subtitleEn: x.subtitleEn || '',
+      count: x.items.length, footer: x.footer || '', footerEn: x.footerEn || '',
+      ...(full ? { items: x.items, goals: x.goals || [], goalsEn: x.goalsEn || [] } : {}),
+    }))
+
+    // includePlans=1：把学生端已经存在、但不在内置模板里的个人计划也变成可选模板。
+    // 同一份内容被派给多个学生时不重复列；按「标题 + 每天任务」去重。
+    if (searchParams.get('includePlans') === '1') {
+      try {
+        const token = await getAdminToken()
+        const r = await pbFetchRaw('/api/collections/study_plans/records?perPage=500&sort=-created&fields=id,title,template,items,note,titleEn', { token })
+        const d: any = r.ok ? await r.json() : { items: [] }
+        const seen = new Set(templates.map((x) => JSON.stringify({ title: x.title, items: x.items || [] })))
+        for (const p of (d.items || [])) {
+          const items = Array.isArray(p.items) ? p.items : []
+          if (!items.length) continue
+          const title = String(p.title || '').trim()
+          if (!title) continue
+          const sig = JSON.stringify({ title, items: items.map((it: any) => ({ d: it.d, week: it.week, task: it.task })) })
+          if (seen.has(sig)) continue
+          // 内置模板有完整 items 才比较得出差异；不含 daily items 的模板用空数组，不会撞到自己的 plan
+          const startsWithBuiltin = PLAN_TEMPLATES.some((x) => JSON.stringify({
+            title: x.title, items: x.items.map((it: any) => ({ d: it.d, week: it.week, task: it.task })),
+          }) === sig)
+          if (startsWithBuiltin) continue
+          seen.add(sig)
+          templates.push({
+            key: `plan:${p.id}`,
+            title,
+            titleEn: String(p.titleEn || ''),
+            subtitle: '',
+            subtitleEn: '',
+            count: items.length,
+            footer: String(p.note || ''),
+            footerEn: '',
+            ...(full ? { items, goals: [], goalsEn: [] } : {}),
+          })
+        }
+      } catch { /* 模板列表不受额外计划影响 */ }
+    }
+    return NextResponse.json({ success: true, templates })
   }
 
   try {
@@ -126,7 +160,25 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: '只能开自己的计划' }, { status: 403 })
       }
       const key = String(body?.template || 'bake30')
-      const tpl = getTemplate(key)
+      let tpl: any = getTemplate(key)
+
+      // 学生端可选清单里的 plan:<id>：把已存在的个人计划当作模板来开一份新的。
+      // 只复制内容，不共享进度；新计划仍然归当前学生。
+      if (!tpl && key.startsWith('plan:')) {
+        const srcId = key.slice(5)
+        const srcRes = await pbFetchRaw(`/api/collections/study_plans/records/${encodeURIComponent(srcId)}`, { token })
+        const src: any = srcRes.ok ? await srcRes.json() : null
+        if (src && Array.isArray(src.items) && src.items.length) {
+          tpl = {
+            key,
+            title: String(src.title || '学习计划'),
+            titleEn: String(src.titleEn || ''),
+            items: src.items,
+            footer: String(src.note || ''),
+            footerEn: String(src.footerEn || ''),
+          }
+        }
+      }
 
       // 自定义计划（2026-12-13）：老师/管理员可以拿模板当底稿改内容再派给某个学生。
       // 只认 items 数组，字段就三个：d（第几天）/ week（阶段名）/ task（做什么）。
