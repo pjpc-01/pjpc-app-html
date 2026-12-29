@@ -27,15 +27,8 @@ export default function LoginPage() {
           <p className="text-amber-700/70 text-sm mt-1">{t("请登录您的账户")}</p>
         </div>
 
-        {/* Login Form */}
-        <Card className="border-amber-200/60 shadow-xl shadow-amber-200/20">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg text-amber-800">{t("用户登录")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <SecureLoginForm />
-          </CardContent>
-        </Card>
+        {/* Login Form（SecureLoginForm 自带卡片，不再套第二层） */}
+        <SecureLoginForm />
 
         {/* System features */}
         <Card className="border-amber-100/50 bg-white/60 backdrop-blur-sm">
