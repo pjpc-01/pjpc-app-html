@@ -1094,6 +1094,8 @@ export const ZH_TO_EN: Record<string, string> = {
   "安亲补习中心管理系统": "After-School Care and Tuition Centre Management System",
   "安全提示": "Safety Tips",
   "安全登录": "Secure Login",
+  "薪资参数": "Payroll settings",
+  "计算中...": "Calculating...",
   "扫描中...": "Scanning...",
   "📱 手机 NFC 刷卡登入": "📱 Phone NFC login",
   "发送重置邮件": "Send reset email",

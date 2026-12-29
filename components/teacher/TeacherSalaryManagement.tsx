@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useMemo } from "react"
 import { usePersistedState } from "@/lib/use-persisted-filter"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { RowActions } from "@/components/ui/row-actions"
 import { getSocsoEmployee, getSocsoEmployer, getEisContribution, getPCB } from "@/lib/perkeso-rates"
@@ -1171,11 +1171,7 @@ export default function TeacherSalaryManagement() {
         <h2 className="text-lg font-semibold mb-3">{t("薪资结构")}</h2>
         <div className="space-y-4">
           <Card>
-            <CardHeader>
-              <CardTitle>{t("薪资结构列表")}</CardTitle>
-              <CardDescription>{t("管理教师的薪资结构和福利设置")}</CardDescription>
-            </CardHeader>
-            <CardContent>
+            <CardContent className="pt-6">
               {/* ── Batch action bar for structures ── */}
               {someStructuresSelected && (
                 <div className="flex items-center justify-between mb-3 px-3 py-2 bg-red-50 border border-red-200 rounded-lg">
@@ -1368,20 +1364,14 @@ export default function TeacherSalaryManagement() {
               <Calculator className="w-4 h-4 mr-1" />
               {t("批量生成薪资")}
             </Button>
+            <Button size="sm" variant="outline" onClick={() => { setBinMode(true); fetchDeletedRecords(); }}>
+              {t("🗑️ 回收站")} {deletedRecords.length > 0 ? `(${deletedRecords.length})` : ""}
+            </Button>
           </div>
         </div>
         <div className="space-y-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle>{t("薪资记录列表")}</CardTitle>
-                <CardDescription>{t("查看和管理教师的薪资发放记录")}</CardDescription>
-              </div>
-              <Button size="sm" variant="outline" onClick={() => { setBinMode(true); fetchDeletedRecords(); }}>
-                {t("🗑️ 回收站")} {deletedRecords.length > 0 ? `(${deletedRecords.length})` : ""}
-              </Button>
-            </CardHeader>
-            <CardContent>
+            <CardContent className="pt-6">
             {binMode ? (
             <div className="py-4 space-y-2">
               <div className="flex items-center justify-between mb-3">
