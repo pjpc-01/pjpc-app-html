@@ -7,7 +7,7 @@
  * 2026-12-30 老板确认的六位老师按各自年假周期（周年制）：
  *   Hin Choon Ping 12 / 2025-07 起；Mah Wei Leong 16 / 2025-07 起；
  *   NG SZE EN (Alicia) 12 / 2025-07 起；NG SHI JIE 8 / 2025-12 起；
- *   Thong Wei Ting 8 / 2025-11 起；Josephine (Joseph) 8 / 2026-04 起。
+ *   Thong Wei Ting 8 / 2025-11 起；JAN SUI WAI (Joseph) 8 / 2026-04 起。
  * 名单外老师按 hireDate 自动套劳动法最低标准。
  */
 export const TEACHER_LEAVE_QUOTA = {
@@ -36,7 +36,7 @@ const PROFILES: Record<string, LeaveProfile> = {
   '1jm7uaduc52r2yk': { name: 'NG SZE EN (Alicia)', annual: 12, cycleStart: '2025-07-01' },
   '2lfn7uyp29txxa4': { name: 'NG SHI JIE', annual: 8, cycleStart: '2025-12-01' },
   voxd2bqzb5st8n7: { name: 'Thong Wei Ting', annual: 8, cycleStart: '2025-11-01' },
-  yach06vagnk6f9r: { name: 'Josephine Pooi Yin Lee (Joseph)', annual: 8, cycleStart: '2026-04-01' },
+  b2fiqb8ms7p9i1b: { name: 'JAN SUI WAI (Joseph)', annual: 8, cycleStart: '2026-04-01' },
 }
 
 const fmtDate = (ms: number) => {
