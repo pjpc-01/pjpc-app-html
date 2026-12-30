@@ -36,7 +36,7 @@
 - `/api/app-version` 版本握手 + 维护窗口（00:45–06:15）
 - 图标 + 启动画面 + 正式签名 keystore（`mobile/android/pjpc-release.jks`，密码在 `.env.local`）
   - 2026-12-19：`scripts/make-app-icon.py` 改成从 `public/logo.png` 生成（图标 15 张 + 启动画面 11 张 + `mobile/icon-preview.png`），不再画临时「P」；启动画面原来还是 Capacitor 默认图，已换成 logo
-- **GitHub Release `v0.2.6` / versionCode 8（8.4MB，公开可下载）**：https://github.com/pjpc-01/pjpc-app-html/releases/tag/v0.2.6 （只留最新一版，旧版由 publish-mobile-release.py 自动删）
+- **GitHub Release `v0.2.7` / versionCode 9（8.4MB，公开可下载）**：https://github.com/pjpc-01/pjpc-app-html/releases/tag/v0.2.7 （2026-12-31 核实：GitHub 上只剩这 1 个 release，`/api/app-version` latest=9 / minSupported=6 / minNativeVersion=6，D 盘备份 4 个 APK + jks + 密码.txt 都在）
 
 **还没做（按顺序）**：
 1. ~~**keystore 离线备份到 D 盘**~~ **已做**（2026-12-19 核实：`/mnt/d/pjpc-backup/mobile/` 有 `pjpc-release.jks`、0.2.4 / 0.2.5 APK，已补 `密码.txt`）
