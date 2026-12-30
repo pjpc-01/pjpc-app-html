@@ -254,7 +254,7 @@ export function CodexSheet({ s, onClose, inline }: { s: CodexStudent; onClose?: 
   const o = s.observe
 
   const body = (
-      <div className="codex-sheet" style={{ ["--ac" as string]: col, ...(inline ? { maxHeight: "none", boxShadow: "none" } : {}) }}>
+      <div className="codex-sheet" style={{ ["--ac" as string]: col, ...(inline ? { maxHeight: "none", overflowY: "visible" as const, overscrollBehavior: "auto" as const, boxShadow: "none" } : {}) }}>
         {!inline && <button className="codex-sx" onClick={onClose}>×</button>}
         <div className="codex-shead">
           <div className="codex-sav">{s.name.charAt(0)}</div>
