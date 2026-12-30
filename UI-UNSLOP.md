@@ -69,8 +69,15 @@
   - 表头、日期、发票号、凭证号、收据号、支付方式、金额 nowrap；学生名截断加 title
   - 实测高度：桌面 `2,169px → 1,707px`，手机 `2,759px → 1,940px`
   - commit `f3756897`
-- [ ] 家长付款 `/finance/parent-payments`
-- [ ] 薪资 `/finance/payroll`
+- [x] **家长付款** `/finance/parent-payments`
+  - 2026-12-29 已检查：页面已是紧凑列表 + 无重复标题 / 彩色卡片；不改
+  - 实测：1440 页高 900px、390 页高 844px，横向溢出 0
+- [x] **薪资** `/finance/payroll`
+  - 五张彩色 KPI 卡 → 一张紧凑汇总面板（本月应发 + 4 个数字）
+  - 常驻薪资参数表单收进「薪资参数」弹窗
+  - 删掉「薪资结构列表 / 薪资记录列表」重复 Card 标题
+  - 实测高度：桌面 `4,441px → 4,049px`，手机 `9,268px → 8,498px`
+  - commit `128beb29`
 - [ ] 债务 `/finance/debts`
 - [ ] 预算 `/finance/budget`
 - [ ] 月结单 `/finance/monthly-closing`

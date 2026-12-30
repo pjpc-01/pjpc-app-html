@@ -69,6 +69,7 @@ export async function GET(request: NextRequest) {
       .filter((x: any) => String(x.center || '').trim() === myCenter)
       .reduce((a: number, x: any) => a + Number(x.points || 0), 0)
     const myCenterPercent = centerTotal > 0 && donated > 0 ? Math.round((donated / centerTotal) * 1000) / 10 : 0
+    const itemStatusMap = new Map<string, string>((items.items || []).map((x: any) => [String(x.id), String(x.status || 'active')]))
 
     // 员工看全部待审批兑换
     const allPending = isStaff ? await get(`reward_redemptions/records?perPage=100&sort=-created&filter=${encodeURIComponent('status="pending"')}`) : { items: [] }
@@ -132,11 +133,14 @@ export async function GET(request: NextRequest) {
             itemId: x.item || '', itemName: x.item_name || '-',
             points: 0, earned: 0, times: 0,
             pending: 0, released: 0, refunded: 0,
+            pending_points: 0,
+            item_status: itemStatusMap.get(String(x.item || '')) || '',
             status: 'pending', last: x.created || '',
           }
           cur.points += Number(x.points || 0)
           cur.earned += Number(x.earned || 0)
           cur.times += 1
+          if (String(x.status || 'pending') === 'pending') cur.pending_points += Number(x.points || 0)
           cur[String(x.status || 'pending')] += 1
           if (String(x.created || '') > String(cur.last || '')) cur.last = x.created
           map.set(key, cur)
@@ -146,6 +150,8 @@ export async function GET(request: NextRequest) {
             ...x,
             // 整件物品的状态：全退回 = refunded，全发放 = released，否则 pending（部分锁定）
             status: x.pending > 0 ? 'pending' : (x.refunded === x.times ? 'refunded' : 'released'),
+            // 只有未完成物品的待结算投入可以撤回
+            can_withdraw: x.pending > 0 && x.item_status === 'active',
           }))
           .sort((a, b) => String(b.last).localeCompare(String(a.last)))
       })(),

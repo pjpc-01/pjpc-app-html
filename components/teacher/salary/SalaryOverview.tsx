@@ -1,17 +1,16 @@
 "use client"
 
 /**
- * 薪资页顶部：五张统计卡 + 全局薪资参数（EPF / PCB / 雇主 EPF）。
- *
- * 从 TeacherSalaryManagement（当时 2569 行、40 个 useState）里拆出来的第一块。
- * 这一块是纯展示 + 一处写回（updateGlobalRates 仍由父组件实现），
- * 拆出来不改变任何行为，只是把顶部这段 JSX 从大文件里挪走。
+ * 薪资页顶部：紧凑汇总 + 薪资参数（收进弹窗，不占页面高度）。
+ * 原来五张彩色 KPI 卡 + 常驻的设置表单占掉第一屏，2026-12-29 按 UI-UNSLOP 清单收紧。
  */
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { useState } from "react"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/contexts/language-context"
-import { Calendar, Calculator, DollarSign, FileText, Settings, TrendingUp } from "lucide-react"
+import { Settings } from "lucide-react"
 
 export interface SalaryRates {
   epf: number
@@ -51,89 +50,49 @@ interface Props {
 
 export default function SalaryOverview({ monthlyExpected, stats, globalRates, updateGlobalRates }: Props) {
   const { t } = useLanguage()
+  const [ratesOpen, setRatesOpen] = useState(false)
+
+  const stat = (label: string, value: string) => (
+    <div className="min-w-0">
+      <div className="text-[11px] text-neutral-400">{label}</div>
+      <div className="mt-0.5 truncate text-[15px] font-semibold tabular-nums text-neutral-900">{value}</div>
+    </div>
+  )
 
   return (
     <>
-      {/* 统计卡片 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-        {/* 本月（当前月）应发薪资 —— 按薪资结构总额计算 */}
-        <Card className="border-blue-200 bg-blue-50/40">
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Calendar className="h-8 w-8 text-blue-600" />
-              <div className="ml-4 min-w-0">
-                <p className="text-sm font-medium text-gray-600">{t("本月应发薪资（按结构）")}</p>
-                <p className="text-2xl font-bold text-blue-700">
-                  {monthlyExpected.loading ? '计算中...' : formatCurrency(monthlyExpected.total)}
-                </p>
-                <p className="text-[11px] text-gray-500 mt-0.5">
-                  {t("月薪")} {monthlyExpected.monthlyCount} {t("人")} {formatCurrency(monthlyExpected.monthly)} {t("· 时薪")} {monthlyExpected.hourlyCount} {t("人")} {formatCurrency(monthlyExpected.hourly)}
-                </p>
-              </div>
+      <div className="rounded-md border border-neutral-200 bg-white p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[11px] text-neutral-400">{t("本月应发薪资（按结构）")}</div>
+            <div className="mt-0.5 text-2xl font-bold tabular-nums text-neutral-900">
+              {monthlyExpected.loading ? t("计算中...") : formatCurrency(monthlyExpected.total)}
             </div>
-          </CardContent>
-        </Card>
+            <div className="mt-0.5 text-[10.5px] text-neutral-400">
+              {t("月薪")} {monthlyExpected.monthlyCount} {t("人")} {formatCurrency(monthlyExpected.monthly)} {t("· 时薪")} {monthlyExpected.hourlyCount} {t("人")} {formatCurrency(monthlyExpected.hourly)}
+            </div>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => setRatesOpen(true)}>
+            <Settings className="mr-1.5 h-3.5 w-3.5" />
+            {t("薪资参数")}
+          </Button>
+        </div>
 
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <DollarSign className="h-8 w-8 text-green-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{t("总薪资支出")}</p>
-                <p className="text-2xl font-bold text-gray-900">{formatCurrency(stats.totalGrossSalary)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Calculator className="h-8 w-8 text-blue-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{t("净薪资支出")}</p>
-                <p className="text-2xl font-bold text-gray-900">{formatCurrency(stats.totalNetSalary)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <TrendingUp className="h-8 w-8 text-purple-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{t("平均薪资")}</p>
-                <p className="text-2xl font-bold text-gray-900">{formatCurrency(stats.averageSalary)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <FileText className="h-8 w-8 text-orange-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{t("薪资记录数")}</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.recordCount}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-neutral-100 pt-3 md:grid-cols-4">
+          {stat(t("总薪资支出"), formatCurrency(stats.totalGrossSalary))}
+          {stat(t("净薪资支出"), formatCurrency(stats.totalNetSalary))}
+          {stat(t("平均薪资"), formatCurrency(stats.averageSalary))}
+          {stat(t("薪资记录数"), String(stats.recordCount))}
+        </div>
       </div>
 
-      {/* 全局薪资参数设置 */}
-      <Card className="mb-6 border-blue-200 bg-blue-50/30">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Settings className="h-4 w-4" />
-            {t("薪资参数设置")}
-          </CardTitle>
-          <CardDescription>{t("设置 EPF、SOCSO、EIS、所得税等默认扣款比率，新建薪资结构时自动应用")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <Dialog open={ratesOpen} onOpenChange={setRatesOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{t("薪资参数设置")}</DialogTitle>
+            <DialogDescription>{t("设置 EPF、SOCSO、EIS、所得税等默认扣款比率，新建薪资结构时自动应用")}</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <Label htmlFor="global_epf">{t("EPF 雇员比率 (%)")}</Label>
               <Input
@@ -146,7 +105,7 @@ export default function SalaryOverview({ monthlyExpected, stats, globalRates, up
                 onChange={(e) => updateGlobalRates({ epf: (parseFloat(e.target.value) || 0) / 100 })}
                 className="bg-white"
               />
-              <p className="text-xs text-gray-500 mt-1">{t("雇员公积金")}</p>
+              <p className="mt-1 text-xs text-neutral-500">{t("雇员公积金")}</p>
             </div>
             <div>
               <Label htmlFor="global_tax">{t("PCB 税率 (%)")}</Label>
@@ -160,7 +119,7 @@ export default function SalaryOverview({ monthlyExpected, stats, globalRates, up
                 onChange={(e) => updateGlobalRates({ tax: (parseFloat(e.target.value) || 0) / 100 })}
                 className="bg-white"
               />
-              <p className="text-xs text-gray-500 mt-1">{t("每月预扣税（0=不扣）")}</p>
+              <p className="mt-1 text-xs text-neutral-500">{t("每月预扣税（0=不扣）")}</p>
             </div>
             <div>
               <Label htmlFor="global_epf_employer">{t("EPF 雇主比率 (%)")}</Label>
@@ -174,11 +133,11 @@ export default function SalaryOverview({ monthlyExpected, stats, globalRates, up
                 onChange={(e) => updateGlobalRates({ epf_employer: (parseFloat(e.target.value) || 0) / 100 })}
                 className="bg-white"
               />
-              <p className="text-xs text-gray-500 mt-1">{t("雇主公积金")}</p>
+              <p className="mt-1 text-xs text-neutral-500">{t("雇主公积金")}</p>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
