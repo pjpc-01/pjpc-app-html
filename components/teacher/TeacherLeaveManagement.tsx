@@ -91,6 +91,7 @@ export default function TeacherLeaveManagement() {
   const [leaveRecords, setLeaveRecords] = useState<TeacherLeaveRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [balances, setBalances] = useState<any[]>([])
   
   // Dialog states
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false)
@@ -165,17 +166,27 @@ export default function TeacherLeaveManagement() {
     }
   }, [filters])
 
+  const balanceYear = filters.year || new Date().getFullYear()
+  const fetchBalances = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/teacher-leave/balance?all=1&year=${balanceYear}`, { cache: 'no-store' })
+      const d = await r.json().catch(() => ({}))
+      if (r.ok && d?.success) setBalances(Array.isArray(d.teachers) ? d.teachers : [])
+    } catch { /* 余额拉不到不挡请假列表 */ }
+  }, [balanceYear])
+
   useEffect(() => {
     const loadData = async () => {
       setLoading(true)
       await Promise.all([
         fetchTeachers(),
-        fetchLeaveRecords()
+        fetchLeaveRecords(),
+        fetchBalances(),
       ])
       setLoading(false)
     }
     loadData()
-  }, [fetchTeachers, fetchLeaveRecords])
+  }, [fetchTeachers, fetchLeaveRecords, fetchBalances])
 
   // 计算请假天数
   const calculateLeaveDays = useCallback((startDate: string, endDate: string) => {
@@ -412,6 +423,69 @@ export default function TeacherLeaveManagement() {
           </CardContent>
         </Card>
       </div>
+
+      {/* 老师假期余额 */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle>{t("假期余额")} · {balanceYear}</CardTitle>
+          <CardDescription>
+            {t("年假")} 21 {t("天")} / {t("病假")} 14 {t("天")} · {t("剩余")} = {t("共")} − {t("已批准")} − {t("待批")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {balances.length === 0 ? (
+            <p className="py-3 text-sm text-gray-500">{t("暂无数据")}</p>
+          ) : (
+            <>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead>{t("老师")}</TableHead>
+                    <TableHead>{t("年假余额")}</TableHead>
+                    <TableHead>{t("病假余额")}</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {balances.map((b) => {
+                      const a = b.balances?.annual, sk = b.balances?.sick
+                      if (!a || !sk) return null
+                      return (
+                        <TableRow key={b.teacher_id}>
+                          <TableCell className="font-medium">{b.name}</TableCell>
+                          <TableCell>
+                            <span className="font-semibold tabular-nums">{a.remaining}</span>
+                            <span className="ml-1 text-xs text-gray-500">/ {a.quota} {t("天")}</span>
+                            <span className="ml-2 text-[11px] text-gray-400">{t("已用")} {a.approved} · {t("待批")} {a.pending}</span>
+                          </TableCell>
+                          <TableCell>
+                            <span className="font-semibold tabular-nums">{sk.remaining}</span>
+                            <span className="ml-1 text-xs text-gray-500">/ {sk.quota} {t("天")}</span>
+                            <span className="ml-2 text-[11px] text-gray-400">{t("已用")} {sk.approved} · {t("待批")} {sk.pending}</span>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="divide-y divide-gray-100 md:hidden">
+                {balances.map((b) => {
+                  const a = b.balances?.annual, sk = b.balances?.sick
+                  if (!a || !sk) return null
+                  return (
+                    <div key={b.teacher_id} className="py-2.5">
+                      <div className="text-sm font-medium">{b.name}</div>
+                      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
+                        <span>{t("年假")}: <b className="tabular-nums">{a.remaining}</b> / {a.quota} {t("天")} <span className="text-gray-400">({t("已用")} {a.approved} · {t("待批")} {a.pending})</span></span>
+                        <span>{t("病假")}: <b className="tabular-nums">{sk.remaining}</b> / {sk.quota} {t("天")} <span className="text-gray-400">({t("已用")} {sk.approved} · {t("待批")} {sk.pending})</span></span>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       {/* 筛选器 */}
       <Card>

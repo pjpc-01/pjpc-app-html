@@ -1094,6 +1094,7 @@ export const ZH_TO_EN: Record<string, string> = {
   "安亲补习中心管理系统": "After-School Care and Tuition Centre Management System",
   "安全提示": "Safety Tips",
   "安全登录": "Secure Login",
+  "暂无数据": "No data",
   "申请时间": "Applied at",
   "撤回成功，积分已退回": "Withdrawn; points returned",
   "的投入？积分会退回总积分": " investment? Points will be returned to your total.",
