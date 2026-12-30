@@ -160,24 +160,39 @@ export async function PATCH(request: NextRequest) {
     // 通过 = 直接建成正式物品（除非前端说不要）
     let created: any = null
     if (status === 'approved' && body.create_item !== false && rec.status !== 'approved') {
+      // 申请时上传的照片要一起搬进正式物品；以前只建记录没带图，审批后就没有照片。
+      let imageFile: { blob: Blob; name: string } | null = null
+      if (rec.image) {
+        try {
+          const imgRes = await pbFetchRaw(`/api/files/item_requests/${rec.id}/${encodeURIComponent(String(rec.image))}`, { token })
+          if (imgRes.ok) imageFile = { blob: await imgRes.blob(), name: String(rec.image) }
+        } catch { /* 图片读取失败不挡审批 */ }
+      }
+      const buildForm = (fields: Record<string, any>) => {
+        const fd = new FormData()
+        for (const [k, v] of Object.entries(fields)) fd.append(k, String(v ?? ''))
+        if (imageFile) fd.append('image', imageFile.blob, imageFile.name)
+        return fd
+      }
+
       if (rec.type === 'reward') {
-        const r = await pbFetchRaw(`/api/collections/reward_items/records`, { method: 'POST', token: token, body: {
+        const r = await pbFetchRaw(`/api/collections/reward_items/records`, { method: 'POST', token: token, body: buildForm({
             name: rec.name,
             description: rec.description || '',
             cost_points: Math.max(0, Math.round(Number(body.cost_points || 0))),
             stock: Math.max(0, Math.round(Number(body.stock ?? 1))),
             status: 'active',
-          } })
+          }) })
         if (r.ok) created = await r.json()
       } else {
-        const r = await pbFetchRaw(`/api/collections/contribution_items/records`, { method: 'POST', token: token, body: {
+        const r = await pbFetchRaw(`/api/collections/contribution_items/records`, { method: 'POST', token: token, body: buildForm({
             name: rec.name,
             description: rec.description || '',
             center: rec.center || String(body.center || ''),
             target_points: Math.max(1, Math.round(Number(body.target_points || 1000))),
             current_points: 0,
             status: 'active',
-          } })
+          }) })
         if (r.ok) created = await r.json()
       }
     }
