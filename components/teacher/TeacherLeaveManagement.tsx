@@ -166,14 +166,14 @@ export default function TeacherLeaveManagement() {
     }
   }, [filters])
 
-  const balanceYear = filters.year || new Date().getFullYear()
   const fetchBalances = useCallback(async () => {
     try {
-      const r = await fetch(`/api/teacher-leave/balance?all=1&year=${balanceYear}`, { cache: 'no-store' })
+      const yearQ = filters.year ? `&year=${filters.year}` : ''
+      const r = await fetch(`/api/teacher-leave/balance?all=1${yearQ}`, { cache: 'no-store' })
       const d = await r.json().catch(() => ({}))
       if (r.ok && d?.success) setBalances(Array.isArray(d.teachers) ? d.teachers : [])
     } catch { /* 余额拉不到不挡请假列表 */ }
-  }, [balanceYear])
+  }, [filters.year])
 
   useEffect(() => {
     const loadData = async () => {
@@ -427,9 +427,9 @@ export default function TeacherLeaveManagement() {
       {/* 老师假期余额 */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle>{t("假期余额")} · {balanceYear}</CardTitle>
+          <CardTitle>{t("假期余额")}</CardTitle>
           <CardDescription>
-            {t("年假")} 21 {t("天")} / {t("病假")} 14 {t("天")} · {t("剩余")} = {t("共")} − {t("已批准")} − {t("待批")}
+            {t("剩余")} = {t("共")} − {t("已批准")} − {t("待批")} · {t("按老师各自的年假周期")}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -450,7 +450,10 @@ export default function TeacherLeaveManagement() {
                       if (!a || !sk) return null
                       return (
                         <TableRow key={b.teacher_id}>
-                          <TableCell className="font-medium">{b.name}</TableCell>
+                          <TableCell className="font-medium">
+                            {b.name}
+                            {b.cycle ? <div className="mt-0.5 text-[10px] font-normal text-gray-400">{b.cycle.start} → {b.cycle.end}</div> : null}
+                          </TableCell>
                           <TableCell>
                             <span className="font-semibold tabular-nums">{a.remaining}</span>
                             <span className="ml-1 text-xs text-gray-500">/ {a.quota} {t("天")}</span>
@@ -474,6 +477,7 @@ export default function TeacherLeaveManagement() {
                   return (
                     <div key={b.teacher_id} className="py-2.5">
                       <div className="text-sm font-medium">{b.name}</div>
+                      {b.cycle ? <div className="text-[10px] text-gray-400">{b.cycle.start} → {b.cycle.end}</div> : null}
                       <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
                         <span>{t("年假")}: <b className="tabular-nums">{a.remaining}</b> / {a.quota} {t("天")} <span className="text-gray-400">({t("已用")} {a.approved} · {t("待批")} {a.pending})</span></span>
                         <span>{t("病假")}: <b className="tabular-nums">{sk.remaining}</b> / {sk.quota} {t("天")} <span className="text-gray-400">({t("已用")} {sk.approved} · {t("待批")} {sk.pending})</span></span>

@@ -92,7 +92,7 @@ export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) 
       {balance && (
         <Card>
           <CardContent className="p-4">
-            <div className="mb-2 text-[12px] font-medium text-neutral-500">{t("假期余额")} · {balance.year}</div>
+            <div className="mb-2 text-[12px] font-medium text-neutral-500">{t("假期余额")} · {balance.cycle?.start} → {balance.cycle?.end}</div>
             <div className="grid grid-cols-2 gap-3">
               {(["annual", "sick"] as const).map((kind) => {
                 const b = balance.balances?.[kind]
