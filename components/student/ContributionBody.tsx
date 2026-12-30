@@ -41,6 +41,7 @@ export default function ContributionBody() {
   const [donateItem, setDonateItem] = useState<Any_ | null>(null)
   const [amount, setAmount] = useState("")
   const [busy, setBusy] = useState(false)
+  const [withdrawing, setWithdrawing] = useState("")
   const [msg, setMsg] = useState("")
 
   // 单个物品的贡献榜（弹窗）
@@ -98,6 +99,27 @@ export default function ContributionBody() {
       setMsg(String(e?.message || e))
     } finally {
       setBusy(false)
+    }
+  }
+
+  // 撤回自己投给未完成物品的贡献积分（已完成物品不能撤）
+  const withdraw = async (x: Any_) => {
+    if (!window.confirm(`${t("确定撤回")}「${x.itemName}」${t("的投入？积分会退回总积分")}`)) return
+    setWithdrawing(String(x.itemId || "")); setMsg("")
+    try {
+      const r = await fetch("/api/contribution/withdraw", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itemId: x.itemId }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d?.success) throw new Error(d?.error || `撤回失败（HTTP ${r.status}）`)
+      await load()
+      setMsg(`${t("撤回成功，积分已退回")}：${d.refunded} ${t("分")}`)
+    } catch (e: any) {
+      setMsg(String(e?.message || e))
+    } finally {
+      setWithdrawing("")
     }
   }
 
@@ -418,6 +440,7 @@ export default function ContributionBody() {
                   <th className="px-3 py-2 text-right">{t("贡献积分")}</th>
                   <th className="px-3 py-2 text-right">{t("次数")}</th>
                   <th className="px-3 py-2">{t("状态")}</th>
+                  <th className="px-3 py-2"></th>
                 </tr>
               </thead>
               <tbody>
@@ -435,6 +458,15 @@ export default function ContributionBody() {
                       }`}>
                         {x.status === "released" ? t("物品完成已入账") : x.status === "refunded" ? t("已退回") : t("等物品完成")}
                       </span>
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      {x.can_withdraw && (
+                        <button
+                          disabled={withdrawing === String(x.itemId || "")}
+                          onClick={() => withdraw(x)}
+                          className="whitespace-nowrap rounded border border-neutral-200 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-50 disabled:opacity-50"
+                        >{withdrawing === String(x.itemId || "") ? t("撤回中…") : t("撤回")}</button>
+                      )}
                     </td>
                   </tr>
                 ))}
