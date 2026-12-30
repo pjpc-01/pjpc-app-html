@@ -1094,6 +1094,8 @@ export const ZH_TO_EN: Record<string, string> = {
   "安亲补习中心管理系统": "After-School Care and Tuition Centre Management System",
   "安全提示": "Safety Tips",
   "安全登录": "Secure Login",
+  "排班与请假": "Schedule & Leave",
+  "排班": "Shifts",
   "按老师各自的年假周期": "Each teacher's own leave cycle",
   "暂无数据": "No data",
   "申请时间": "Applied at",

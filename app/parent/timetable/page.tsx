@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import TimetableGrid from "@/components/portal/TimetableGrid"
 import { useParentChild } from "@/hooks/useParentChild"
 import { ChildSwitcher } from "@/components/parent/ChildSwitcher"
@@ -30,6 +30,12 @@ type Row = {
 export default function ParentTimetablePage() {
   const { kids, kid, select, multi, loading: kidsLoading } = useParentChild()
   const { t } = useLanguage()
+  // 时间表只列有年级的孩子；家长默认选中的孩子没年级时，自动落到第一个有年级的
+  const timetableKids = useMemo(() => kids.filter((k) => String(k.grade || "").trim()), [kids])
+  const activeKid = useMemo(() => {
+    if (kid && timetableKids.some((k) => k.id === kid.id)) return kid
+    return timetableKids[0] || kid
+  }, [kid, timetableKids])
   const [week, setWeek] = useState<Row[]>([])
   const [today, setToday] = useState<{ date: string; weekday: string; weekday_zh: string; classes: Row[] } | null>(null)
   const [student, setStudent] = useState<{ name: string; grade: string; center: string } | null>(null)
@@ -61,16 +67,16 @@ export default function ParentTimetablePage() {
   }, [t])
 
   useEffect(() => {
-    if (kid?.id) load(kid.id)
+    if (activeKid?.id) load(activeKid.id)
     else if (!kidsLoading) load()
-  }, [kid?.id, kidsLoading, load])
+  }, [activeKid?.id, kidsLoading, load])
 
   // 去掉跨周重复后，这一周实际有几节课
   const todayKey = today?.weekday || ""
 
   return (
     <div className="flex h-[calc(100dvh-114px)] flex-col pb-2">
-      {multi && kid && <ChildSwitcher kids={kids} current={kid.id} onSelect={select} />}
+      {multi && activeKid && timetableKids.length > 1 && <ChildSwitcher kids={timetableKids} current={activeKid.id} onSelect={select} />}
 
       {busy || kidsLoading ? (
         <div className="mt-4 space-y-3">
