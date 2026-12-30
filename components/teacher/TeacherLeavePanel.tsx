@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useLanguage } from "@/contexts/language-context"
 import { CalendarCheck, AlertCircle } from "lucide-react"
+import { pbDateTime } from "@/lib/utils"
 
 /**
  * 教师请假：提交 + 我的记录。
@@ -145,6 +146,7 @@ export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) 
                       {l.total_days ? ` · ${l.total_days} ${t("天")}` : ""}
                     </p>
                     {l.reason && <p className="text-xs text-gray-500">{l.reason}</p>}
+                    <p className="mt-0.5 text-[10px] text-gray-400">{t("申请时间")}{t("：")}{pbDateTime(l.applied_date)}</p>
                   </div>
                   <Badge variant={l.status === "approved" ? "default" : l.status === "rejected" ? "destructive" : "secondary"} className="text-[10px]">
                     {t(l.status === "approved" ? "已批准" : l.status === "rejected" ? "被拒绝" : "待审批")}

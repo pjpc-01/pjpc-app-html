@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { Calendar, Plus, Edit, Trash2, CheckCircle, XCircle, Clock } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
-import { formatGrade } from "@/lib/utils"
+import { formatGrade, pbDateTime } from "@/lib/utils"
 import { toast } from "sonner"
 
 export interface StudentLeaveRecord {
@@ -25,6 +25,7 @@ export interface StudentLeaveRecord {
   reason?: string
   status: "pending" | "approved" | "rejected" | "cancelled"
   applied_date?: string
+  created?: string
   approved_by?: string
   approved_date?: string
   rejection_reason?: string
@@ -63,6 +64,7 @@ export default function StudentLeaveManagement() {
     s === "approved" ? "bg-green-100 text-green-800" : s === "rejected" ? "bg-red-100 text-red-800"
     : s === "cancelled" ? "bg-gray-100 text-gray-600" : "bg-yellow-100 text-yellow-800"
   const dstr = (v?: string) => (v ? String(v).slice(0, 10) : "")
+  const appliedText = (r: StudentLeaveRecord) => pbDateTime(r.applied_date || r.created) || "-"
   const studentName = (r: StudentLeaveRecord) =>
     r.expand?.student_id?.name || students.find(s => s.id === r.student_id)?.name || r.student_id
   const studentGrade = (r: StudentLeaveRecord) => {
@@ -218,12 +220,12 @@ export default function StudentLeaveManagement() {
             <Table>
               <TableHeader><TableRow>
                 <TableHead>{t("学生")}</TableHead><TableHead>{t("年级")}</TableHead><TableHead>{t("类型")}</TableHead>
-                <TableHead>{t("起止")}</TableHead><TableHead>{t("天数")}</TableHead><TableHead>{t("状态")}</TableHead>
+                <TableHead>{t("起止")}</TableHead><TableHead>{t("天数")}</TableHead><TableHead>{t("状态")}</TableHead><TableHead>{t("申请时间")}</TableHead>
                 <TableHead>{t("原因")}</TableHead><TableHead className="text-right">{t("操作")}</TableHead>
               </TableRow></TableHeader>
               <TableBody>
                 {records.length === 0 ? (
-                  <TableRow><TableCell colSpan={8} className="text-center text-sm text-gray-500 py-8">{t("暂无请假记录")}</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={9} className="text-center text-sm text-gray-500 py-8">{t("暂无请假记录")}</TableCell></TableRow>
                 ) : records.map(r => (
                   <TableRow key={r.id}>
                     <TableCell className="font-medium">{studentName(r)}</TableCell>
@@ -232,6 +234,7 @@ export default function StudentLeaveManagement() {
                     <TableCell className="text-xs whitespace-nowrap">{dstr(r.start_date)} → {dstr(r.end_date)}</TableCell>
                     <TableCell>{r.total_days ?? "-"}</TableCell>
                     <TableCell><Badge className={statusClass(r.status)}>{statusLabel(r.status)}</Badge></TableCell>
+                    <TableCell className="text-xs whitespace-nowrap text-gray-600">{appliedText(r)}</TableCell>
                     <TableCell className="text-xs text-gray-600 max-w-[220px] truncate" title={r.reason || ""}>{r.reason || "-"}</TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       {r.status === "pending" && (
@@ -270,6 +273,7 @@ export default function StudentLeaveManagement() {
                   </div>
 
                   {r.reason ? <p className="mt-1 line-clamp-2 text-[11px] text-gray-500">{r.reason}</p> : null}
+                  <p className="mt-1 text-[10px] text-gray-400">{t("申请时间")}{t("：")}{appliedText(r)}</p>
 
                   <div className="mt-2 flex justify-end gap-1">
                     {r.status === "pending" && (

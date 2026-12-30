@@ -1,5 +1,6 @@
 "use client"
 import { localDateKey } from '@/lib/date-utils'
+import { pbDateTime } from '@/lib/utils'
 
 import { useState } from "react"
 import { AlertCircle } from "lucide-react"
@@ -144,6 +145,7 @@ export default function MyLeavePage() {
                         {String(l.start_date || "").slice(0, 10)} → {String(l.end_date || "").slice(0, 10)}
                       </div>
                       {l.reason && <div className="mt-0.5 truncate text-[11.5px] text-neutral-400">{l.reason}</div>}
+                      <div className="mt-0.5 text-[10.5px] text-neutral-400">{t("申请时间")}{t("：")}{pbDateTime(l.applied_date || l.created)}</div>
                     </div>
                     <span className={"shrink-0 text-[11.5px] " + tone}>{st}</span>
                   </div>

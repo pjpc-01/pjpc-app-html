@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 import { useParentChild } from "@/hooks/useParentChild"
 import { useLanguage } from "@/contexts/language-context"
+import { pbDateTime } from "@/lib/utils"
 
 /**
  * 家长端请假（2026-12-05 改成一张表单）
@@ -39,6 +40,7 @@ type HistoryRow = {
   reason: string
   status: string
   appliedDate: string
+  appliedAt?: string
   approvedBy: string
   rejectionReason: string
 }
@@ -246,6 +248,7 @@ export default function ParentLeavePage() {
                   </span>
                 </div>
                 {h.reason ? <div className="mt-0.5 truncate text-[11.5px] text-neutral-400">{h.reason}</div> : null}
+                <div className="mt-0.5 text-[10.5px] text-neutral-400">{t("申请时间")}{t("：")}{pbDateTime(h.appliedAt || h.appliedDate)}</div>
                 {h.status === "rejected" && h.rejectionReason ? (
                   <div className="mt-1 text-[11.5px] text-rose-600">{t("原因")}{t("：")}{h.rejectionReason}</div>
                 ) : null}

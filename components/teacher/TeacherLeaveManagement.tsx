@@ -37,7 +37,7 @@ import {
 } from "lucide-react"
 
 import { useAuth } from "@/contexts/pocketbase-auth-context"
-import { formatDate } from "@/lib/utils"
+import { formatDate, pbDateTime } from "@/lib/utils"
 import { toast } from "sonner"
 
 // Types
@@ -508,7 +508,7 @@ export default function TeacherLeaveManagement() {
                 <TableHead>{t("天数")}</TableHead>
                 <TableHead>{t("原因")}</TableHead>
                 <TableHead>{t('teacher.status')}</TableHead>
-                <TableHead>{t("申请日期")}</TableHead>
+                <TableHead>{t("申请时间")}</TableHead>
                 <TableHead>{t('teacher.actions')}</TableHead>
               </TableRow>
             </TableHeader>
@@ -556,7 +556,7 @@ export default function TeacherLeaveManagement() {
                       {getStatusName(record.status)}
                     </Badge>
                   </TableCell>
-                  <TableCell>{formatDate(record.applied_date)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{pbDateTime(record.applied_date)}</TableCell>
                   <TableCell>
                     <div className="flex gap-2">
                       {record.status === 'pending' && (
@@ -629,7 +629,7 @@ export default function TeacherLeaveManagement() {
                 </div>
 
                 {record.reason ? <p className="mt-1 line-clamp-2 text-[11px] text-gray-500">{record.reason}</p> : null}
-                <p className="mt-1 text-[10px] text-gray-400">{t("申请日期")} {formatDate(record.applied_date)}</p>
+                <p className="mt-1 text-[10px] text-gray-400">{t("申请时间")} {pbDateTime(record.applied_date)}</p>
 
                 <div className="mt-2 flex justify-end gap-1">
                   {record.status === "pending" && (
