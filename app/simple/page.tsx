@@ -57,6 +57,10 @@ export default function SimplePortalPage() {
     else if (!isTeacher && !isAdmin) router.replace("/")
   }, [loading, userProfile, role, isTeacher, isAdmin, router])
 
+  useEffect(() => {
+    try { localStorage.setItem("pjpc_simple_mode", "1") } catch {}
+  }, [])
+
   if (loading || !userProfile) {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--portal-bg,#fffaf0)] text-sm text-neutral-400">
@@ -79,21 +83,25 @@ export default function SimplePortalPage() {
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-white">
               <LayoutGrid className="h-4 w-4" />
             </span>
-            <div className="min-w-0">
-              <p className="text-[15px] font-semibold text-neutral-900">
-                {t("精简版")} · {roleLabel}
-              </p>
-              <p className="truncate text-[11.5px] text-neutral-400">
-                {userProfile?.name || user?.name || ""}
-              </p>
-            </div>
+            <p className="min-w-0 truncate text-[15px] font-semibold text-neutral-900">
+              {t("精简版")} · {roleLabel}
+            </p>
           </div>
-          <Link
-            href={fullHref}
-            className="shrink-0 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-[12px] font-medium text-neutral-700 active:bg-neutral-100"
-          >
-            {t("完整版")}
-          </Link>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href={fullHref}
+              onClick={() => { try { localStorage.removeItem("pjpc_simple_mode") } catch {} }}
+              className="rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-[12px] font-medium text-neutral-700 active:bg-neutral-100"
+            >
+              {t("完整版")}
+            </Link>
+            <span className="hidden max-w-[120px] truncate text-[12px] text-neutral-600 sm:block" title={userProfile?.name || user?.name || ""}>
+              {userProfile?.name || user?.name || ""}
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-900 text-[12px] font-medium text-white">
+              {String(userProfile?.name || user?.name || "U").trim().charAt(0).toUpperCase()}
+            </span>
+          </div>
         </div>
       </header>
 

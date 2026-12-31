@@ -61,6 +61,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import GlobalSearch from "@/components/ui/global-search"
 import NotificationBell from "@/components/notifications/NotificationBell"
+import SimpleShell from "@/components/layouts/SimpleShell"
 
 type NavItem = {
   label: string
@@ -433,6 +434,7 @@ export default function AppShell({
   const searchParams = useSearchParams()
   const router = useRouter()
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [simpleMode, setSimpleMode] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [expandedMenus, setExpandedMenus] = useState<Set<string>>(new Set())
   const [centers, setCenters] = useState<{id:string;code:string;name:string}[]>([])
@@ -687,6 +689,16 @@ export default function AppShell({
     }
   }
 
+  // 精简版：localStorage 由 /simple 首页和「完整版」按钮切换
+  useEffect(() => {
+    const read = () => {
+      try { setSimpleMode(localStorage.getItem("pjpc_simple_mode") === "1") } catch { setSimpleMode(false) }
+    }
+    read()
+    window.addEventListener("storage", read)
+    return () => window.removeEventListener("storage", read)
+  }, [pathname])
+
   // 【全局分行筛选】所有导航链接自动携带当前?center=参数，切换页面不丢失筛选
   const addCenterParam = (href: string | undefined): string | undefined => {
     if (!href) return href
@@ -929,6 +941,14 @@ export default function AppShell({
     return crumbs
   }
 
+  if (simpleMode && (userRole === "admin" || userRole === "teacher" || userRole === "office_admin")) {
+    return (
+      <SimpleShell fullHref={userRole === "teacher" ? "/teacher-workspace" : "/"}>
+        {children}
+      </SimpleShell>
+    )
+  }
+
   return (
     <div className="min-h-screen glass-body">
       {/* Mobile overlay */}
@@ -997,6 +1017,7 @@ export default function AppShell({
           <div className="px-3 pt-3">
             <Link
               href="/simple"
+              onClick={() => { try { localStorage.setItem("pjpc_simple_mode", "1") } catch {} }}
               className="flex items-center gap-2 rounded-xl bg-gray-900 px-3 py-2 text-[12.5px] font-medium text-white hover:bg-gray-800"
             >
               <LayoutGrid className="h-4 w-4" />

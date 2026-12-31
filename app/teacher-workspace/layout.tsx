@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useLanguage } from "@/contexts/language-context"
 import { useCurrentTeacher } from "@/hooks/useCurrentTeacher"
 import { useIsDesktop } from "@/hooks/useIsDesktop"
+import SimpleShell from "@/components/layouts/SimpleShell"
 
 /**
  * 老师端手机外壳（2026-12-08）
@@ -46,8 +47,18 @@ export default function TeacherWorkspaceLayout({ children }: { children: React.R
   const { teacher } = useCurrentTeacher()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [pending, setPending] = useState(0)
+  const [simpleMode, setSimpleMode] = useState(false)
   // 电脑（≥1024px）不再套手机外壳：交回后台布局，侧栏照旧
   const isDesktop = useIsDesktop()
+
+  useEffect(() => {
+    const read = () => {
+      try { setSimpleMode(localStorage.getItem("pjpc_simple_mode") === "1") } catch { setSimpleMode(false) }
+    }
+    read()
+    window.addEventListener("storage", read)
+    return () => window.removeEventListener("storage", read)
+  }, [pathname])
 
   useEffect(() => {
     fetch("/api/teacher/today", { cache: "no-store" })
@@ -66,6 +77,7 @@ export default function TeacherWorkspaceLayout({ children }: { children: React.R
 
   // 电脑：交回后台布局（侧栏 + AppShell 的 padding），内容限宽免得拉太宽
   if (isDesktop) return <div className="mx-auto w-full max-w-6xl">{children}</div>
+  if (simpleMode) return <SimpleShell fullHref="/teacher-workspace">{children}</SimpleShell>
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-[var(--portal-bg,#fffaf0)]">
@@ -76,7 +88,7 @@ export default function TeacherWorkspaceLayout({ children }: { children: React.R
           <span className="truncate text-[12px] text-neutral-400">{t("温馨小屋")}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Link href="/simple" className="rounded-full border border-neutral-200 px-2.5 py-1 text-[11px] text-neutral-600 active:bg-neutral-100">
+          <Link href="/simple" onClick={() => { try { localStorage.setItem("pjpc_simple_mode", "1") } catch {} }} className="rounded-full border border-neutral-200 px-2.5 py-1 text-[11px] text-neutral-600 active:bg-neutral-100">
             {t("精简版")}
           </Link>
           <Link href="/parent-messages" className="relative rounded-full p-2 text-neutral-500 active:bg-neutral-100">

@@ -1398,6 +1398,7 @@ export const EN: Record<string, string> = {
     "完整版": "Full",
     "常用功能": "Quick actions",
     "考勤": "Attendance",
+    "这天没有课": "No classes",
 }
 
 export { ZH_TO_EN }

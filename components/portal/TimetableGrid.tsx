@@ -81,10 +81,11 @@ export default function TimetableGrid({
     return out
   }, [week])
 
-  // 只摆「有课的那几天」，周末空着就不占一列
+  // 周一至周五固定显示（没课也保留列，星期五不会消失）；周末有课才加
   const days = React.useMemo(() => {
     const used = new Set(rows.map((r) => r.day))
-    return DAYS.filter((d) => used.has(d.key))
+    const weekdays = new Set(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"])
+    return DAYS.filter((d) => weekdays.has(d.key) || used.has(d.key))
   }, [rows])
 
   const slots = React.useMemo(() => {
@@ -134,6 +135,7 @@ export default function TimetableGrid({
         centerName={centerName || CENTER_LABEL[centerCode || ""] || "PJPC 安亲班"}
         todayKey={todayKey}
         fill={fill}
+        mobileList
       />
     </div>
   )
