@@ -1,16 +1,14 @@
 "use client"
 
 import { useState, useCallback, useEffect, useMemo } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { Calendar, Plus, Edit, Trash2, CheckCircle, XCircle, Clock } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { formatGrade, pbDateTime } from "@/lib/utils"
 import { toast } from "sonner"
@@ -60,9 +58,9 @@ export default function StudentLeaveManagement() {
   const typeLabel = (v: string) => LEAVE_TYPES.find(x => x.value === v)?.label || v
   const statusLabel = (s: string) =>
     s === "approved" ? t("已批准") : s === "rejected" ? t("已拒绝") : s === "cancelled" ? t("已取消") : t("待处理")
-  const statusClass = (s: string) =>
-    s === "approved" ? "bg-green-100 text-green-800" : s === "rejected" ? "bg-red-100 text-red-800"
-    : s === "cancelled" ? "bg-gray-100 text-gray-600" : "bg-yellow-100 text-yellow-800"
+  // 只有待处理 / 已拒绝（要人处理的状态）标琥珀，其余普通灰字
+  const statusTextClass = (s: string) =>
+    s === "pending" || s === "rejected" ? "text-amber-600" : "text-gray-500"
   const dstr = (v?: string) => (v ? String(v).slice(0, 10) : "")
   const appliedText = (r: StudentLeaveRecord) => pbDateTime(r.applied_date || r.created) || "-"
   const studentName = (r: StudentLeaveRecord) =>
@@ -76,7 +74,8 @@ export default function StudentLeaveManagement() {
     try {
       const res = await fetch("/api/students")
       const d = await res.json()
-      const raw = Array.isArray(d) ? d : (d.items || d.data?.items || d.data || d.records || [])
+      // /api/students 返回 { success, students }；以前没接 students，下拉一直是空的（新增请假选不到人）
+      const raw = Array.isArray(d) ? d : (d.students || d.items || d.data?.items || d.data || d.records || [])
       setStudents(raw.map((s: any) => ({ id: s.id, name: s.name, grade: s.grade, center: s.center })))
     } catch { /* 学生列表失败不阻塞请假列表 */ }
   }, [])
@@ -164,32 +163,36 @@ export default function StudentLeaveManagement() {
     } catch (e: any) { toast.error(e.message || t("删除失败")) }
   }
 
+  const hasFilter = filters.studentId !== "all" || filters.status !== "all" || !!filters.month
+
+  const rowActions = (r: StudentLeaveRecord, className = "") => (
+    <div className={`flex items-center gap-1 ${className}`} onClick={(e) => e.stopPropagation()}>
+      {r.status === "pending" && (
+        <>
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-gray-700" onClick={() => setStatus(r, "approved")}>{t("批准")}</Button>
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-gray-700" onClick={() => setStatus(r, "rejected")}>{t("拒绝")}</Button>
+        </>
+      )}
+      <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-gray-500" onClick={() => openEdit(r)}>{t("编辑")}</Button>
+      <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-gray-500" onClick={() => remove(r)}>{t("删除")}</Button>
+    </div>
+  )
+
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        {[
-          { label: t("记录数"), value: stats.total },
-          { label: t("已批准"), value: stats.approved },
-          { label: t("待处理"), value: stats.pending },
-          { label: t("已拒绝"), value: stats.rejected },
-          { label: t("批准天数"), value: stats.days },
-        ].map(x => (
-          <Card key={x.label}>
-            <CardContent className="pt-4">
-              <div className="text-xs text-gray-500">{x.label}</div>
-              <div className="text-2xl font-semibold">{x.value}</div>
-            </CardContent>
-          </Card>
-        ))}
+    <div className="space-y-3">
+      {/* 汇总压一行：只有待处理 > 0 才标琥珀 */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-gray-500">
+        <span className="text-sm text-gray-900 tabular-nums">{t("共")} {stats.total} {t("条")}</span>
+        <span className="tabular-nums">{t("已批准")} {stats.approved}</span>
+        <span className={`tabular-nums ${stats.pending > 0 ? "text-amber-600" : ""}`}>{t("待处理")} {stats.pending}</span>
+        <span className="tabular-nums">{t("已拒绝")} {stats.rejected}</span>
+        <span className="tabular-nums">{t("批准天数")} {stats.days} {t("天")}</span>
+        <Button size="sm" variant="outline" className="ml-auto h-8" onClick={openCreate}>{t("新增请假")}</Button>
       </div>
 
       <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base">{t("学生请假记录")}</CardTitle>
-          <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />{t("新增请假")}</Button>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex flex-wrap gap-2">
+        <CardContent className="pt-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
             <Select value={filters.studentId} onValueChange={(v) => setFilters(f => ({ ...f, studentId: v }))}>
               <SelectTrigger className="w-[220px]"><SelectValue placeholder={t("全部学生")} /></SelectTrigger>
               <SelectContent>
@@ -209,81 +212,64 @@ export default function StudentLeaveManagement() {
             </Select>
             <Input type="month" className="w-[170px]" value={filters.month}
               onChange={(e) => setFilters(f => ({ ...f, month: e.target.value }))} />
-            {(filters.studentId !== "all" || filters.status !== "all" || filters.month) && (
-              <Button variant="ghost" size="sm" onClick={() => setFilters({ studentId: "all", status: "all", month: "" })}>{t("清除")}</Button>
+            {hasFilter && (
+              <Button variant="ghost" size="sm" className="text-xs text-gray-500" onClick={() => setFilters({ studentId: "all", status: "all", month: "" })}>{t("清除")}</Button>
             )}
           </div>
 
           {error && <div className="text-sm text-red-600">{error}</div>}
-          {loading ? <div className="py-8 text-center text-sm text-gray-500">{t("加载中…")}</div> : (<>
-            <div className="hidden md:block">
-            <Table>
-              <TableHeader><TableRow>
-                <TableHead>{t("学生")}</TableHead><TableHead>{t("年级")}</TableHead><TableHead>{t("类型")}</TableHead>
-                <TableHead>{t("起止")}</TableHead><TableHead>{t("天数")}</TableHead><TableHead>{t("状态")}</TableHead><TableHead>{t("申请时间")}</TableHead>
-                <TableHead>{t("原因")}</TableHead><TableHead className="text-right">{t("操作")}</TableHead>
-              </TableRow></TableHeader>
-              <TableBody>
-                {records.length === 0 ? (
-                  <TableRow><TableCell colSpan={9} className="text-center text-sm text-gray-500 py-8">{t("暂无请假记录")}</TableCell></TableRow>
-                ) : records.map(r => (
-                  <TableRow key={r.id}>
-                    <TableCell className="font-medium">{studentName(r)}</TableCell>
-                    <TableCell className="text-xs text-gray-500">{studentGrade(r) || "-"}</TableCell>
-                    <TableCell><Badge variant="secondary">{t(typeLabel(r.leave_type))}</Badge></TableCell>
-                    <TableCell className="text-xs whitespace-nowrap">{dstr(r.start_date)} → {dstr(r.end_date)}</TableCell>
-                    <TableCell>{r.total_days ?? "-"}</TableCell>
-                    <TableCell><Badge className={statusClass(r.status)}>{statusLabel(r.status)}</Badge></TableCell>
-                    <TableCell className="text-xs whitespace-nowrap text-gray-600">{appliedText(r)}</TableCell>
-                    <TableCell className="text-xs text-gray-600 max-w-[220px] truncate" title={r.reason || ""}>{r.reason || "-"}</TableCell>
-                    <TableCell className="text-right whitespace-nowrap">
-                      {r.status === "pending" && (
-                        <>
-                          <Button variant="ghost" size="sm" onClick={() => setStatus(r, "approved")} title={t("批准")}><CheckCircle className="w-4 h-4 text-green-600" /></Button>
-                          <Button variant="ghost" size="sm" onClick={() => setStatus(r, "rejected")} title={t("拒绝")}><XCircle className="w-4 h-4 text-red-600" /></Button>
-                        </>
-                      )}
-                      <Button variant="ghost" size="sm" onClick={() => openEdit(r)}><Edit className="w-4 h-4" /></Button>
-                      <Button variant="ghost" size="sm" onClick={() => remove(r)}><Trash2 className="w-4 h-4 text-red-500" /></Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          {loading ? (
+            <div className="space-y-2">
+              {[0,1,2,3,4,5,6,7].map(i => <div key={i} className="h-10 rounded bg-gray-100" />)}
+            </div>
+          ) : records.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-500 border rounded">{t("暂无请假记录")}</p>
+          ) : (<>
+            {/* 桌面：7 列表格，整行可点进编辑 */}
+            <div className="hidden md:block overflow-x-auto">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead>{t("学生")}</TableHead><TableHead>{t("类型")}</TableHead><TableHead>{t("起止")}</TableHead>
+                  <TableHead>{t("状态")}</TableHead><TableHead>{t("申请时间")}</TableHead><TableHead>{t("原因")}</TableHead>
+                  <TableHead className="text-right">{t("操作")}</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {records.map(r => (
+                    <TableRow key={r.id} className="cursor-pointer hover:bg-gray-50" onClick={() => openEdit(r)}>
+                      <TableCell className="whitespace-nowrap py-2">
+                        <span className="inline-block max-w-[150px] truncate align-bottom text-sm text-gray-900" title={studentName(r)}>{studentName(r)}</span>
+                        {studentGrade(r) && <span className="ml-2 text-xs text-gray-500">{studentGrade(r)}</span>}
+                      </TableCell>
+                      <TableCell className="text-xs text-gray-600 whitespace-nowrap py-2">{t(typeLabel(r.leave_type))}</TableCell>
+                      <TableCell className="text-xs whitespace-nowrap tabular-nums py-2">{dstr(r.start_date)} → {dstr(r.end_date)} · {r.total_days ?? "-"} {t("天")}</TableCell>
+                      <TableCell className={`text-xs whitespace-nowrap py-2 ${statusTextClass(r.status)}`}>{statusLabel(r.status)}</TableCell>
+                      <TableCell className="text-xs text-gray-500 whitespace-nowrap py-2">{appliedText(r)}</TableCell>
+                      <TableCell className="text-xs text-gray-500 max-w-[150px] truncate py-2" title={r.reason || ""}>{r.reason || "-"}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap py-2">{rowActions(r, "justify-end")}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
 
-            {/* 手机：一条请假一张卡 */}
+            {/* 手机：一条请假一行，点开编辑 */}
             <div className="divide-y divide-gray-100 md:hidden">
-              {records.length === 0 ? (
-                <p className="py-10 text-center text-sm text-gray-500">{t("暂无请假记录")}</p>
-              ) : records.map((r) => (
-                <div key={r.id} className="px-3 py-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-gray-800">{studentName(r)}</p>
-                      <p className="text-[11px] text-gray-500">{studentGrade(r) || "-"}</p>
-                    </div>
-                    <Badge className={`shrink-0 ${statusClass(r.status)}`}>{statusLabel(r.status)}</Badge>
+              {records.map((r) => (
+                <div key={r.id} className="py-2.5 cursor-pointer" onClick={() => openEdit(r)}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="min-w-0 truncate text-sm text-gray-900">
+                      {studentName(r)}
+                      {studentGrade(r) && <span className="ml-1.5 text-xs text-gray-500">{studentGrade(r)}</span>}
+                    </p>
+                    <span className={`shrink-0 text-xs ${statusTextClass(r.status)}`}>{statusLabel(r.status)}</span>
                   </div>
-
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-600">
-                    <Badge variant="secondary">{t(typeLabel(r.leave_type))}</Badge>
-                    <span className="whitespace-nowrap">{dstr(r.start_date)} → {dstr(r.end_date)}</span>
-                    <span>{r.total_days ?? "-"} {t("天")}</span>
-                  </div>
-
-                  {r.reason ? <p className="mt-1 line-clamp-2 text-[11px] text-gray-500">{r.reason}</p> : null}
-                  <p className="mt-1 text-[10px] text-gray-400">{t("申请时间")}{t("：")}{appliedText(r)}</p>
-
-                  <div className="mt-2 flex justify-end gap-1">
-                    {r.status === "pending" && (
-                      <>
-                        <Button variant="ghost" size="sm" onClick={() => setStatus(r, "approved")} title={t("批准")}><CheckCircle className="w-4 h-4 text-green-600" /></Button>
-                        <Button variant="ghost" size="sm" onClick={() => setStatus(r, "rejected")} title={t("拒绝")}><XCircle className="w-4 h-4 text-red-600" /></Button>
-                      </>
-                    )}
-                    <Button variant="ghost" size="sm" onClick={() => openEdit(r)}><Edit className="w-4 h-4" /></Button>
-                    <Button variant="ghost" size="sm" onClick={() => remove(r)}><Trash2 className="w-4 h-4 text-red-500" /></Button>
+                  <p className="mt-0.5 text-xs text-gray-500 tabular-nums">
+                    {t(typeLabel(r.leave_type))} · {dstr(r.start_date)} → {dstr(r.end_date)} · {r.total_days ?? "-"} {t("天")}
+                  </p>
+                  {r.reason ? <p className="mt-0.5 line-clamp-2 text-xs text-gray-500">{r.reason}</p> : null}
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-gray-400">{t("申请时间")}{t("：")}{appliedText(r)}</span>
+                    {rowActions(r, "-mr-1")}
                   </div>
                 </div>
               ))}
