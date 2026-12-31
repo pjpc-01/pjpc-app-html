@@ -4755,4 +4755,10 @@ export const ZH_TO_EN: Record<string, string> = {
   "提议人": "Proposed by",
   "仅限本人兑换": "Only the proposer can redeem",
   "我的投入记录": "My investments",
+  "成绩明细": "Grade details",
+  "科": "subjects",
+  "暂无成绩": "No grades",
+  "录入分析": "Entry & analysis",
+  "隐藏分析": "Hide analysis",
+  "显示分析": "Show analysis",
 }
