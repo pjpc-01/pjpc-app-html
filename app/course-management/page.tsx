@@ -61,7 +61,7 @@ export default function CourseManagementPage() {
         </section>
 
         <section>
-          <h2 className="text-lg font-semibold mb-3">{t('course.course_management')}</h2>
+          <h2 className="text-lg font-semibold mb-3">{t("课程")}</h2>
           <ClassManagement />
         </section>
       </div>
