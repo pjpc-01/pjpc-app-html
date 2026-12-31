@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: '这个物品已经换完了' }, { status: 400 })
     }
 
-    const donated = (logs.items || []).reduce((a: number, x: any) => a + Number(x.points || 0), 0)
+    const donated = (logs.items || []).filter((x: any) => String(x.status || '') !== 'refunded').reduce((a: number, x: any) => a + Number(x.points || 0), 0)
     const spent = (reds.items || []).filter((x: any) => x.status !== 'rejected').reduce((a: number, x: any) => a + Number(x.cost || 0), 0)
     const held = await pendingRedeemCost(token, sid)
     const balanceNow = Number(student.contribution_points || 0)

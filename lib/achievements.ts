@@ -31,14 +31,14 @@ export async function computeEarned(token: string, sid: string) {
   const code = String(student.student_id || '')
   const earned = new Set<string>()
 
-  const firstDonate = await pbGet(token, 'contribution_logs/records?perPage=1&sort=created&filter=' + encodeURIComponent('kind="donate"'))
+  const firstDonate = await pbGet(token, 'contribution_logs/records?perPage=1&sort=created&filter=' + encodeURIComponent('kind="donate" && status != "refunded"'))
   if (firstDonate.items?.[0]?.student === sid) earned.add('first_contributor')
 
   const firstRedeem = await pbGet(token, 'reward_redemptions/records?perPage=1&sort=created')
   if (firstRedeem.items?.[0]?.student === sid) earned.add('first_redeem')
 
   // 真分页：一个学生捐上百次就会超 500（以前静默少算，成就就永远拿不到）
-  const logRows = await pbListAll<any>('contribution_logs', 'filter=' + encodeURIComponent(`kind="donate" && student="${pbEsc(sid)}"`), { token })
+  const logRows = await pbListAll<any>('contribution_logs', 'filter=' + encodeURIComponent(`kind="donate" && status != "refunded" && student="${pbEsc(sid)}"`), { token })
   const contributed = logRows.reduce((a: number, x: any) => a + Number(x.points || 0), 0)
   if (contributed >= 100) earned.add('contributor_100')
   if (contributed >= 500) earned.add('contributor_500')
