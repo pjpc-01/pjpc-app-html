@@ -2,7 +2,6 @@
 import { localDateKey } from '@/lib/date-utils'
 
 import { useState, useEffect, useCallback } from "react"
-import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -11,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useLanguage } from "@/contexts/language-context"
-import { Plus, Pencil, Trash2, Landmark, Wallet, TrendingDown, CalendarClock, HandCoins, Loader2 } from "lucide-react"
+import { Plus, Pencil, Trash2, HandCoins, Loader2 } from "lucide-react"
 
 interface Debt {
   id: string
@@ -43,11 +42,6 @@ interface Payment {
 const rm = (n: number) => `RM ${(Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 const STATUS_LABEL: Record<string, string> = { active: "进行中", settled: "已还清", paused: "暂停" }
-const STATUS_CLASS: Record<string, string> = {
-  active: "bg-blue-100 text-blue-700",
-  settled: "bg-emerald-100 text-emerald-700",
-  paused: "bg-amber-100 text-amber-700",
-}
 
 export default function DebtManagement() {
   const { t } = useLanguage()
@@ -157,39 +151,39 @@ export default function DebtManagement() {
     await load()
   }
 
-  const cards = [
-    { label: t("债务总额"), value: rm(summary?.totalPrincipal ?? 0), sub: `${summary?.count ?? 0} ${t("笔")} · ${t("进行中")} ${summary?.activeCount ?? 0}`, icon: Landmark, cls: "bg-rose-500" },
-    { label: t("已还合计"), value: rm(summary?.totalPaid ?? 0), sub: t("累计还款"), icon: HandCoins, cls: "bg-emerald-500" },
-    { label: t("剩余欠款"), value: rm(summary?.totalRemaining ?? 0), sub: t("本金 − 已还"), icon: TrendingDown, cls: "bg-amber-500" },
-    { label: t("每月应还"), value: rm(summary?.monthlyTotal ?? 0), sub: t("进行中的债务合计"), icon: CalendarClock, cls: "bg-blue-500" },
-  ]
-
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {cards.map((c) => (
-          <Card key={c.label} className="border-gray-200">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className={`p-2 rounded-lg ${c.cls}`}><c.icon className="h-5 w-5 text-white" /></div>
-              <div className="min-w-0">
-                <p className="text-xs text-gray-500">{t(c.label)}</p>
-                <p className="text-xl font-bold truncate">{c.value}</p>
-                <p className="text-[11px] text-gray-400">{c.sub}</p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+    <div className="space-y-4">
+      <div className="rounded-xl bg-white p-3 ring-1 ring-slate-200/70">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+          <div>
+            <div className="text-[11px] text-slate-500">{t("已还合计")}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">{rm(summary?.totalPaid ?? 0)}</div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t("剩余欠款")}</div>
+            <div className={`text-lg font-semibold tabular-nums ${(summary?.totalRemaining ?? 0) > 0 ? "text-rose-600" : "text-slate-900"}`}>{rm(summary?.totalRemaining ?? 0)}</div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t("每月应还")}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">{rm(summary?.monthlyTotal ?? 0)}</div>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500">{t("笔数")}</div>
+            <div className="text-lg font-semibold tabular-nums text-slate-900">
+              {summary?.count ?? 0}
+              <span className="ml-1.5 text-[11px] font-normal text-slate-500">{t("进行中")} {summary?.activeCount ?? 0}</span>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-500">{t("还款只记在这里，不会进「支出」，避免影响经营成本与利润")}</p>
-        <Button onClick={openNew} className="flex items-center gap-2"><Plus className="h-4 w-4" />{t("加债务")}</Button>
+      <div className="flex justify-end gap-2">
+        <Button onClick={openNew} className="shrink-0 flex items-center gap-2"><Plus className="h-4 w-4" />{t("加债务")}</Button>
       </div>
 
       {error && <div className="text-sm text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{error}</div>}
 
-      <Card className="border-gray-200">
-        <CardContent className="p-0">
+      <div className="overflow-hidden rounded-xl bg-white ring-1 ring-slate-200/70">
           {/* 桌面表格；手机走下面的卡片 */}
           <div className="hidden md:block">
           <Table>
@@ -215,21 +209,25 @@ export default function DebtManagement() {
               ) : debts.map((d) => (
                 <TableRow key={d.id}>
                   <TableCell className="font-medium">{d.name}{d.note ? <span className="block text-[11px] text-gray-400">{d.note}</span> : null}</TableCell>
-                  <TableCell>{d.type ? <Badge variant="outline">{d.type}</Badge> : <span className="text-gray-400">—</span>}</TableCell>
-                  <TableCell className="text-right">{rm(d.principal)}</TableCell>
-                  <TableCell className="text-right">{d.monthlyAmount ? rm(d.monthlyAmount) : "—"}</TableCell>
-                  <TableCell>{d.paymentDay ? `${d.paymentDay} 号` : "—"}</TableCell>
-                  <TableCell className="text-right text-emerald-700">{rm(d.paid)}</TableCell>
-                  <TableCell className="text-right text-rose-700">{rm(d.remaining)}</TableCell>
+                  <TableCell className="text-slate-600">{d.type || <span className="text-slate-400">—</span>}</TableCell>
+                  <TableCell className="text-right tabular-nums whitespace-nowrap">{rm(d.principal)}</TableCell>
+                  <TableCell className="text-right tabular-nums whitespace-nowrap">{d.monthlyAmount ? rm(d.monthlyAmount) : "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap">{d.paymentDay ? `${d.paymentDay} 号` : "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums whitespace-nowrap">{rm(d.paid)}</TableCell>
+                  <TableCell className="text-right tabular-nums whitespace-nowrap">{rm(d.remaining)}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <div className="h-2 w-16 bg-gray-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-emerald-500" style={{ width: `${d.progress}%` }} />
+                      <div className="h-1.5 w-16 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="h-full bg-slate-600" style={{ width: `${d.progress}%` }} />
                       </div>
-                      <span className="text-xs text-gray-500">{d.progress}%</span>
+                      <span className="text-xs tabular-nums text-slate-500">{d.progress}%</span>
                     </div>
                   </TableCell>
-                  <TableCell><Badge className={STATUS_CLASS[d.status || "active"]}>{STATUS_LABEL[d.status || "active"]}</Badge></TableCell>
+                  <TableCell>
+                    {(d.status || "active") === "paused"
+                      ? <Badge className="bg-amber-100 text-amber-700">{STATUS_LABEL.paused}</Badge>
+                      : <span className="text-slate-600">{STATUS_LABEL[d.status || "active"]}</span>}
+                  </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
                       <Button size="sm" variant="outline" onClick={() => openPay(d)} title={t("记录还款")}><HandCoins className="h-4 w-4" /></Button>
@@ -256,29 +254,31 @@ export default function DebtManagement() {
                     <p className="truncate text-sm font-semibold text-gray-800">{d.name}</p>
                     {d.note ? <p className="truncate text-[11px] text-gray-400">{d.note}</p> : null}
                   </div>
-                  <Badge className={`shrink-0 ${STATUS_CLASS[d.status || "active"]}`}>{STATUS_LABEL[d.status || "active"]}</Badge>
+                  {(d.status || "active") === "paused"
+                    ? <Badge className="shrink-0 bg-amber-100 text-amber-700">{STATUS_LABEL.paused}</Badge>
+                    : <span className="shrink-0 text-[11px] text-slate-500">{STATUS_LABEL[d.status || "active"]}</span>}
                 </div>
 
-                <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-md bg-gray-50 py-1.5">
-                    <p className="text-[10px] text-gray-500">{t("本金")}</p>
-                    <p className="text-[13px] font-semibold text-gray-800">{rm(d.principal)}</p>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  <div>
+                    <p className="text-[10px] text-slate-500">{t("本金")}</p>
+                    <p className="text-[13px] font-semibold tabular-nums text-slate-900">{rm(d.principal)}</p>
                   </div>
-                  <div className="rounded-md bg-emerald-50 py-1.5">
-                    <p className="text-[10px] text-emerald-700">{t("已还")}</p>
-                    <p className="text-[13px] font-semibold text-emerald-700">{rm(d.paid)}</p>
+                  <div>
+                    <p className="text-[10px] text-slate-500">{t("已还")}</p>
+                    <p className="text-[13px] font-semibold tabular-nums text-slate-900">{rm(d.paid)}</p>
                   </div>
-                  <div className="rounded-md bg-rose-50 py-1.5">
-                    <p className="text-[10px] text-rose-700">{t("剩余")}</p>
-                    <p className="text-[13px] font-semibold text-rose-700">{rm(d.remaining)}</p>
+                  <div>
+                    <p className="text-[10px] text-slate-500">{t("剩余")}</p>
+                    <p className="text-[13px] font-semibold tabular-nums text-slate-900">{rm(d.remaining)}</p>
                   </div>
                 </div>
 
                 <div className="mt-2 flex items-center gap-2">
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
-                    <div className="h-full bg-emerald-500" style={{ width: `${d.progress}%` }} />
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full bg-slate-600" style={{ width: `${d.progress}%` }} />
                   </div>
-                  <span className="shrink-0 text-[11px] text-gray-500">{d.progress}%</span>
+                  <span className="shrink-0 text-[11px] tabular-nums text-slate-500">{d.progress}%</span>
                 </div>
 
                 <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-gray-500">
@@ -295,8 +295,7 @@ export default function DebtManagement() {
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
+      </div>
 
       {/* 新增 / 编辑 */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
