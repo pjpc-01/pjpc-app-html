@@ -24,6 +24,7 @@ import {
   MIN_SUPPORTED_VERSION_CODE,
   APK_URL,
   RELEASE_URL,
+  RELEASE_NOTES,
 } from '@/lib/app-release'
 
 // 强制更新开关：临时出问题时可以关掉，只提示不拦
@@ -58,7 +59,7 @@ export async function GET() {
       minSupportedVersionCode: minCode,
       apkUrl: APK_URL,
       releaseUrl: RELEASE_URL,
-      updateNotes: 'App 内直接下载安装更新，不用去浏览器。',
+      updateNotes: RELEASE_NOTES,
 
       // 兼容旧字段（旧壳只认这个）
       minNativeVersion: minCode,
