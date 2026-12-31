@@ -289,6 +289,9 @@ export default function ContributionBody() {
                 <Thumb url={x.image_url} alt={x.name} />
                 <div className="flex flex-1 flex-col gap-2 p-3">
                   <p className="line-clamp-2 min-h-[2.5rem] text-sm font-medium">{x.name}</p>
+                  {x.proposed_by_name && (
+                    <p className="line-clamp-1 text-[10.5px] text-neutral-500">{t("提议人")} · {x.proposed_by_name}</p>
+                  )}
                   <div>
                     <p className="text-sm font-semibold text-orange-600">
                       {x.current_points} <span className="text-xs font-normal text-gray-500">/ {x.target_points}</span>
@@ -324,6 +327,9 @@ export default function ContributionBody() {
                 <Thumb url={x.image_url} alt={x.name} badge={t("已完成")} />
                 <div className="flex flex-1 flex-col gap-2 p-3">
                   <p className="line-clamp-2 min-h-[2.5rem] text-sm font-medium">{x.name}</p>
+                  {x.proposed_by_name && (
+                    <p className="line-clamp-1 text-[10.5px] text-neutral-500">{t("提议人")} · {x.proposed_by_name}</p>
+                  )}
                   <p className="text-xs text-gray-500">{t("已经筹集够了")}</p>
                   <div className="mt-auto pt-1 text-xs text-gray-500">{t("查看详情")}</div>
                 </div>
@@ -346,11 +352,15 @@ export default function ContributionBody() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {rewards.map((x: Any_) => {
               const short = b.available < x.cost_points
+              const privateOther = !!x.proposed_by && String(x.proposed_by) !== String(data?.student?.id || '')
               return (
                 <div key={x.id} className="flex flex-col overflow-hidden rounded-xl border bg-white transition-shadow hover:shadow-md">
-                  <Thumb url={x.image_url} alt={x.name} />
+                  <Thumb url={x.image_url} alt={x.name} badge={x.proposed_by_name ? t("私人物品") : undefined} />
                   <div className="flex flex-1 flex-col gap-2 p-3">
                     <p className="line-clamp-2 min-h-[2.5rem] text-sm font-medium">{x.name}</p>
+                    {x.proposed_by_name && (
+                      <p className="line-clamp-1 text-[10.5px] text-neutral-500">{t("提议人")} · {x.proposed_by_name}</p>
+                    )}
                     {x.description && <p className="line-clamp-1 text-xs text-gray-500">{x.description}</p>}
                     <p className="text-base font-semibold text-orange-600">
                       {x.cost_points}
@@ -361,9 +371,9 @@ export default function ContributionBody() {
                     </p>
                     <button
                       className="mt-auto w-full rounded-md bg-orange-500 py-2 text-sm font-medium text-white hover:bg-orange-600 disabled:bg-gray-200 disabled:text-gray-500"
-                      disabled={busy || short}
+                      disabled={busy || short || privateOther}
                       onClick={() => redeem(x)}
-                    >{short ? `${t("还差")} ${x.cost_points - b.available}` : t("兑换")}</button>
+                    >{privateOther ? t("仅限本人兑换") : short ? `${t("还差")} ${x.cost_points - b.available}` : t("兑换")}</button>
                   </div>
                 </div>
               )
@@ -467,7 +477,7 @@ export default function ContributionBody() {
       {/* 记录 */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="rounded-xl border bg-white">
-          <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold"><Trophy className="h-4 w-4 text-gray-500" />{t("我的贡献记录")}</div>
+          <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold"><Trophy className="h-4 w-4 text-gray-500" />{t("我的投入记录")}</div>
           <div className="px-4 py-2">
             {(data.my_logs || []).length === 0 ? <p className="py-3 text-sm text-gray-500">{t("还没有贡献记录")}</p> : (
               <ul className="divide-y">
@@ -477,7 +487,9 @@ export default function ContributionBody() {
                       <p>{x.item_name || "-"}</p>
                       <p className="text-xs text-gray-400">{pbDateKey(x.created)}</p>
                     </div>
-                    <span className="font-medium text-orange-600">+{x.points}</span>
+                    <span className={x.status === "refunded" ? "font-medium text-neutral-400" : "font-medium text-orange-600"}>
+                      {x.status === "refunded" ? `${t("已退回")} ${x.points}` : `+${x.points}`}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -522,6 +534,9 @@ export default function ContributionBody() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-base font-semibold">{detailItem.name}</p>
+                  {detailItem.proposed_by_name && (
+                    <p className="mt-1 text-[11px] text-neutral-500">{t("提议人")} · {detailItem.proposed_by_name}</p>
+                  )}
                   <p className="mt-1 text-xs text-gray-500">
                     {t("已筹")} {detailItem.current_points} / {detailItem.target_points}
                     {isDone ? ` · ${t("已完成")}` : ""}

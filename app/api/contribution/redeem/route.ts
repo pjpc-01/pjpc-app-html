@@ -49,6 +49,9 @@ export async function POST(request: NextRequest) {
     if (!student) return NextResponse.json({ success: false, error: '找不到学生资料' }, { status: 404 })
     if (!item) return NextResponse.json({ success: false, error: '找不到这个物品' }, { status: 404 })
     if ((item.status || 'active') !== 'active') return NextResponse.json({ success: false, error: '这个物品已经下架了' }, { status: 400 })
+    if (item.proposed_by && String(item.proposed_by) !== sid) {
+      return NextResponse.json({ success: false, error: `这是 ${item.proposed_by_name || '其他同学'} 申请的私人物品，只有本人可以兑换` }, { status: 403 })
+    }
     if (item.stock !== undefined && item.stock !== null && Number(item.stock) <= 0) {
       return NextResponse.json({ success: false, error: '这个物品已经换完了' }, { status: 400 })
     }

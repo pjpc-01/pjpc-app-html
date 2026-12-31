@@ -113,12 +113,16 @@ export async function GET(request: NextRequest) {
         target_points: Number(x.target_points || 0),
         current_points: Number(x.current_points || 0),
         status: x.status || 'active',
+        proposed_by: x.proposed_by || '',
+        proposed_by_name: x.proposed_by_name || '',
         progress: Number(x.target_points || 0) > 0 ? Math.min(100, Math.round((Number(x.current_points || 0) / Number(x.target_points)) * 100)) : 0,
       })),
       rewards: (rewards.items || []).map((x: any) => ({
         id: x.id, name: x.name, description: x.description || '', cost_points: Number(x.cost_points || 0),
         image_url: x.image ? `/api/pocketbase-proxy/api/files/${x.collectionId}/${x.id}/${x.image}` : '',
         stock: x.stock === undefined || x.stock === null ? null : Number(x.stock), status: x.status || 'active',
+        proposed_by: x.proposed_by || '',
+        proposed_by_name: x.proposed_by_name || '',
       })),
       my_logs: myLogs.items || [],
       // 我给哪个物品投了多少（按物品汇总，带锁定/已发放/已退回状态）

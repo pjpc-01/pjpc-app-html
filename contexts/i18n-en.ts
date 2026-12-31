@@ -1399,6 +1399,9 @@ export const EN: Record<string, string> = {
     "常用功能": "Quick actions",
     "考勤": "Attendance",
     "这天没有课": "No classes",
+    "提议人": "Proposed by",
+    "仅限本人兑换": "Only the proposer can redeem",
+    "我的投入记录": "My investments",
 }
 
 export { ZH_TO_EN }

@@ -182,6 +182,9 @@ export async function PATCH(request: NextRequest) {
             cost_points: Math.max(0, Math.round(Number(body.cost_points || 0))),
             stock: Math.max(0, Math.round(Number(body.stock ?? 1))),
             status: 'active',
+            proposed_by: rec.student || '',
+            proposed_by_name: rec.student_name || '',
+            request_id: rec.id,
           }) })
         if (r.ok) created = await r.json()
       } else {
@@ -192,6 +195,9 @@ export async function PATCH(request: NextRequest) {
             target_points: Math.max(1, Math.round(Number(body.target_points || 1000))),
             current_points: 0,
             status: 'active',
+            proposed_by: rec.student || '',
+            proposed_by_name: rec.student_name || '',
+            request_id: rec.id,
           }) })
         if (r.ok) created = await r.json()
       }
