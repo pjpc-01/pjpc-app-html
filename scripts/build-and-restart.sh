@@ -23,10 +23,10 @@ systemctl --user stop pjpc-watchdog.timer pjpc-watchdog.service >/dev/null 2>&1 
 mkdir -p "$STAGE"
 # 只同步代码；node_modules / public 用符号链接，pb_data 不复制
 rsync -a --delete \
-  --exclude '.next' --exclude '.next.bak' \
-  --exclude 'node_modules' --exclude 'public' --exclude 'pb_data' \
-  --exclude '.git' --exclude '.venv' --exclude '.fonttools-venv' \
-  --exclude 'mobile' --exclude 'backups' --exclude 'reports' --exclude 'logs' \
+  --exclude '/.next' --exclude '/.next.bak' \
+  --exclude '/node_modules' --exclude '/public' --exclude '/pb_data' \
+  --exclude '/.git' --exclude '/.venv' --exclude '/.fonttools-venv' \
+  --exclude '/mobile' --exclude '/backups' --exclude '/reports' --exclude '/logs' \
   "$LIVE/" "$STAGE/"
 rm -rf "$STAGE/.next" "$STAGE/.next.bak"
 rm -rf "$STAGE/node_modules" "$STAGE/public"
