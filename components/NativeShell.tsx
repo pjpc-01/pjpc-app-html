@@ -193,7 +193,7 @@ export default function NativeShell() {
 
   if (blocked) {
     return (
-      <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-4 bg-white px-6 text-center">
+      <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-4 bg-white px-6 text-center" style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 24px)", paddingBottom: "max(env(safe-area-inset-bottom, 0px), 24px)" }}>
         <div className="text-base font-semibold text-gray-900">{t("这个版本的 App 已经不能再用了")}</div>
         <div className="text-sm leading-relaxed text-gray-600">
           {t("必须更新到")} {blocked.latestVersionName} {t("才能继续使用。")}
@@ -215,7 +215,7 @@ export default function NativeShell() {
 
   if (update && !dismissed) {
     return (
-      <div className="fixed inset-x-0 top-0 z-[9998] flex items-center gap-2 bg-amber-500 px-3 py-2 text-white shadow">
+      <div className="fixed inset-x-0 top-0 z-[9998] flex items-center gap-2 bg-amber-500 px-3 py-2 text-white shadow" style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 36px)" }}>
         <div className="min-w-0 flex-1 text-[13px] leading-tight">
           <span className="font-semibold">{t("有新版本")} {update.latestVersionName}</span>
           <span className="ml-1 opacity-90">{update.updateNotes}</span>
