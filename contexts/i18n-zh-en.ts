@@ -4761,4 +4761,8 @@ export const ZH_TO_EN: Record<string, string> = {
   "录入分析": "Entry & analysis",
   "隐藏分析": "Hide analysis",
   "显示分析": "Show analysis",
+  "USB 读卡器已启动 · 任何页面刷卡自动打卡": "USB card reader active · swipe on any page to check in",
+  "已签退": "Signed out",
+  "仅签到": "Signed in",
+  "早退": "Left early",
 }

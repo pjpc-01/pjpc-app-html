@@ -4,10 +4,9 @@ import { gradeLabel } from '@/lib/grades'
 import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import {
-  SmartphoneNfc, Users, Clock, RefreshCw, Search, X,
-  Loader2, GraduationCap, User, LogIn, LogOut, BarChart3, ChevronLeft, ChevronRight, CalendarDays, Download,
+  SmartphoneNfc, Clock, RefreshCw, Search,
+  ChevronLeft, ChevronRight, Download,
 } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import MonthGrid from "@/components/calendar/MonthGrid"
@@ -145,12 +144,6 @@ export default function UnifiedAttendanceHub() {
     }
   }, [fetchRecords, fetchReport])
 
-  const fmtTime = (iso: string | null) => {
-    if (!iso) return "—"
-    try { return new Date(iso).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) }
-    catch { return iso.slice(11, 16) }
-  }
-
   const fmtTimeSec = (iso: string) => {
     if (!iso) return "—"
     try { return new Date(iso).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) }
@@ -170,101 +163,85 @@ export default function UnifiedAttendanceHub() {
 
   return (
     <div className="space-y-4">
-      {/* Live stats — always shown */}
-      <div className="grid grid-cols-3 gap-3">
-        {[{ icon: Users, color: "text-blue-500", label: "打卡人数", val: uniquePeople, vc: "" },
-          { icon: LogIn, color: "text-green-500", label: "签到", val: checkIns, vc: "text-green-600" },
-          { icon: LogOut, color: "text-amber-500", label: "签退", val: checkOuts, vc: "text-amber-600" },
-        ].map((s, i) => (
-          <div key={i} className="bg-white rounded-lg border px-3 py-2 flex items-center gap-2">
-            <s.icon className={`h-4 w-4 ${s.color}`} />
-            <div><p className="text-[10px] text-gray-400">{s.label}</p><p className={`text-lg font-bold ${s.vc}`}>{s.val}</p></div>
-          </div>
-        ))}
+      {/* 今日汇总 + 手机 NFC */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-4 text-xs text-gray-500">
+          <span>{t("打卡人数")} <span className="ml-0.5 text-sm font-semibold text-gray-900 tabular-nums">{uniquePeople}</span></span>
+          <span>{t("签到")} <span className="ml-0.5 text-sm font-semibold text-gray-900 tabular-nums">{checkIns}</span></span>
+          <span>{t("签退")} <span className="ml-0.5 text-sm font-semibold text-gray-900 tabular-nums">{checkOuts}</span></span>
+        </div>
+        <span className="text-[11px] text-gray-400">{t("USB 读卡器已启动 · 任何页面刷卡自动打卡")}</span>
+        <Button size="sm" variant="outline" onClick={() => setShowNfc(v => !v)} className="ml-auto h-7 text-xs">
+          <SmartphoneNfc className="h-3.5 w-3.5 mr-1" />{showNfc ? t("关闭") : t("手机 NFC 打卡")}
+        </Button>
       </div>
+      {showNfc && <NfcTapReader />}
 
-      {/* NFC + Live Records */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="h-full">
-          <div className="px-3 py-2 rounded-lg text-sm flex items-center gap-2 border bg-green-50 border-green-200 text-green-700 mb-3">
-            <div className="w-2 h-2 rounded-full bg-green-500" />
-            <span className="font-medium text-xs">{t("💳 USB 读卡器全局启动 — 任何页面刷卡自动打卡")}</span>
+      {/* 实时打卡 */}
+      <Card>
+        <CardHeader className="pb-2 flex flex-row items-center justify-between">
+          <CardTitle className="text-sm font-medium text-slate-700">
+            {t("实时打卡")}
+            <span className="ml-1.5 text-xs font-normal text-slate-400 tabular-nums">{records.length}</span>
+          </CardTitle>
+          <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 rounded-lg bg-gray-100 p-0.5">
+              {([["all", t("card.all")], ["student", t("common.student")], ["teacher", t("teacher.teacher")]] as const).map(([v, label]) => (
+                <button key={v} type="button" onClick={() => setTypeFilter(v)} className={`rounded-md px-2 py-1 text-[11px] font-medium ${typeFilter === v ? "bg-white shadow-sm text-gray-900" : "text-gray-500"}`}>{label}</button>
+              ))}
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => { fetchRecords(); fetchReport() }} className="h-7 w-7 p-0"><RefreshCw className="h-3.5 w-3.5" /></Button>
           </div>
-          {showNfc ? <NfcTapReader /> : (
-            <Card className="border-2 border-dashed border-blue-200 bg-gradient-to-br from-blue-50/50 to-white h-[calc(100%-2.5rem)]">
-              <CardContent className="p-4 text-center h-full flex flex-col items-center justify-center">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-100 mb-4">
-                  <SmartphoneNfc className="h-8 w-8 text-blue-500" />
+        </CardHeader>
+        <CardContent className="p-0">
+          {loading ? (
+            <div className="overflow-hidden">
+              {[0, 1, 2, 3].map(i => (
+                <div key={i} className="flex items-center gap-3 px-4 py-2.5 border-b border-gray-50 last:border-0">
+                  <div className="h-3.5 w-28 bg-gray-100 rounded" />
+                  <div className="h-3 w-10 bg-gray-100 rounded" />
+                  <div className="ml-auto h-3 w-16 bg-gray-100 rounded" />
                 </div>
-                <h3 className="text-base font-bold text-gray-700 mb-2">{t("手机 NFC 打卡")}</h3>
-                <p className="text-sm text-gray-400 mb-4">{t("Android Chrome 可用")}</p>
-                <Button onClick={() => setShowNfc(true)} size="sm" variant="outline" className="text-blue-600 border-blue-300">
-                  <SmartphoneNfc className="h-4 w-4 mr-1" /> {t("打开")}
-                </Button>
-              </CardContent>
-            </Card>
+              ))}
+            </div>
+          ) : records.length === 0 ? (
+            <div className="px-4 py-8 text-center text-xs text-gray-400">{t("刷卡后自动出现")}</div>
+          ) : (
+            <div className="max-h-[320px] overflow-y-auto">
+              {records.map(rec => (
+                <div key={rec.id} className="flex items-center gap-3 px-4 py-2 border-b border-gray-50 last:border-0">
+                  <span className="font-medium text-sm truncate">{rec.person_name}</span>
+                  <span className="text-[11px] text-gray-400 shrink-0">{rec.person_type === "teacher" ? t("教师") : t("学生")}</span>
+                  <span className="ml-auto text-[11px] text-gray-500 shrink-0">{rec.action}</span>
+                  <span className="text-xs text-gray-400 w-16 text-right tabular-nums shrink-0">{fmtTimeSec(rec.timestamp)}</span>
+                </div>
+              ))}
+            </div>
           )}
-        </div>
-
-        <div>
-          <Card>
-            <CardHeader className="pb-2 flex flex-row items-center justify-between">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <Clock className="h-4 w-4 text-gray-500" /> {t("实时打卡")}
-                <Badge variant="secondary" className="text-[10px]">{records.length}</Badge>
-              </CardTitle>
-              <div className="flex items-center gap-1">
-                <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="text-xs border rounded px-2 py-1 h-7 bg-white">
-                  <option value="all">{t('card.all')}</option><option value="student">{t('common.student')}</option><option value="teacher">{t('teacher.teacher')}</option>
-                </select>
-                <Button variant="ghost" size="sm" onClick={() => { fetchRecords(); fetchReport() }} className="h-7 w-7 p-0"><RefreshCw className="h-3.5 w-3.5" /></Button>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {loading ? <div className="text-center py-12"><Loader2 className="h-6 w-6 mx-auto animate-spin text-blue-500" /></div>
-              : records.length === 0 ? <div className="text-center py-12 text-gray-400"><Clock className="h-8 w-8 mx-auto mb-2 opacity-30" /><p className="text-sm">{t("刷卡后自动出现")}</p></div>
-              : <div className="max-h-[320px] overflow-y-auto">
-                  {records.map(rec => (
-                    <div key={rec.id} className="flex items-center gap-3 px-4 py-2 border-b border-gray-50 hover:bg-gray-50">
-                      <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${rec.person_type === "teacher" ? "bg-purple-100" : "bg-blue-100"}`}>
-                        {rec.person_type === "teacher" ? <User className="h-3.5 w-3.5 text-purple-500" /> : <GraduationCap className="h-3.5 w-3.5 text-blue-500" />}
-                      </div>
-                      <div className="flex-1 min-w-0"><div className="flex items-center gap-1.5">
-                        <span className="font-medium text-sm truncate">{rec.person_name}</span>
-                        <Badge variant="outline" className="text-[10px] px-1 py-0 h-4">{rec.person_type === "teacher" ? "教师" : "学生"}</Badge>
-                      </div></div>
-                      <Badge className={`text-[10px] ${rec.action_key === "check_in" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>{rec.action}</Badge>
-                      <span className="text-xs text-gray-400 w-14 text-right tabular-nums">{fmtTimeSec(rec.timestamp)}</span>
-                    </div>
-                  ))}
-                </div>
-              }
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* ===== 考勤报告 (tabs: 今日 | 日历) ===== */}
         <Card>
           <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-gray-100 p-0.5">
                 <button
                   onClick={() => setReportTab("today")}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                    reportTab === "today" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
+                  className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium ${
+                    reportTab === "today" ? "bg-white shadow-sm text-gray-900" : "text-gray-500"
                   }`}
                 >{t('attendance.todays_attendance')}</button>
                 <button
                   onClick={() => setReportTab("calendar")}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                    reportTab === "calendar" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
+                  className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium ${
+                    reportTab === "calendar" ? "bg-white shadow-sm text-gray-900" : "text-gray-500"
                   }`}
                 >{t("考勤日历")}</button>
                 <button
                   onClick={() => setReportTab("filter")}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                    reportTab === "filter" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
+                  className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium ${
+                    reportTab === "filter" ? "bg-white shadow-sm text-gray-900" : "text-gray-500"
                   }`}
                 >{t("筛选报表")}</button>
               </div>
@@ -279,7 +256,7 @@ export default function UnifiedAttendanceHub() {
           </CardHeader>
           <CardContent className="p-0">
             {reportTab === "today" ? (
-              <TodayReport report={report} reportStats={reportStats} reportLoading={reportLoading} fmtTime={fmtTime} calcDuration={calcDuration} absentStudents={absentStudents} onSelectPerson={(p) => { setJumpPerson(p); setReportTab("calendar") }} />
+              <TodayReport report={report} reportStats={reportStats} reportLoading={reportLoading} calcDuration={calcDuration} absentStudents={absentStudents} onSelectPerson={(p) => { setJumpPerson(p); setReportTab("calendar") }} />
             ) : reportTab === "calendar" ? (
               <CalendarReport
                 people={(() => {
@@ -321,9 +298,9 @@ export default function UnifiedAttendanceHub() {
 
 // ─── 今日考勤 ──────────────────────────────────────────
 
-function TodayReport({ report, reportStats, reportLoading, fmtTime, calcDuration, absentStudents, onSelectPerson }: {
+function TodayReport({ report, reportStats, reportLoading, calcDuration, absentStudents, onSelectPerson }: {
   report: ReportItem[]; reportStats: ReportStats; reportLoading: boolean
-  fmtTime: (iso: string | null) => string; calcDuration: (ci: string | null, co: string | null) => string
+  calcDuration: (ci: string | null, co: string | null) => string
   absentStudents: AbsentStudent[]
   onSelectPerson?: (p: { id: string; name: string; type: string }) => void
 }) {
@@ -356,79 +333,67 @@ function TodayReport({ report, reportStats, reportLoading, fmtTime, calcDuration
   const lateCount = filteredRows.filter(r => !r._isAbsent && r.is_late).length
   const absentCount = filteredRows.filter(r => r._isAbsent).length
 
+  const seg = (active: boolean) => `px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+    active ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
+  }`
+
   return (
     <>
-      {/* Compact header bar */}
-      <div className="flex items-center gap-4 px-4 py-2.5 bg-white border-b flex-wrap">
-        <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-0.5">
-          <button
-            onClick={() => setCenterFilter("all")}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-              centerFilter === "all" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >{t("全部")}</button>
-          <button
-            onClick={() => setCenterFilter("PU1")}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-              centerFilter === "PU1" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >PU1</button>
-          <button
-            onClick={() => setCenterFilter("BATU14")}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-              centerFilter === "BATU14" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >BATU14</button>
-          <button
-            onClick={() => setCenterFilter("teacher")}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-              centerFilter === "teacher" ? "bg-white shadow text-indigo-600 text-indigo-700" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >{t("教师")}</button>
-        </div>
-        <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-0.5">
-          <button
-            onClick={() => setStatusFilter("all")}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-              statusFilter === "all" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >{t("全部")}</button>
-          <button
-            onClick={() => setStatusFilter("checked_in")}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-              statusFilter === "checked_in" ? "bg-white shadow text-green-700" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >{t("已签到")}</button>
-          <button
-            onClick={() => setStatusFilter("not_checked_in")}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-              statusFilter === "not_checked_in" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >{t("未签到")}</button>
-        </div>
-        <div className="flex items-center gap-4 ml-auto">
-        {[
-          { label: t("总人数"), value: totalPeople, color: "text-blue-600" },
-          { label: t("已签到"), value: checkedIn, color: "text-green-600" },
-          { label: t("迟到"), value: lateCount, color: "text-orange-500" },
-          { label: t("缺勤"), value: absentCount, color: "text-gray-400" },
-        ].map((s, i) => (
-          <div key={i} className="flex items-center gap-1.5">
-            <span className="text-[11px] text-gray-400">{s.label}</span>
-            <span className={`text-sm font-bold ${s.color}`}>{s.value}</span>
-            {i < 3 && <span className="text-gray-200">|</span>}
+      <div className="border-b px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-gray-400">{t("中心")}</span>
+            <div className="flex items-center gap-1 rounded-lg bg-gray-100 p-0.5">
+              <button onClick={() => setCenterFilter("all")} className={seg(centerFilter === "all")}>{t("全部")}</button>
+              <button onClick={() => setCenterFilter("PU1")} className={seg(centerFilter === "PU1")}>PU1</button>
+              <button onClick={() => setCenterFilter("BATU14")} className={seg(centerFilter === "BATU14")}>BATU14</button>
+              <button onClick={() => setCenterFilter("teacher")} className={seg(centerFilter === "teacher")}>{t("教师")}</button>
+            </div>
           </div>
-        ))}
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-gray-400">{t("状态")}</span>
+            <div className="flex items-center gap-1 rounded-lg bg-gray-100 p-0.5">
+              <button onClick={() => setStatusFilter("all")} className={seg(statusFilter === "all")}>{t("全部")}</button>
+              <button onClick={() => setStatusFilter("checked_in")} className={seg(statusFilter === "checked_in")}>{t("已签到")}</button>
+              <button onClick={() => setStatusFilter("not_checked_in")} className={seg(statusFilter === "not_checked_in")}>{t("未签到")}</button>
+            </div>
+          </div>
+        </div>
+        <div className="mt-2 grid grid-cols-4 divide-x divide-gray-100 rounded-lg border border-gray-200 bg-white py-2 text-center">
+          {[
+            { label: t("总人数"), value: totalPeople, warn: false },
+            { label: t("已签到"), value: checkedIn, warn: false },
+            { label: t("迟到"), value: lateCount, warn: lateCount > 0 },
+            { label: t("缺勤"), value: absentCount, warn: false },
+          ].map((s, i) => (
+            <div key={i} className="px-1">
+              <p className="text-[10px] text-gray-400">{s.label}</p>
+              <p className={`mt-0.5 text-sm font-semibold tabular-nums ${s.warn ? "text-amber-600" : "text-gray-900"}`}>{s.value}</p>
+            </div>
+          ))}
         </div>
       </div>
 
-      {reportLoading ? <div className="text-center py-8"><Loader2 className="h-5 w-5 mx-auto animate-spin text-blue-500" /></div>
-      : filteredRows.length === 0 ? <div className="text-center py-8 text-gray-400 text-sm">{t("当日暂无考勤数据")}</div>
-      : <div className="max-h-[360px] overflow-y-auto">
-          <table className="w-full text-sm">
+      {reportLoading ? (
+        <div>
+          {[0, 1, 2, 3, 4].map(i => (
+            <div key={i} className="flex items-center gap-4 px-4 py-2.5 border-b border-gray-50 last:border-0">
+              <div className="h-3.5 w-28 bg-gray-100 rounded" />
+              <div className="h-3 w-10 bg-gray-100 rounded" />
+              <div className="h-3 w-12 bg-gray-100 rounded" />
+              <div className="h-3 w-12 bg-gray-100 rounded" />
+              <div className="ml-auto h-3 w-14 bg-gray-100 rounded" />
+            </div>
+          ))}
+        </div>
+      ) : filteredRows.length === 0 ? (
+        <div className="px-4 py-8 text-center text-gray-400 text-sm">{t("当日暂无考勤数据")}</div>
+      ) : (
+        <div className="max-h-[360px] overflow-auto">
+          <table className="w-full min-w-[620px] text-sm">
             <thead><tr className="bg-gray-50/80 border-b sticky top-0 backdrop-blur">
               {["姓名","身份","签到","签退","时长","状态"].map(h => (
-                <th key={h} className="text-left px-4 py-2 text-[11px] font-semibold text-gray-400 uppercase tracking-wide">{t(h)}</th>
+                <th key={h} className="text-left px-4 py-2 text-[11px] font-semibold text-gray-400 uppercase tracking-wide whitespace-nowrap">{t(h)}</th>
               ))}
             </tr></thead>
             <tbody>
@@ -436,55 +401,30 @@ function TodayReport({ report, reportStats, reportLoading, fmtTime, calcDuration
                 <tr key={idx}
                   onClick={() => item.person_id && onSelectPerson?.({ id: item.person_id, name: item.person_name, type: item.person_type })}
                   title={item.person_id ? t("点击查看该人本月出勤") : undefined}
-                  className={`border-b border-gray-50 transition-colors ${item.person_id && onSelectPerson ? "cursor-pointer" : ""} ${item._isAbsent ? "bg-gray-50/50 opacity-60" : "hover:bg-gray-50/50"}`}>
+                  className={`border-b border-gray-50 transition-colors ${item.person_id && onSelectPerson ? "cursor-pointer" : ""} ${item._isAbsent ? "" : "hover:bg-gray-50/50"}`}>
                   <td className="px-4 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${item._isAbsent ? "bg-gray-100" : item.person_type === "teacher" ? "bg-purple-50" : "bg-blue-50"}`}>
-                        {item.person_type === "teacher" ? <User className="h-3.5 w-3.5 text-purple-400" /> : <GraduationCap className={`h-3.5 w-3.5 ${item._isAbsent ? "text-gray-300" : "text-blue-400"}`} />}
-                      </div>
-                      <div>
-                        <span className={`font-medium text-xs ${item._isAbsent ? "text-gray-400 line-through" : "text-gray-800"}`}>{item.person_name}</span>
-                        {item.grade && <span className="text-[10px] text-gray-400 ml-1.5">{gradeLabel(item.grade)}</span>}
-                      </div>
-                    </div>
+                    <span className={`font-medium text-xs ${item._isAbsent ? "text-gray-400 line-through" : "text-gray-800"}`}>{item.person_name}</span>
+                    {item.grade && <span className="text-[10px] text-gray-400 ml-1.5">{gradeLabel(item.grade)}</span>}
                   </td>
-                  <td className="px-4 py-2.5"><Badge variant="outline" className={`text-[10px] ${item._isAbsent ? "text-gray-300 border-gray-200" : ""}`}>{item.person_type === "teacher" ? "教师" : "学生"}</Badge></td>
-                  <td className="px-4 py-2.5">
-                    {item._isAbsent ? <span className="text-[11px] text-gray-300">—</span> : (
-                      <>
-                        <span className={`font-mono text-xs ${item.is_late ? "text-orange-500" : "text-green-600"}`}>{item.check_in_time || "—"}</span>
-                        {item.is_late && <Badge className="ml-1.5 text-[9px] bg-orange-50 text-orange-500 px-1.5 py-0 h-4 font-normal">{t('teacher.late')}</Badge>}
-                      </>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {item._isAbsent ? <span className="text-[11px] text-gray-300">—</span> : (
-                      <>
-                        <span className={`font-mono text-xs ${item.is_early ? "text-orange-500" : "text-amber-600"}`}>{(item as any).check_out_time || "—"}</span>
-                        {item.is_early && <Badge className="ml-1.5 text-[9px] bg-orange-50 text-orange-500 px-1.5 py-0 h-4 font-normal">{t('teacher.early_leave')}</Badge>}
-                      </>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5 font-mono text-[11px] text-gray-500">{item._isAbsent ? <span className="text-gray-300">—</span> : calcDuration((item as any).check_in as any, (item as any).check_out as any)}</td>
-                  <td className="px-4 py-2.5">
-                    {item._isAbsent ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] text-gray-400">
-                        <span className="w-1 h-1 rounded-full bg-gray-300" /> {t("缺勤")}
-                      </span>
-                    ) : item.status === "late" ? <Badge className="text-[9px] bg-orange-50 text-orange-600 font-normal">{t('teacher.late')}</Badge> :
-                       item.status === "on_time" ? <Badge className="text-[9px] bg-emerald-50 text-emerald-600 font-normal">{t("准时")}</Badge> :
-                       <Badge variant="secondary" className="text-[9px] font-normal">{(item as any).check_out_time ? "已签退" : "仅签到"}</Badge>}
+                  <td className="px-4 py-2.5 text-[11px] text-gray-500 whitespace-nowrap">{item.person_type === "teacher" ? t("教师") : t("学生")}</td>
+                  <td className="px-4 py-2.5 font-mono text-xs text-gray-700 whitespace-nowrap">{item._isAbsent ? <span className="text-gray-300">—</span> : (item.check_in_time || "—")}</td>
+                  <td className="px-4 py-2.5 font-mono text-xs text-gray-700 whitespace-nowrap">{item._isAbsent ? <span className="text-gray-300">—</span> : ((item as any).check_out_time || "—")}</td>
+                  <td className="px-4 py-2.5 font-mono text-[11px] text-gray-500 whitespace-nowrap">{item._isAbsent ? <span className="text-gray-300">—</span> : calcDuration((item as any).check_in as any, (item as any).check_out as any)}</td>
+                  <td className="px-4 py-2.5 text-[11px] whitespace-nowrap">
+                    {item._isAbsent ? <span className="text-gray-400">{t("缺勤")}</span>
+                      : item.is_late ? <span className="text-amber-600">{t("迟到")}</span>
+                      : item.is_early ? <span className="text-amber-600">{t("早退")}</span>
+                      : <span className="text-gray-500">{(item as any).check_out_time ? t("已签退") : t("仅签到")}</span>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      }
+      )}
     </>
   )
 }
-
 // ─── 考勤日历 ──────────────────────────────────────────
 
 function CalendarReport({ people = [], jumpTo = null }: { people?: { id: string; name: string; type: string }[]; jumpTo?: { id: string; name: string; type: string } | null }) {
@@ -556,18 +496,20 @@ function CalendarReport({ people = [], jumpTo = null }: { people?: { id: string;
       {people.length > 0 && (
         <div className="border-b bg-gray-50/50">
           <div className="flex items-center gap-1 px-4 pt-3">
-            <button
-              onClick={() => setPickerTab("student")}
-              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-                pickerTab === "student" ? "bg-blue-100 text-blue-700" : "text-gray-500 hover:text-gray-700"
-              }`}
-            >{t("学生")} ({people.filter(p => p.type === "student").length})</button>
-            <button
-              onClick={() => setPickerTab("teacher")}
-              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-                pickerTab === "teacher" ? "bg-purple-100 text-purple-700" : "text-gray-500 hover:text-gray-700"
-              }`}
-            >{t("教师")} ({people.filter(p => p.type === "teacher").length})</button>
+            <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-0.5">
+              <button
+                onClick={() => setPickerTab("student")}
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+                  pickerTab === "student" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
+                }`}
+              >{t("学生")} ({people.filter(p => p.type === "student").length})</button>
+              <button
+                onClick={() => setPickerTab("teacher")}
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+                  pickerTab === "teacher" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
+                }`}
+              >{t("教师")} ({people.filter(p => p.type === "teacher").length})</button>
+            </div>
             {selected && (
               <button
                 onClick={() => { setSelected(null); setCalendar({}); setSelectedDay(null) }}
@@ -582,8 +524,8 @@ function CalendarReport({ people = [], jumpTo = null }: { people?: { id: string;
                 onClick={() => { setSelected({ id: p.id, name: p.name, type: p.type }); setSearch(""); setResults([]); setSelectedDay(null) }}
                 className={`px-2.5 py-1 rounded-full text-xs border transition-colors ${
                   selected?.id === p.id
-                    ? "bg-blue-600 text-white border-blue-600"
-                    : "bg-white hover:bg-blue-50 border-gray-200 text-gray-700"
+                    ? "bg-gray-900 text-white border-gray-900"
+                    : "bg-white hover:bg-gray-50 border-gray-200 text-gray-700"
                 }`}
               >{p.name}</button>
             ))}
@@ -594,14 +536,16 @@ function CalendarReport({ people = [], jumpTo = null }: { people?: { id: string;
       {/* 视图切换:日历 / 列表 */}
       {selected && (
         <div className="flex items-center gap-1 px-4 pt-3">
-          <button onClick={() => setViewMode("calendar")}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${viewMode === "calendar" ? "bg-cyan-100 text-cyan-700" : "text-gray-500 hover:text-gray-700"}`}>
-            {t("日历")}
-          </button>
-          <button onClick={() => setViewMode("list")}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${viewMode === "list" ? "bg-cyan-100 text-cyan-700" : "text-gray-500 hover:text-gray-700"}`}>
-            {t("列表")}
-          </button>
+          <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-0.5">
+            <button onClick={() => setViewMode("calendar")}
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${viewMode === "calendar" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"}`}>
+              {t("日历")}
+            </button>
+            <button onClick={() => setViewMode("list")}
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${viewMode === "list" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"}`}>
+              {t("列表")}
+            </button>
+          </div>
         </div>
       )}
 
@@ -617,12 +561,12 @@ function CalendarReport({ people = [], jumpTo = null }: { people?: { id: string;
               const ins = day.check_ins || []
               const outs = day.check_outs || []
               return (
-                <div key={d} className="flex items-center gap-3 px-3 py-2">
-                  <div className="w-28 shrink-0 font-medium">{d}</div>
-                  <div className="w-20 shrink-0 text-xs text-gray-500">{t("签到")}</div>
-                  <div className="w-20 shrink-0">{ins[0] ? fmtDayTime(ins[0]) : "—"}</div>
-                  <div className="w-20 shrink-0 text-xs text-gray-500">{t("签退")}</div>
-                  <div className="w-20 shrink-0">{outs.length ? fmtDayTime(outs[outs.length - 1]) : "—"}</div>
+                <div key={d} className="flex items-center gap-3 px-3 py-2 flex-wrap">
+                  <div className="w-20 shrink-0 font-medium">{d}</div>
+                  <div className="text-xs text-gray-500">{t("签到")}</div>
+                  <div className="w-12 shrink-0">{ins[0] ? fmtDayTime(ins[0]) : "—"}</div>
+                  <div className="text-xs text-gray-500">{t("签退")}</div>
+                  <div className="w-12 shrink-0">{outs.length ? fmtDayTime(outs[outs.length - 1]) : "—"}</div>
                   <div className="ml-auto text-xs text-gray-400">{ins.length} {t("进")} / {outs.length} {t("出")}</div>
                 </div>
               )
@@ -649,41 +593,35 @@ function CalendarReport({ people = [], jumpTo = null }: { people?: { id: string;
           {results.length > 0 && !selected && (
             <div className="absolute top-full mt-1 left-0 right-0 bg-white border rounded-lg shadow-xl z-20 max-h-56 overflow-y-auto">
               {results.map((r, i) => (
-                <button key={i} className="w-full text-left px-3 py-2.5 text-sm hover:bg-blue-50 flex items-center gap-3 border-b border-gray-50 last:border-0"
+                <button key={i} className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center gap-3 border-b border-gray-50 last:border-0"
                   onClick={() => { setSelected(r); setSearch(""); setResults([]); setSelectedDay(null) }}>
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${r.type === "teacher" ? "bg-purple-100" : "bg-blue-100"}`}>
-                    {r.type === "teacher" ? <User className="h-4 w-4 text-purple-500" /> : <GraduationCap className="h-4 w-4 text-blue-500" />}
-                  </div>
-                  <div className="flex-1"><p className="font-medium text-gray-900">{r.name}</p></div>
-                  <Badge variant="outline" className="text-[10px]">{r.type === "teacher" ? "教师" : "学生"}</Badge>
+                  <p className="flex-1 font-medium text-gray-900 truncate">{r.name}</p>
+                  <span className="text-[11px] text-gray-400">{r.type === "teacher" ? "教师" : "学生"}</span>
                 </button>
               ))}
             </div>
           )}
         </div>
-        {selected && (
-          <Button variant="ghost" size="sm" onClick={() => { setSelected(null); setCalendar({}); setSelectedDay(null) }}
-            className="text-gray-400 hover:text-gray-600"><X className="h-4 w-4" /></Button>
-        )}
       </div>
 
       {!selected ? (
-        <div className="text-center py-16 text-gray-400">
-          <CalendarDays className="h-12 w-12 mx-auto mb-3 opacity-20" />
-          <p className="text-sm">{t("搜索并选择一位学生或教师查看考勤日历")}</p>
+        <div className="mx-4 my-4 border rounded-lg px-4 py-10 text-center text-xs text-gray-400">
+          {t("搜索并选择一位学生或教师查看考勤日历")}
         </div>
       ) : loading ? (
-        <div className="text-center py-16"><Loader2 className="h-6 w-6 mx-auto animate-spin text-blue-500" /></div>
+        <div className="p-4 space-y-3">
+          <div className="h-4 w-36 bg-gray-100 rounded" />
+          <div className="grid grid-cols-7 gap-1">
+            {Array.from({ length: 35 }).map((_, i) => <div key={i} className="h-14 bg-gray-100 rounded" />)}
+          </div>
+        </div>
       ) : (
         <div className="p-4">
           {/* Person header + month nav */}
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center ${selected.type === "teacher" ? "bg-purple-100" : "bg-blue-100"}`}>
-                {selected.type === "teacher" ? <User className="h-5 w-5 text-purple-500" /> : <GraduationCap className="h-5 w-5 text-blue-500" />}
-              </div>
               <div>
-                <p className="font-bold text-sm text-gray-900">{selected.name}</p>
+                <p className="font-semibold text-sm text-gray-900">{selected.name}</p>
                 <p className="text-[11px] text-gray-400">
                   {selected.type === "teacher" ? "教师" : "学生"} · {summaryDays}{t("天记录 · 签到")}{totalIn}{t("次 签退")}{totalOut}{t("次")}
                 </p>
@@ -705,7 +643,7 @@ function CalendarReport({ people = [], jumpTo = null }: { people?: { id: string;
             weekStartsOn={0}
             cellClassName="min-h-[60px] bg-white"
             dayClassName={(key) => (weekdayOf(key) === 7 || weekdayOf(key) === 6 ? "bg-gray-50/30" : "")}
-            dayNumberClassName={(key) => (weekdayOf(key) === 7 || weekdayOf(key) === 6 ? "text-red-400" : "text-gray-600")}
+            dayNumberClassName={(key) => (weekdayOf(key) === 7 || weekdayOf(key) === 6 ? "text-gray-400" : "text-gray-600")}
             renderDay={(dateStr) => {
               const data = calendar[dateStr]
               const hasIn = (data?.check_ins?.length || 0) > 0
@@ -715,16 +653,16 @@ function CalendarReport({ people = [], jumpTo = null }: { people?: { id: string;
                 <div className="mt-1 space-y-0.5">
                   {hasIn && (
                     <div className="flex items-center gap-1">
-                      <div className="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0" />
-                      <span className="text-[10px] text-green-600 font-medium leading-none">
+                      <div className="w-1.5 h-1.5 rounded-full bg-gray-500 flex-shrink-0" />
+                      <span className="text-[10px] text-gray-700 font-medium leading-none">
                         {data.check_ins.map(t => fmtDayTime(t)).join(", ")}
                       </span>
                     </div>
                   )}
                   {hasOut && (
                     <div className="flex items-center gap-1">
-                      <div className="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />
-                      <span className="text-[10px] text-amber-600 font-medium leading-none">
+                      <div className="w-1.5 h-1.5 rounded-full bg-gray-300 flex-shrink-0" />
+                      <span className="text-[10px] text-gray-500 font-medium leading-none">
                         {data.check_outs.map(t => fmtDayTime(t)).join(", ")}
                       </span>
                     </div>
@@ -736,27 +674,27 @@ function CalendarReport({ people = [], jumpTo = null }: { people?: { id: string;
 
           {/* Legend */}
           <div className="flex items-center gap-4 mt-3 text-[11px] text-gray-400">
-            <span className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-full bg-green-500" /> {t("签到")}</span>
-            <span className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-full bg-amber-500" /> {t("签退")}</span>
+            <span className="flex items-center gap-1"><div className="w-1.5 h-1.5 rounded-full bg-gray-500" /> {t("签到")}</span>
+            <span className="flex items-center gap-1"><div className="w-1.5 h-1.5 rounded-full bg-gray-300" /> {t("签退")}</span>
           </div>
 
           {/* Selected day detail */}
           {selectedDay && calendar[selectedDay] && (
-            <div className="mt-4 p-4 bg-blue-50/50 border border-blue-100 rounded-lg">
-              <p className="font-bold text-sm text-gray-800 mb-2">{selectedDay}</p>
+            <div className="mt-4 p-3 bg-gray-50 border rounded-lg">
+              <p className="font-semibold text-sm text-gray-800 mb-1.5">{selectedDay}</p>
               <div className="space-y-1 text-xs">
                 {calendar[selectedDay].check_ins.length > 0 && (
                   <div className="flex items-center gap-2">
-                    <Badge className="bg-green-100 text-green-700 text-[10px]">{t('attendance.check_in')}</Badge>
-                    <span className="font-mono text-green-700">
+                    <span className="w-12 text-[11px] text-gray-400">{t("签到")}</span>
+                    <span className="font-mono text-gray-700">
                       {calendar[selectedDay].check_ins.map(t => fmtDayTime(t)).join(", ")}
                     </span>
                   </div>
                 )}
                 {calendar[selectedDay].check_outs.length > 0 && (
                   <div className="flex items-center gap-2">
-                    <Badge className="bg-amber-100 text-amber-700 text-[10px]">{t('attendance.check_out')}</Badge>
-                    <span className="font-mono text-amber-700">
+                    <span className="w-12 text-[11px] text-gray-400">{t("签退")}</span>
+                    <span className="font-mono text-gray-700">
                       {calendar[selectedDay].check_outs.map(t => fmtDayTime(t)).join(", ")}
                     </span>
                   </div>
@@ -786,7 +724,7 @@ function FilterReport({ start, end, type, onStart, onEnd, onType, rows, loading,
   return (
     <div>
       {/* 筛选控制条 */}
-      <div className="flex items-center gap-2 px-4 py-3 bg-white border-b flex-wrap">
+      <div className="flex items-center gap-2 px-4 py-3 border-b flex-wrap">
         <label className="text-xs text-gray-500">{t("从")}</label>
         <input type="date" value={start} onChange={e => onStart(e.target.value)} className="text-xs border rounded px-2 py-1 h-7 bg-white" />
         <label className="text-xs text-gray-500">{t("至")}</label>
@@ -796,7 +734,7 @@ function FilterReport({ start, end, type, onStart, onEnd, onType, rows, loading,
           <option value="student">{t("学生")}</option>
           <option value="teacher">{t("教师")}</option>
         </select>
-        <Button size="sm" onClick={onQuery} className="h-7 gap-1"><Clock className="h-3.5 w-3.5" />{t("查询")}</Button>
+        <Button size="sm" variant="outline" onClick={onQuery} className="h-7 gap-1"><Clock className="h-3.5 w-3.5" />{t("查询")}</Button>
         <Button size="sm" variant="outline" onClick={onExport} disabled={rows.length === 0} className="h-7 gap-1">
           <Download className="h-3.5 w-3.5" />{t("导出 CSV")}
         </Button>
@@ -805,41 +743,42 @@ function FilterReport({ start, end, type, onStart, onEnd, onType, rows, loading,
         </span>
       </div>
 
-      {loading ? <div className="text-center py-10"><Loader2 className="h-5 w-5 mx-auto animate-spin text-blue-500" /></div>
-      : rows.length === 0 ? <div className="text-center py-10 text-gray-400 text-sm">{t("所选区间暂无打卡记录")}</div>
-      : <div className="max-h-[420px] overflow-y-auto">
-          <table className="w-full text-sm">
+      {loading ? (
+        <div>
+          {[0, 1, 2, 3, 4].map(i => (
+            <div key={i} className="flex items-center gap-4 px-4 py-2.5 border-b border-gray-50 last:border-0">
+              <div className="h-3.5 w-28 bg-gray-100 rounded" />
+              <div className="h-3 w-10 bg-gray-100 rounded" />
+              <div className="h-3 w-14 bg-gray-100 rounded" />
+              <div className="ml-auto h-3 w-16 bg-gray-100 rounded" />
+            </div>
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="px-4 py-8 text-center text-gray-400 text-sm">{t("所选区间暂无打卡记录")}</div>
+      ) : (
+        <div className="max-h-[420px] overflow-auto">
+          <table className="w-full min-w-[560px] text-sm">
             <thead><tr className="bg-gray-50/80 border-b sticky top-0 backdrop-blur">
               {["姓名","身份","中心","动作","时间","方式"].map(h => (
-                <th key={h} className="text-left px-4 py-2 text-[11px] font-semibold text-gray-400 uppercase tracking-wide">{h}</th>
+                <th key={h} className="text-left px-4 py-2 text-[11px] font-semibold text-gray-400 uppercase tracking-wide whitespace-nowrap">{h}</th>
               ))}
             </tr></thead>
             <tbody>
               {rows.map((r, idx) => (
                 <tr key={r.id || idx} className="border-b border-gray-50 hover:bg-gray-50/50">
-                  <td className="px-4 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <div className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 ${r.person_type === "teacher" ? "bg-purple-50" : "bg-blue-50"}`}>
-                        {r.person_type === "teacher" ? <User className="h-3 w-3 text-purple-400" /> : <GraduationCap className="h-3 w-3 text-blue-400" />}
-                      </div>
-                      <span className="font-medium text-xs">{r.person_name}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <Badge variant="outline" className="text-[10px]">{r.person_type === "teacher" ? "教师" : "学生"}</Badge>
-                  </td>
+                  <td className="px-4 py-2.5 font-medium text-xs whitespace-nowrap">{r.person_name}</td>
+                  <td className="px-4 py-2.5 text-[11px] text-gray-500 whitespace-nowrap">{r.person_type === "teacher" ? "教师" : "学生"}</td>
                   <td className="px-4 py-2.5 text-xs text-gray-500">{r.center}</td>
-                  <td className="px-4 py-2.5">
-                    <Badge className={`text-[10px] ${r.action_key === "check_in" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>{r.action}</Badge>
-                  </td>
-                  <td className="px-4 py-2.5 font-mono text-[11px] text-gray-600">{fmtTimeSec(r.timestamp)}</td>
-                  <td className="px-4 py-2.5 text-[11px] text-gray-400">{r.date}</td>
+                  <td className="px-4 py-2.5 text-[11px] text-gray-700 whitespace-nowrap">{r.action}</td>
+                  <td className="px-4 py-2.5 font-mono text-[11px] text-gray-600 whitespace-nowrap">{fmtTimeSec(r.timestamp)}</td>
+                  <td className="px-4 py-2.5 text-[11px] text-gray-400 whitespace-nowrap">{r.date}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      }
+      )}
     </div>
   )
 }

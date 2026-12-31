@@ -4,7 +4,6 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { Loader2, Settings2, Save, Plus, Trash2, ChevronDown, ChevronUp } from "lucide-react"
@@ -176,7 +175,9 @@ export default function AttendanceSettingsPanel() {
         <Card className="mt-2 border-dashed">
           <CardContent className="p-4 space-y-4">
             {loading ? (
-              <div className="text-center py-4"><Loader2 className="h-5 w-5 mx-auto animate-spin" /></div>
+              <div className="space-y-2">
+                {[0, 1, 2].map(i => <div key={i} className="h-8 bg-gray-100 rounded" />)}
+              </div>
             ) : config ? (
               <>
                 {/* ─── Global Settings ─── */}
@@ -211,10 +212,10 @@ export default function AttendanceSettingsPanel() {
                     <div className="space-y-1 mb-2">
                       {config.grade_overrides.map(g => (
                         <div key={String(g.grade || g)} className="flex items-center gap-2 bg-gray-50 rounded px-2 py-1">
-                          <Badge variant="secondary" className="text-[10px]">{t(g.grade)}</Badge>
+                          <span className="text-xs font-medium text-gray-700">{t(g.grade)}</span>
                           <span className="text-[10px] text-gray-500">{t("签到 ≤")}{g.checkin_deadline}</span>
                           <span className="text-[10px] text-gray-500">{t("签退 ≥")}{g.checkout_minimum}</span>
-                          <button onClick={() => removeGrade(g.grade)} className="ml-auto text-red-400 hover:text-red-600">
+                          <button onClick={() => removeGrade(g.grade)} className="ml-auto text-gray-400 hover:text-gray-700">
                             <Trash2 className="h-3 w-3" />
                           </button>
                         </div>
@@ -257,10 +258,10 @@ export default function AttendanceSettingsPanel() {
                     <div className="space-y-1 mb-2">
                       {config.teacher_overrides.map(ov => (
                         <div key={ov.teacher_id} className="flex items-center gap-2 bg-gray-50 rounded px-2 py-1">
-                          <Badge variant="secondary" className="text-[10px]">{ov.teacher_name}</Badge>
+                          <span className="text-xs font-medium text-gray-700">{ov.teacher_name}</span>
                           <span className="text-[10px] text-gray-500">{t("签到 ≤")}{ov.checkin_deadline}</span>
                           <span className="text-[10px] text-gray-500">{t("签退 ≥")}{ov.checkout_minimum}</span>
-                          <button onClick={() => removeTeacher(ov.teacher_id)} className="ml-auto text-red-400 hover:text-red-600">
+                          <button onClick={() => removeTeacher(ov.teacher_id)} className="ml-auto text-gray-400 hover:text-gray-700">
                             <Trash2 className="h-3 w-3" />
                           </button>
                         </div>
@@ -302,7 +303,7 @@ export default function AttendanceSettingsPanel() {
                     {saving ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Save className="h-3 w-3 mr-1" />}
                     {t("保存设置")}
                   </Button>
-                  {saved && <Badge className="bg-green-100 text-green-700 text-[10px]">{t("✓ 已保存")}</Badge>}
+                  {saved && <span className="text-xs text-gray-500">{t("已保存")}</span>}
                 </div>
               </>
             ) : (
