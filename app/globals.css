@@ -1382,6 +1382,47 @@ html[data-app="native"] [data-loading-screen] {
   background-image: none !important;
   background-color: hsl(var(--background)) !important;
 }
+/* 深色模式补全：课表等科目色（cyan / indigo / teal / lime / pink / fuchsia / orange）之前漏了，格子会亮成浅底 */
+[data-theme="dark"] .bg-cyan-50,
+[data-theme="dark"] .bg-cyan-100,
+[data-theme="dark"] [class*="bg-cyan-50/"] { background-color: rgba(34, 211, 238, 0.14) !important; }
+[data-theme="dark"] .bg-teal-50,
+[data-theme="dark"] .bg-teal-100 { background-color: rgba(20, 184, 166, 0.14) !important; }
+[data-theme="dark"] .bg-lime-50,
+[data-theme="dark"] .bg-lime-100 { background-color: rgba(163, 230, 53, 0.13) !important; }
+[data-theme="dark"] .bg-pink-50,
+[data-theme="dark"] .bg-pink-100,
+[data-theme="dark"] .bg-fuchsia-50,
+[data-theme="dark"] .bg-fuchsia-100 { background-color: rgba(244, 114, 182, 0.14) !important; }
+[data-theme="dark"] .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.16) !important; }
+
+[data-theme="dark"] .text-cyan-600,
+[data-theme="dark"] .text-cyan-700 { color: #67e8f9 !important; }
+[data-theme="dark"] .text-teal-600,
+[data-theme="dark"] .text-teal-700 { color: #5eead4 !important; }
+[data-theme="dark"] .text-lime-600,
+[data-theme="dark"] .text-lime-700 { color: #bef264 !important; }
+[data-theme="dark"] .text-pink-600,
+[data-theme="dark"] .text-pink-700,
+[data-theme="dark"] .text-fuchsia-600,
+[data-theme="dark"] .text-fuchsia-700 { color: #f9a8d4 !important; }
+[data-theme="dark"] .text-indigo-700 { color: #a5b4fc !important; }
+[data-theme="dark"] .text-orange-600,
+[data-theme="dark"] .text-orange-700 { color: #fdba74 !important; }
+
+[data-theme="dark"] [class*="border-cyan-"] { border-color: rgba(34, 211, 238, 0.35) !important; }
+[data-theme="dark"] [class*="border-teal-"] { border-color: rgba(20, 184, 166, 0.35) !important; }
+[data-theme="dark"] [class*="border-lime-"] { border-color: rgba(163, 230, 53, 0.32) !important; }
+[data-theme="dark"] [class*="border-pink-"],
+[data-theme="dark"] [class*="border-fuchsia-"] { border-color: rgba(244, 114, 182, 0.35) !important; }
+[data-theme="dark"] [class*="border-indigo-"] { border-color: rgba(129, 140, 248, 0.35) !important; }
+
+/* 课表隔行 bg-gray-50/40、表头 from-gray-50 to-gray-100/70 之前没压暗 */
+[data-theme="dark"] [class*="bg-gray-50/"],
+[data-theme="dark"] [class*="bg-slate-50/"] { background-color: hsl(var(--background)) !important; }
+[data-theme="dark"] [class*="from-gray-50"],
+[data-theme="dark"] [class*="from-slate-50"] { background-image: none !important; background-color: hsl(var(--muted)) !important; }
+
 [data-theme="dark"] .text-amber-800,
 [data-theme="dark"] .text-amber-900 { color: #fde68a !important; }
 [data-theme="dark"] .text-green-800 { color: #6ee7b7 !important; }

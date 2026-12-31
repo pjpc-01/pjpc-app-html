@@ -37,7 +37,7 @@ import {
 } from "lucide-react"
 
 import { useAuth } from "@/contexts/pocketbase-auth-context"
-import { formatDate } from "@/lib/utils"
+import { formatDate, pbDateTime } from "@/lib/utils"
 import { toast } from "sonner"
 
 // Types
@@ -91,6 +91,7 @@ export default function TeacherLeaveManagement() {
   const [leaveRecords, setLeaveRecords] = useState<TeacherLeaveRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [balances, setBalances] = useState<any[]>([])
   
   // Dialog states
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false)
@@ -165,17 +166,27 @@ export default function TeacherLeaveManagement() {
     }
   }, [filters])
 
+  const fetchBalances = useCallback(async () => {
+    try {
+      const yearQ = filters.year ? `&year=${filters.year}` : ''
+      const r = await fetch(`/api/teacher-leave/balance?all=1${yearQ}`, { cache: 'no-store' })
+      const d = await r.json().catch(() => ({}))
+      if (r.ok && d?.success) setBalances(Array.isArray(d.teachers) ? d.teachers : [])
+    } catch { /* 余额拉不到不挡请假列表 */ }
+  }, [filters.year])
+
   useEffect(() => {
     const loadData = async () => {
       setLoading(true)
       await Promise.all([
         fetchTeachers(),
-        fetchLeaveRecords()
+        fetchLeaveRecords(),
+        fetchBalances(),
       ])
       setLoading(false)
     }
     loadData()
-  }, [fetchTeachers, fetchLeaveRecords])
+  }, [fetchTeachers, fetchLeaveRecords, fetchBalances])
 
   // 计算请假天数
   const calculateLeaveDays = useCallback((startDate: string, endDate: string) => {
@@ -413,6 +424,73 @@ export default function TeacherLeaveManagement() {
         </Card>
       </div>
 
+      {/* 老师假期余额 */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle>{t("假期余额")}</CardTitle>
+          <CardDescription>
+            {t("剩余")} = {t("共")} − {t("已批准")} − {t("待批")} · {t("按老师各自的年假周期")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {balances.length === 0 ? (
+            <p className="py-3 text-sm text-gray-500">{t("暂无数据")}</p>
+          ) : (
+            <>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead>{t("老师")}</TableHead>
+                    <TableHead>{t("年假余额")}</TableHead>
+                    <TableHead>{t("病假余额")}</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {balances.map((b) => {
+                      const a = b.balances?.annual, sk = b.balances?.sick
+                      if (!a || !sk) return null
+                      return (
+                        <TableRow key={b.teacher_id}>
+                          <TableCell className="font-medium">
+                            {b.name}
+                            {b.cycle ? <div className="mt-0.5 text-[10px] font-normal text-gray-400">{b.cycle.start} → {b.cycle.end}</div> : null}
+                          </TableCell>
+                          <TableCell>
+                            <span className="font-semibold tabular-nums">{a.remaining}</span>
+                            <span className="ml-1 text-xs text-gray-500">/ {a.quota} {t("天")}</span>
+                            <span className="ml-2 text-[11px] text-gray-400">{t("已用")} {a.approved} · {t("待批")} {a.pending}</span>
+                          </TableCell>
+                          <TableCell>
+                            <span className="font-semibold tabular-nums">{sk.remaining}</span>
+                            <span className="ml-1 text-xs text-gray-500">/ {sk.quota} {t("天")}</span>
+                            <span className="ml-2 text-[11px] text-gray-400">{t("已用")} {sk.approved} · {t("待批")} {sk.pending}</span>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="divide-y divide-gray-100 md:hidden">
+                {balances.map((b) => {
+                  const a = b.balances?.annual, sk = b.balances?.sick
+                  if (!a || !sk) return null
+                  return (
+                    <div key={b.teacher_id} className="py-2.5">
+                      <div className="text-sm font-medium">{b.name}</div>
+                      {b.cycle ? <div className="text-[10px] text-gray-400">{b.cycle.start} → {b.cycle.end}</div> : null}
+                      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
+                        <span>{t("年假")}: <b className="tabular-nums">{a.remaining}</b> / {a.quota} {t("天")} <span className="text-gray-400">({t("已用")} {a.approved} · {t("待批")} {a.pending})</span></span>
+                        <span>{t("病假")}: <b className="tabular-nums">{sk.remaining}</b> / {sk.quota} {t("天")} <span className="text-gray-400">({t("已用")} {sk.approved} · {t("待批")} {sk.pending})</span></span>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
       {/* 筛选器 */}
       <Card>
         <CardContent className="p-6">
@@ -508,7 +586,7 @@ export default function TeacherLeaveManagement() {
                 <TableHead>{t("天数")}</TableHead>
                 <TableHead>{t("原因")}</TableHead>
                 <TableHead>{t('teacher.status')}</TableHead>
-                <TableHead>{t("申请日期")}</TableHead>
+                <TableHead>{t("申请时间")}</TableHead>
                 <TableHead>{t('teacher.actions')}</TableHead>
               </TableRow>
             </TableHeader>
@@ -556,7 +634,7 @@ export default function TeacherLeaveManagement() {
                       {getStatusName(record.status)}
                     </Badge>
                   </TableCell>
-                  <TableCell>{formatDate(record.applied_date)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{pbDateTime(record.applied_date)}</TableCell>
                   <TableCell>
                     <div className="flex gap-2">
                       {record.status === 'pending' && (
@@ -629,7 +707,7 @@ export default function TeacherLeaveManagement() {
                 </div>
 
                 {record.reason ? <p className="mt-1 line-clamp-2 text-[11px] text-gray-500">{record.reason}</p> : null}
-                <p className="mt-1 text-[10px] text-gray-400">{t("申请日期")} {formatDate(record.applied_date)}</p>
+                <p className="mt-1 text-[10px] text-gray-400">{t("申请时间")} {pbDateTime(record.applied_date)}</p>
 
                 <div className="mt-2 flex justify-end gap-1">
                   {record.status === "pending" && (

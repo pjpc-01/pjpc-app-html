@@ -431,48 +431,87 @@ export default function ContributionBody() {
         {(data.my_donations || []).length === 0 ? (
           <div className="rounded-xl border bg-white py-6 text-center text-sm text-gray-500">{t("还没有投过积分")}</div>
         ) : (
-          <div className="overflow-hidden rounded-xl border bg-white">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-gray-50 text-left text-xs text-gray-500">
-                  <th className="px-3 py-2">{t("物品")}</th>
-                  <th className="px-3 py-2 text-right">{t("我投入")}</th>
-                  <th className="px-3 py-2 text-right">{t("贡献积分")}</th>
-                  <th className="px-3 py-2 text-right">{t("次数")}</th>
-                  <th className="px-3 py-2">{t("状态")}</th>
-                  <th className="px-3 py-2"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {(data.my_donations || []).map((x: any) => (
-                  <tr key={x.itemId || x.itemName} className="border-b last:border-0">
-                    <td className="px-3 py-2 font-medium">{x.itemName}</td>
-                    <td className="px-3 py-2 text-right">{x.points}</td>
-                    <td className="px-3 py-2 text-right">{x.earned}</td>
-                    <td className="px-3 py-2 text-right text-xs text-gray-500">{x.times}</td>
-                    <td className="px-3 py-2">
-                      <span className={`rounded px-1.5 py-0.5 text-[11px] ${
-                        x.status === "released" ? "bg-green-50 text-green-700"
-                        : x.status === "refunded" ? "bg-gray-100 text-gray-600"
-                        : "bg-orange-50 text-orange-700"
-                      }`}>
-                        {x.status === "released" ? t("物品完成已入账") : x.status === "refunded" ? t("已退回") : t("等物品完成")}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      {x.can_withdraw && (
-                        <button
-                          disabled={withdrawing === String(x.itemId || "")}
-                          onClick={() => withdraw(x)}
-                          className="whitespace-nowrap rounded border border-neutral-200 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-50 disabled:opacity-50"
-                        >{withdrawing === String(x.itemId || "") ? t("撤回中…") : t("撤回")}</button>
-                      )}
-                    </td>
+          <>
+            <div className="space-y-2 md:hidden">
+              {(data.my_donations || []).map((x: any) => (
+                <div key={x.itemId || x.itemName} className="rounded-xl border bg-white p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 font-medium">{x.itemName}</div>
+                    <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] ${
+                      x.status === "released" ? "bg-green-50 text-green-700"
+                      : x.status === "refunded" ? "bg-gray-100 text-gray-600"
+                      : "bg-orange-50 text-orange-700"
+                    }`}>
+                      {x.status === "released" ? t("物品完成已入账") : x.status === "refunded" ? t("已退回") : t("等物品完成")}
+                    </span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <div className="text-gray-400">{t("我投入")}</div>
+                      <div className="font-medium text-gray-900">{x.points}</div>
+                    </div>
+                    <div>
+                      <div className="text-gray-400">{t("贡献积分")}</div>
+                      <div className="font-medium text-gray-900">{x.earned}</div>
+                    </div>
+                    <div>
+                      <div className="text-gray-400">{t("次数")}</div>
+                      <div className="font-medium text-gray-900">{x.times}</div>
+                    </div>
+                  </div>
+                  {x.can_withdraw && (
+                    <button
+                      disabled={withdrawing === String(x.itemId || "")}
+                      onClick={() => withdraw(x)}
+                      className="mt-3 h-9 w-full rounded-md border border-neutral-200 px-3 text-xs text-neutral-600 hover:bg-neutral-50 disabled:opacity-50"
+                    >{withdrawing === String(x.itemId || "") ? t("撤回中…") : t("撤回")}</button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto rounded-xl border bg-white md:block">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-gray-50 text-left text-xs text-gray-500">
+                    <th className="px-3 py-2">{t("物品")}</th>
+                    <th className="px-3 py-2 text-right">{t("我投入")}</th>
+                    <th className="px-3 py-2 text-right">{t("贡献积分")}</th>
+                    <th className="px-3 py-2 text-right">{t("次数")}</th>
+                    <th className="px-3 py-2">{t("状态")}</th>
+                    <th className="px-3 py-2"></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {(data.my_donations || []).map((x: any) => (
+                    <tr key={x.itemId || x.itemName} className="border-b last:border-0">
+                      <td className="px-3 py-2 font-medium">{x.itemName}</td>
+                      <td className="px-3 py-2 text-right">{x.points}</td>
+                      <td className="px-3 py-2 text-right">{x.earned}</td>
+                      <td className="px-3 py-2 text-right text-xs text-gray-500">{x.times}</td>
+                      <td className="px-3 py-2">
+                        <span className={`rounded px-1.5 py-0.5 text-[11px] ${
+                          x.status === "released" ? "bg-green-50 text-green-700"
+                          : x.status === "refunded" ? "bg-gray-100 text-gray-600"
+                          : "bg-orange-50 text-orange-700"
+                        }`}>
+                          {x.status === "released" ? t("物品完成已入账") : x.status === "refunded" ? t("已退回") : t("等物品完成")}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        {x.can_withdraw && (
+                          <button
+                            disabled={withdrawing === String(x.itemId || "")}
+                            onClick={() => withdraw(x)}
+                            className="whitespace-nowrap rounded border border-neutral-200 px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-50 disabled:opacity-50"
+                          >{withdrawing === String(x.itemId || "") ? t("撤回中…") : t("撤回")}</button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
@@ -482,8 +521,8 @@ export default function ContributionBody() {
         {(data.my_point_logs || []).length === 0 ? (
           <div className="rounded-xl border bg-white py-6 text-center text-sm text-gray-500">{t("还没有明细")}</div>
         ) : (
-          <div className="overflow-hidden rounded-xl border bg-white">
-            <table className="w-full text-sm">
+          <div className="overflow-x-auto rounded-xl border bg-white">
+            <table className="min-w-[520px] w-full text-sm">
               <thead>
                 <tr className="border-b bg-gray-50 text-left text-xs text-gray-500">
                   <th className="px-3 py-2">{t("时间")}</th>

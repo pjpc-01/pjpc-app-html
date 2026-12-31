@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { UserCheck, UserX, Calendar, BarChart3, RefreshCw, Clock, ListOrdered, Loader2 } from "lucide-react"
+import { RefreshCw, ListOrdered, Loader2 } from "lucide-react"
 import { format, startOfMonth, endOfMonth } from "date-fns"
 import { useAttendanceStats } from "@/hooks/useAttendanceStats"
 import CalendarScheduleView from "@/app/components/attendance/CalendarScheduleView"
@@ -116,64 +116,28 @@ export default function TeacherScheduleSection() {
   }
 
   const stats = [
-    {
-      title: "今日出勤",
-      value: loading ? "..." : todayPresent,
-      icon: UserCheck,
-      color: "bg-green-100",
-      description: t('course.present_count'),
-    },
-    {
-      title: "今日缺勤",
-      value: loading ? "..." : todayAbsent,
-      icon: UserX,
-      color: "bg-red-100",
-      description: t('course.absent_count'),
-    },
-    {
-      title: "今日排班",
-      value: loading ? "..." : weekSchedules,
-      icon: Calendar,
-      color: "bg-blue-100",
-      description: "排班数量",
-    },
-    {
-      title: t('teacher.attendance_rate'),
-      value: loading ? "..." : `${attendanceRate}%`,
-      icon: BarChart3,
-      color: "bg-purple-100",
-      description: "整体出勤率",
-    },
-    {
-      title: "本月教学工时",
-      value: loading ? "..." : `${monthHours} h`,
-      icon: Clock,
-      color: "bg-cyan-100",
-      description: "本月课程排班总时长",
-    },
+    { title: "今日出勤", value: loading ? "..." : todayPresent },
+    { title: "今日缺勤", value: loading ? "..." : todayAbsent },
+    { title: "今日排班", value: loading ? "..." : weekSchedules },
+    { title: t('teacher.attendance_rate'), value: loading ? "..." : `${attendanceRate}%` },
+    { title: "本月教学工时", value: loading ? "..." : `${monthHours} h` },
   ]
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        {stats.map((stat, index) => (
-          <Card key={index}>
-            <CardContent className="flex items-center gap-4 p-6">
-              <div className={`p-3 rounded-full ${stat.color}`}>
-                <stat.icon className="h-6 w-6" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">{stat.title}</p>
-                <p className="text-2xl font-bold">{stat.value}</p>
-                <p className="text-xs text-muted-foreground">{stat.description}</p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <Card>
+        <CardContent className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 sm:grid-cols-5">
+          {stats.map((stat) => (
+            <div key={stat.title}>
+              <div className="text-[11px] text-neutral-500">{stat.title}</div>
+              <div className="mt-0.5 text-lg font-semibold tabular-nums text-neutral-900">{stat.value}</div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       {/* 刷新 */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
           onClick={refetch}
@@ -213,10 +177,10 @@ export default function TeacherScheduleSection() {
       </div>
 
       {/* 月视图（月份状态提升，工时面板跟随切换） */}
-      <CalendarScheduleView month={month} onMonthChange={setMonth} />
+      <CalendarScheduleView month={month} onMonthChange={setMonth} summaryMode />
 
       {/* 教师当月工时（独立面板，与月视图有间距分隔，不连着；随月视图切换月份） */}
-      <div className="mt-10">
+      <div className="mt-6">
         <TeacherMonthHours month={month} />
       </div>
 

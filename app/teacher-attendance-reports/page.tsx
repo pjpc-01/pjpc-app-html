@@ -17,11 +17,10 @@ export default function TeacherAttendanceReportsPage() {
   return (
     <PageLayout
       title={t("教师排班")}
-      description={t("教师排班管理 + 请假管理，考勤记录查询请到考勤中心")}
+      description={t("排班与请假")}
       backUrl="/"
       userRole="admin"
       status={t("系统正常")}
-      background="from-green-50 to-emerald-100"
     >
       <div className="space-y-6">
         {/* 排班管理（月视图 + 工时面板） */}

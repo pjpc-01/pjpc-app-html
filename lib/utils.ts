@@ -655,6 +655,16 @@ export const pbDateKey = (v: any): string => {
   return Number.isNaN(d.getTime()) ? '' : toLocalDateKey(d)
 }
 
+/** PocketBase 时间戳 → 本地 YYYY-MM-DD HH:mm（申请时间等需要精确到分钟用） */
+export const pbDateTime = (v: any): string => {
+  if (!v) return ''
+  const raw = String(v).trim()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw
+  const d = pbDateKey(v)
+  const c = pbClock(v)
+  return c ? `${d} ${c}` : d
+}
+
 /**
  * 开发票的默认日期（老板要求，本地时区）：
  *   开票日 = 当月 25 号   到期日 = 下个月 7 号

@@ -3,6 +3,7 @@ import { requireRoles } from '@/lib/api-auth'
 import { getPocketBase } from '@/lib/pocketbase'
 import { authenticateAdmin } from '@/lib/auth-utils'
 import type { TeacherLeaveRecord } from '@/components/teacher/TeacherLeaveManagement'
+import { computeTeacherLeaveBalance } from '@/lib/teacher-leave'
 
 // 获取教师请假记录
 export async function GET(request: NextRequest) {
@@ -92,6 +93,29 @@ export async function POST(request: NextRequest) {
       : isHalfDay
         ? dayCount * 0.5
         : dayCount
+
+    // 年假 / 病假按各自年假周期的额度扣，申请不能超过剩余（待审批也先占用）
+    if (leave_type === 'annual' || leave_type === 'sick') {
+      const tid = Array.isArray(teacher_id) ? String(teacher_id[0] || '') : String(teacher_id || '')
+      if (tid) {
+        const teacher = await pb.collection('teachers').getOne(tid).catch(() => null)
+        if (teacher) {
+          const existing = await pb.collection('teacher_leave_record').getFullList({
+            filter: `teacher_id ~ "${tid}" && (status="approved" || status="pending")`,
+            fields: 'teacher_id,leave_type,status,total_days,start_date',
+          })
+          const asOf = String(start_date || '').slice(0, 10)
+          const bal = computeTeacherLeaveBalance(existing, teacher, asOf)[leave_type as 'annual' | 'sick']
+          if (totalDays > bal.remaining) {
+            const label = leave_type === 'annual' ? '年假' : '病假'
+            return NextResponse.json({
+              success: false,
+              error: `${label}余额不足：剩余 ${bal.remaining} 天，这次要请 ${totalDays} 天`,
+            }, { status: 400 })
+          }
+        }
+      }
+    }
 
     const leaveRecord: Partial<TeacherLeaveRecord> = {
       teacher_id,

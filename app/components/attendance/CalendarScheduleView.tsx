@@ -103,6 +103,7 @@ export default function CalendarScheduleView({
   onMonthChange,
   teacherId,
   readOnly = false,
+  summaryMode = false,
 }: {
   month?: Date
   onMonthChange?: (m: Date) => void
@@ -110,6 +111,8 @@ export default function CalendarScheduleView({
   teacherId?: string
   /** 只读：不给添加/编辑/删除、不给公假管理 */
   readOnly?: boolean
+  /** 管理员排班页：格子只显示数量，手机端改按天列表 */
+  summaryMode?: boolean
 }) {
   const { t } = useLanguage()
   const [currentMonth, setCurrentMonth] = useState(month || new Date())
@@ -323,6 +326,10 @@ export default function CalendarScheduleView({
     () => monthCellsExtended(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1),
     [currentMonth]
   )
+  const monthDays = useMemo(() => {
+    const n = endOfMonth(currentMonth).getDate()
+    return Array.from({ length: n }, (_, i) => format(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), i + 1), 'yyyy-MM-dd'))
+  }, [currentMonth])
 
   // Group events by date
   const eventsByDate = useMemo(() => {
@@ -436,7 +443,37 @@ export default function CalendarScheduleView({
           </div>
         </CardHeader>
         <CardContent>
-          {/* 网格：统一走 components/calendar/MonthGrid（含邻月灰格） */}
+          {/* 管理员总览：手机端按天列表，桌面端月历只显示数量 */}
+          {summaryMode && (
+            <div className="space-y-2 md:hidden">
+              {monthDays.filter((key) => (eventsByDate.get(key) || []).length || (leavesByDate.get(key) || []).length).map((key) => {
+                const dayEvents = eventsByDate.get(key) || []
+                const holiday = holidayByDate.get(key)
+                const dayLeaves = leavesByDate.get(key) || []
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setSelectedDate(new Date(key + "T00:00:00"))}
+                    className={
+                      "flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-2 text-left " +
+                      (selectedDateKey === key ? "border-neutral-900 bg-neutral-50" : "border-neutral-200 bg-white")
+                    }
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-neutral-900">{format(new Date(key + "T00:00:00"), "M月d日 EEE", { locale: zhCN })}</div>
+                      {holiday && <div className="mt-0.5 text-[11px] text-neutral-500">{holiday.name_zh || holiday.name}</div>}
+                    </div>
+                    <div className="shrink-0 text-right text-[11px] leading-5 text-neutral-600">
+                      {dayEvents.length > 0 && <div>{dayEvents.length} {t("排班")}</div>}
+                      {dayLeaves.length > 0 && <div className="text-purple-700">{dayLeaves.length} {t("请假")}</div>}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <div className={summaryMode ? "hidden md:block" : ""}>
           <MonthGrid
             cells={cells}
             today={format(new Date(), "yyyy-MM-dd")}
@@ -455,6 +492,23 @@ export default function CalendarScheduleView({
               const dayEvents = eventsByDate.get(dateKey) || []
               const holiday = holidayByDate.get(dateKey)
               const dayLeaves = leavesByDate.get(dateKey) || []
+              if (summaryMode) {
+                return (
+                  <>
+                    {holiday && (
+                      <div className="mt-0.5 truncate rounded px-1 text-[10px] leading-tight text-neutral-500">
+                        {holiday.name_zh || holiday.name}
+                      </div>
+                    )}
+                    {dayEvents.length > 0 && (
+                      <div className="mt-0.5 px-1 text-[10px] leading-tight text-neutral-700">{dayEvents.length} {t("排班")}</div>
+                    )}
+                    {dayLeaves.length > 0 && (
+                      <div className="mt-0.5 px-1 text-[10px] leading-tight text-purple-700">{dayLeaves.length} {t("请假")}</div>
+                    )}
+                  </>
+                )
+              }
               return (
                 <>
                   {holiday && (
@@ -486,6 +540,7 @@ export default function CalendarScheduleView({
               )
             }}
           />
+          </div>
 
           {/* Legend */}
           <div className="flex flex-wrap items-center gap-3 mt-3 text-xs text-muted-foreground">

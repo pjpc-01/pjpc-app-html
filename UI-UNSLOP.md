@@ -97,7 +97,11 @@
 
 ### 教师
 - [ ] 教师列表 `/teacher-management`
-- [ ] 教师排班 `/teacher-attendance-reports`
+- [x] **教师排班** `/teacher-attendance-reports`
+  - 5 张彩色统计卡 → 1 张紧凑汇总面板；删绿色渐变背景
+  - 桌面日历格只显示 `N 排班` / `N 请假`，不再塞老师名
+  - 手机端改为按天列表（只列有排班/请假的日期），点日期看详情
+  - 实测桌面页高 `6,810 → 6,453px`；提交 `946e8372`
 - [ ] 教学评估 `/teacher-teaching-report`
 - [ ] 绩效 `/teacher-performance`
 
@@ -118,7 +122,11 @@
   - 新增 `/api/parent/invoice/transactions` 返回付款 + 收据 + 凭证；家长只能看自己孩子
   - commit `9a4c854e`
 - [ ] 家长成绩 `/parent/grades`
-- [ ] 家长课表 `/parent/timetable`
+- [x] **家长课表** `/parent/timetable`
+  - 修复默认选到没有年级的孩子导致显示「还没有排课」
+  - 默认自动选第一个有年级的孩子；孩子切换条只列有年级的孩子
+  - 课表主体仍走 TimetableGrid / TimetableBoard（与后台全屏预览同一套）
+  - 提交 `946e8372`
 - [ ] 家长日历 `/parent/calendar`
 - [ ] 学生首页 `/my`
 - [ ] 学生成绩 `/my/grades`

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useLanguage } from "@/contexts/language-context"
 import { CalendarCheck, AlertCircle } from "lucide-react"
+import { pbDateTime } from "@/lib/utils"
 
 /**
  * 教师请假：提交 + 我的记录。
@@ -18,6 +19,7 @@ import { CalendarCheck, AlertCircle } from "lucide-react"
 export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) {
   const { t } = useLanguage()
   const [rows, setRows] = useState<any[]>([])
+  const [balance, setBalance] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
@@ -51,7 +53,15 @@ export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) 
     }
   }
 
-  useEffect(() => { load() }, [teacherId])
+  const loadBalance = async () => {
+    try {
+      const r = await fetch("/api/teacher-leave/balance", { cache: "no-store" })
+      const d = await r.json().catch(() => ({}))
+      setBalance(r.ok && d?.success ? d : null)
+    } catch { /* 余额拉不到不挡请假表单 */ }
+  }
+
+  useEffect(() => { load(); loadBalance() }, [teacherId])
 
   const submit = async () => {
     if (!start || !end) { setMsgErr(true); setMsg(t("请选择开始和结束日期")); return }
@@ -68,7 +78,7 @@ export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) 
       setMsgErr(false)
       setMsg(t("已提交，等院长审批"))
       setReason(""); setStart(""); setEnd("")
-      await load()
+      await Promise.all([load(), loadBalance()])
     } catch (e: any) {
       setMsgErr(true)
       setMsg(String(e?.message || e))
@@ -79,6 +89,30 @@ export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) 
 
   return (
     <div className="space-y-4">
+      {balance && (
+        <Card>
+          <CardContent className="p-4">
+            <div className="mb-2 text-[12px] font-medium text-neutral-500">{t("假期余额")} · {balance.cycle?.start} → {balance.cycle?.end}</div>
+            <div className="grid grid-cols-2 gap-3">
+              {(["annual", "sick"] as const).map((kind) => {
+                const b = balance.balances?.[kind]
+                if (!b) return null
+                return (
+                  <div key={kind} className="rounded-xl border border-neutral-200 bg-white p-3">
+                    <div className="text-[11px] text-neutral-500">{t(kind === "annual" ? "年假余额" : "病假余额")}</div>
+                    <div className="mt-0.5 text-2xl font-bold tabular-nums text-neutral-900">
+                      {b.remaining}<span className="ml-1 text-xs font-normal text-neutral-400">{t("天")}</span>
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-neutral-400">
+                      {t("共")} {b.quota} {t("天")} · {t("已用")} {b.approved} · {t("待批")} {b.pending}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base"><CalendarCheck className="h-4 w-4" />{t("申请请假")}</CardTitle>
@@ -145,6 +179,7 @@ export default function TeacherLeavePanel({ teacherId }: { teacherId: string }) 
                       {l.total_days ? ` · ${l.total_days} ${t("天")}` : ""}
                     </p>
                     {l.reason && <p className="text-xs text-gray-500">{l.reason}</p>}
+                    <p className="mt-0.5 text-[10px] text-gray-400">{t("申请时间")}{t("：")}{pbDateTime(l.applied_date)}</p>
                   </div>
                   <Badge variant={l.status === "approved" ? "default" : l.status === "rejected" ? "destructive" : "secondary"} className="text-[10px]">
                     {t(l.status === "approved" ? "已批准" : l.status === "rejected" ? "被拒绝" : "待审批")}
