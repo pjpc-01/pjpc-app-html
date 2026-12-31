@@ -2,14 +2,14 @@
 
 import { invoiceMonthKey } from '@/lib/finance-calc'
 import { useEffect, useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { FileText, Download, TrendingUp, Calendar, DollarSign, Users, CheckCircle, AlertCircle, Loader2 } from "lucide-react"
+import { Download, TrendingUp, Calendar, DollarSign } from "lucide-react"
 import { useFinancialStats } from "@/hooks/useFinancialStats"
 import { useInvoices } from "@/hooks/useInvoices"
 import { usePayments } from "@/hooks/usePayments"
@@ -23,7 +23,7 @@ import dynamic from "next/dynamic"
 
 // 图表库 recharts ~300 KB，只有这个页面和首页用得到。
 // 静态 import 会让每个进财务页的人先下载整套图表引擎，改成进页面后再拉。
-const chartLoading = () => <div className="h-[300px] w-full animate-pulse rounded-lg bg-slate-100" />
+const chartLoading = () => <div className="h-[300px] w-full animate-pulse rounded-lg bg-gray-100" />
 const RevenueChart = dynamic<{ data: { month: string; amount: number }[] }>(
   () => import("../charts/RevenueChart"),
   { ssr: false, loading: chartLoading },
@@ -294,115 +294,120 @@ export default function FinancialReports() {
     }
   }
 
+  // 加载骨架（全页只用这一种）
+  const statsSkeleton = (
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 animate-pulse">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div key={i} className="space-y-2">
+          <div className="h-3 w-16 rounded bg-gray-100" />
+          <div className="h-6 w-28 rounded bg-gray-100" />
+          <div className="h-3 w-20 rounded bg-gray-100" />
+        </div>
+      ))}
+    </div>
+  )
+
+  const tableSkeleton = (
+    <div className="space-y-2 animate-pulse">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <div key={i} className="flex gap-4">
+          {Array.from({ length: 5 }).map((_, j) => (
+            <div key={j} className="h-4 flex-1 rounded bg-gray-100" />
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+
+  const emptyBox = (text: string) => (
+    <div className="rounded-lg border py-8 text-center text-sm text-gray-500">{text}</div>
+  )
+
+  const unpaidAll = reconciliationStatus.unpaidInvoices
+
   return (
-    <div className="space-y-6">
-      {/* 报表控制 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            {t("财务报表")}
-          </CardTitle>
-          <CardDescription>{t("基于实际数据的收入支出统计报告")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-4 mb-4">
-            <div className="flex-1">
-              <Label>{t("报告类型")}</Label>
-              <Select value={selectedReportType} onValueChange={setSelectedReportType}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {reportTypes.map(type => (
-                    <SelectItem key={type.id} value={type.id}>
-                      {type.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-end">
-              <Button variant="default" className="bg-indigo-600 hover:bg-indigo-700" onClick={handleExportPnL}>
-                <Download className="h-4 w-4 mr-2" />
-                {t("导出 PDF 报表")}
-              </Button>
-            </div>
-            <div className="w-44">
-              <Label>{t("分行")}</Label>
-              <Select value={centerFilter} onValueChange={setCenterFilter}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("全部分行")}</SelectItem>
-                  {centerScope.options.map(o => (
-                    <SelectItem key={o.code} value={o.code}>{o.name}</SelectItem>
-                  ))}
-                  <SelectItem value={UNASSIGNED_CENTER}>{t("未分配")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex-1">
-              <Label>{t("选择月份")}</Label>
-              <Input
-                type="month"
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+    <div className="space-y-4">
+      {/* 控制条 */}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="w-44">
+          <Label className="text-xs text-gray-500">{t("报告类型")}</Label>
+          <Select value={selectedReportType} onValueChange={setSelectedReportType}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {reportTypes.map(type => (
+                <SelectItem key={type.id} value={type.id}>
+                  {type.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="w-40">
+          <Label className="text-xs text-gray-500">{t("分行")}</Label>
+          <Select value={centerFilter} onValueChange={setCenterFilter}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("全部分行")}</SelectItem>
+              {centerScope.options.map(o => (
+                <SelectItem key={o.code} value={o.code}>{o.name}</SelectItem>
+              ))}
+              <SelectItem value={UNASSIGNED_CENTER}>{t("未分配")}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="w-40">
+          <Label className="text-xs text-gray-500">{t("选择月份")}</Label>
+          <Input
+            type="month"
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+          />
+        </div>
+        <Button variant="outline" className="ml-auto" onClick={handleExportPnL}>
+          <Download className="h-4 w-4 mr-1" />
+          {t("导出 PDF 报表")}
+        </Button>
+      </div>
 
       {/* 收支概览 */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <DollarSign className="h-5 w-5" />
-            {t("收支概览")}
-          </CardTitle>
-          <CardDescription>
-            {financialLoading ? "加载中..." : `以下是 ${monthLabel} 的经营数据（收入＝已收款，按发票账期归月；应收/未收在财务总览另计；成本含教师薪资）`}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {financialLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin mr-2" />
-              <span>{t("加载财务数据...")}</span>
-            </div>
-          ) : (
+        <CardContent className="pt-5 space-y-4">
+          <h3 className="text-sm font-semibold text-gray-900">
+            {t("收支概览")} <span className="text-xs font-normal text-gray-400">{monthLabel}</span>
+          </h3>
+          {financialLoading ? statsSkeleton : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <div className="text-center p-4 bg-green-50 rounded-lg">
-                  <p className="text-sm font-medium text-gray-600">{monthLabel} {t("收入")}</p>
-                  <p className="text-2xl font-bold text-green-600">RM {fmtMoney(cur.revenue)}</p>
-                  <p className="text-xs text-gray-500">{cur.students} {t("位学生缴费")}</p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 tabular-nums">
+                <div>
+                  <p className="text-xs text-gray-500">{t("收入")}</p>
+                  <p className="text-xl font-semibold text-gray-900">RM {fmtMoney(cur.revenue)}</p>
+                  <p className="text-xs text-gray-400">{cur.students} {t("位学生缴费")}</p>
                 </div>
-                <div className="text-center p-4 bg-purple-50 rounded-lg">
-                  <p className="text-sm font-medium text-gray-600">{monthLabel} {t("薪资")}</p>
-                  <p className="text-2xl font-bold text-purple-600">RM {fmtMoney(cur.salary)}</p>
-                  <p className="text-xs text-gray-500">{t("教师薪资（最大成本）")}</p>
+                <div>
+                  <p className="text-xs text-gray-500">{t("薪资")}</p>
+                  <p className="text-xl font-semibold text-gray-900">RM {fmtMoney(cur.salary)}</p>
+                  <p className="text-xs text-gray-400">{t("教师薪资（最大成本）")}</p>
                 </div>
-                <div className="text-center p-4 bg-red-50 rounded-lg">
-                  <p className="text-sm font-medium text-gray-600">{monthLabel} {t("其他支出")}</p>
-                  <p className="text-2xl font-bold text-red-600">RM {fmtMoney(cur.expense)}</p>
-                  <p className="text-xs text-gray-500">{t("水电、杂项等")}</p>
+                <div>
+                  <p className="text-xs text-gray-500">{t("其他支出")}</p>
+                  <p className="text-xl font-semibold text-gray-900">RM {fmtMoney(cur.expense)}</p>
+                  <p className="text-xs text-gray-400">{t("水电、杂项等")}</p>
                 </div>
-                <div className="text-center p-4 bg-blue-50 rounded-lg">
-                  <p className="text-sm font-medium text-gray-600">{monthLabel} {t("净利润")}</p>
-                  <p className={`text-2xl font-bold ${cur.profit >= 0 ? "text-blue-600" : "text-red-600"}`}>
-                    RM {fmtMoney(cur.profit)}
-                  </p>
-                  <p className="text-xs text-gray-500">
+                <div>
+                  <p className="text-xs text-gray-500">{t("净利润")}</p>
+                  <p className={`text-xl font-semibold ${cur.profit < 0 ? "text-amber-600" : "text-gray-900"}`}>RM {fmtMoney(cur.profit)}</p>
+                  <p className="text-xs text-gray-400">
                     {cur.revenue > 0 ? `利润率 ${((cur.profit / cur.revenue) * 100).toFixed(1)}%` : "利润率 —"}
                   </p>
                 </div>
               </div>
 
               {/* 图表区 */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {monthlyReportData.length > 0 && (
                   <RevenueChart data={monthlyReportData.map(d => ({ month: d.month.slice(5), amount: Math.round(d.revenue) }))} />
                 )}
@@ -411,26 +416,21 @@ export default function FinancialReports() {
                 )}
               </div>
               {monthlyReportData.length > 0 && (
-                <div className="mt-6">
-                  <ProfitChart data={monthlyReportData.map(d => {
-                    return { month: d.month.slice(5), profit: Math.round(d.profit) }
-                  })} />
-                </div>
+                <ProfitChart data={monthlyReportData.map(d => {
+                  return { month: d.month.slice(5), profit: Math.round(d.profit) }
+                })} />
               )}
 
               {/* 支出明细 */}
               {expenseBreakdown.length > 0 && (
-                <div className="space-y-4">
-                  <h3 className="font-semibold text-lg">{t("支出明细")}</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-semibold text-gray-900">{t("支出明细")}</h3>
+                  <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600 tabular-nums">
                     {expenseBreakdown.map(exp => (
-                      <div key={exp.category} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                        <div>
-                          <p className="font-medium">{exp.category}</p>
-                          <p className="text-sm text-gray-600">{exp.percentage}%</p>
-                        </div>
-                        <p className="text-lg font-semibold text-red-600">RM {fmtMoney(exp.amount)}</p>
-                      </div>
+                      <span key={exp.category}>
+                        {exp.category} {exp.percentage}%
+                        <span className="font-medium text-gray-900"> RM {fmtMoney(exp.amount)}</span>
+                      </span>
                     ))}
                   </div>
                 </div>
@@ -438,43 +438,43 @@ export default function FinancialReports() {
 
               {/* 月度收支对比 */}
               {monthlyReportData.length > 0 && (
-                <div className="mt-6">
-                  <h3 className="font-semibold text-lg mb-4">{t("月度收支对比")}</h3>
-                  <div className="space-y-3">
-                    {monthlyReportData.map(data => {
-                      const monthlyExp = data.expense
-                      const monthlySalary = data.salary
-                      const monthlyProfit = data.profit
-                      return (
-                        <div key={data.month} className="flex justify-between items-center p-3 border rounded-lg">
-                          <div className="flex-1">
-                            <p className="font-medium">{data.month}</p>
-                            <div className="flex flex-wrap gap-4 text-sm">
-                              <span className="text-green-700">{t("实收:")} <span className="font-medium">RM {fmtMoney(data.revenue)}</span></span>
-                              <span className="text-red-600">{t("支出:")} <span className="font-medium">RM {fmtMoney(monthlyExp)}</span></span>
-                              <span className="text-orange-600">{t("薪资:")} <span className="font-medium">RM {fmtMoney(monthlySalary)}</span></span>
-                              <span className="text-blue-700">{t("开票:")} <span className="font-medium">{data.invoices} {t("张 / RM")} {fmtMoney(data.invoiceAmount)}</span></span>
-                              {(() => {
-                                const unpaid = unpaidOfMonth(data.month)
-                                return (
-                                  <span className={unpaid > 0.01 ? "text-red-700 font-semibold" : "text-slate-400"}>
-                                    {t("未收: RM")} {fmtMoney(unpaid)}
-                                  </span>
-                                )
-                              })()}
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className={`font-semibold ${monthlyProfit >= 0 ? "text-green-600" : "text-red-600"}`}>
-                              RM {fmtMoney(monthlyProfit)}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              {data.revenue > 0 ? `${((monthlyProfit / data.revenue) * 100).toFixed(1)}% 利润率` : "利润率 —"}
-                            </p>
-                          </div>
-                        </div>
-                      )
-                    })}
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold text-gray-900">{t("月度收支对比")}</h3>
+                  <div className="rounded-lg border overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="whitespace-nowrap">{t("月份")}</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">{t("收入金额")}</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">{t("支出")}</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">{t("薪资")}</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">{t("开票")}</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">{t("未收")}</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">{t("净利润")}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {monthlyReportData.map(data => {
+                          const unpaid = unpaidOfMonth(data.month)
+                          return (
+                            <TableRow key={data.month}>
+                              <TableCell className="text-sm whitespace-nowrap">{data.month}</TableCell>
+                              <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">RM {fmtMoney(data.revenue)}</TableCell>
+                              <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">RM {fmtMoney(data.expense)}</TableCell>
+                              <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">RM {fmtMoney(data.salary)}</TableCell>
+                              <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">{data.invoices} {t("张 / RM")} {fmtMoney(data.invoiceAmount)}</TableCell>
+                              <TableCell className={`text-sm text-right tabular-nums whitespace-nowrap ${unpaid > 0.01 ? "text-amber-600" : "text-gray-500"}`}>RM {fmtMoney(unpaid)}</TableCell>
+                              <TableCell className={`text-sm text-right tabular-nums whitespace-nowrap ${data.profit < 0 ? "text-amber-600" : "text-gray-900"}`}>
+                                RM {fmtMoney(data.profit)}
+                                <span className="text-xs text-gray-400 ml-1">
+                                  {data.revenue > 0 ? `${((data.profit / data.revenue) * 100).toFixed(1)}%` : "—"}
+                                </span>
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })}
+                      </TableBody>
+                    </Table>
                   </div>
                 </div>
               )}
@@ -483,113 +483,61 @@ export default function FinancialReports() {
         </CardContent>
       </Card>
 
-      {/* 财务对账 */}
+      {/* 财务总览（全部） */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CheckCircle className="h-5 w-5" />
-            {t("财务总览（全部）")}
-          </CardTitle>
-          <CardDescription>{t("发票与缴费数据一致性检查")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-              <div>
-                <p className="text-sm font-medium text-gray-600">{t("对账状态")}</p>
-                <div className="flex items-center gap-2 mt-1">
-                  {reconciliationStatus.isBalanced ? (
-                    <CheckCircle className="h-4 w-4 text-green-600" />
-                  ) : (
-                    <AlertCircle className="h-4 w-4 text-amber-600" />
-                  )}
-                  <span className={`text-sm font-medium ${reconciliationStatus.isBalanced ? "text-green-600" : "text-amber-600"}`}>
-                    {reconciliationStatus.isBalanced ? "已对平" : "尚有未收款"}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-              <div>
-                <p className="text-sm font-medium text-gray-600">{t("发票总金额")}</p>
-                <p className="text-lg font-semibold">RM {fmtMoney(reconciliationStatus.totalInvoiced)}</p>
-              </div>
-            </div>
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-              <div>
-                <p className="text-sm font-medium text-gray-600">{t("缴费总金额")}</p>
-                <p className="text-lg font-semibold">RM {fmtMoney(reconciliationStatus.totalPaid)}</p>
-              </div>
-            </div>
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-              <div>
-                <p className="text-sm font-medium text-gray-600">{t("未收金额")}</p>
-                {/* 用资产负债表同一口径算（未收发票合计），不要再用「发票总额 − 实收」，
-                    那条会把退款重复扣一次，跟下面资产合计对不上 */}
-                <p className="text-lg font-semibold text-amber-600">RM {fmtMoney(balanceSheet.receivable)}</p>
-                {balanceSheet.creditPayable > 0 && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    {t("减待抵扣")} RM {fmtMoney(balanceSheet.creditPayable)} · {t("净应收")} RM {fmtMoney(balanceSheet.netReceivable)}
-                  </p>
-                )}
-              </div>
-            </div>
+        <CardContent className="pt-5 space-y-2">
+          <h3 className="text-sm font-semibold text-gray-900">{t("财务总览（全部）")}</h3>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600 tabular-nums">
+            <span>
+              {t("对账状态")} <span className={`font-medium ${reconciliationStatus.isBalanced ? "text-gray-900" : "text-amber-600"}`}>
+                {reconciliationStatus.isBalanced ? "已对平" : "尚有未收款"}
+              </span>
+            </span>
+            <span>{t("发票总金额")} <span className="font-medium text-gray-900">RM {fmtMoney(reconciliationStatus.totalInvoiced)}</span></span>
+            <span>{t("缴费总金额")} <span className="font-medium text-gray-900">RM {fmtMoney(reconciliationStatus.totalPaid)}</span></span>
+            {/* 用资产负债表同一口径算（未收发票合计），不用「发票总额 − 实收」，那条会把退款扣两次 */}
+            <span className={balanceSheet.receivable > 0.01 ? "text-amber-600" : ""}>
+              {t("未收金额")} <span className="font-medium">RM {fmtMoney(balanceSheet.receivable)}</span>
+            </span>
+            <span>{t("总发票数")} <span className="font-medium text-gray-900">{reconciliationStatus.totalInvoices}</span></span>
+            <span>{t("已缴费发票")} <span className="font-medium text-gray-900">{reconciliationStatus.paidInvoices}</span></span>
+            <span className={unpaidAll > 0 ? "text-amber-600" : ""}>
+              {t("未缴费发票")} <span className="font-medium">{unpaidAll}</span>
+            </span>
           </div>
-          <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="text-center p-3 bg-blue-50 rounded-lg">
-              <p className="text-sm text-gray-600">{t("总发票数")}</p>
-              <p className="text-xl font-bold text-blue-600">{reconciliationStatus.totalInvoices}</p>
-            </div>
-            <div className="text-center p-3 bg-green-50 rounded-lg">
-              <p className="text-sm text-gray-600">{t("已缴费发票")}</p>
-              <p className="text-xl font-bold text-green-600">{reconciliationStatus.paidInvoices}</p>
-            </div>
-            <div className="text-center p-3 bg-orange-50 rounded-lg">
-              <p className="text-sm text-gray-600">{t("未缴费发票")}</p>
-              <p className="text-xl font-bold text-orange-600">{reconciliationStatus.unpaidInvoices}</p>
-            </div>
-          </div>
+          {balanceSheet.creditPayable > 0 && (
+            <p className="text-xs text-gray-500">
+              {t("减待抵扣")} RM {fmtMoney(balanceSheet.creditPayable)} · {t("净应收")} RM {fmtMoney(balanceSheet.netReceivable)}
+            </p>
+          )}
         </CardContent>
       </Card>
 
       {/* 月度收入报告 */}
       {selectedReportType === "monthly" && (
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
-              {t("月度收入报告")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {financialLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin mr-2" />
-                <span>{t("加载报告数据...")}</span>
-              </div>
-            ) : monthlyReportData.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">{t("暂无月度数据")}</div>
-            ) : (
-              <div className="space-y-6">
-
+          <CardContent className="pt-5 space-y-3">
+            <h3 className="text-sm font-semibold text-gray-900">{t("月度收入报告")}</h3>
+            {financialLoading ? tableSkeleton : monthlyReportData.length === 0 ? emptyBox(t("暂无月度数据")) : (
+              <div className="rounded-lg border overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{t("月份")}</TableHead>
-                      <TableHead>{t("收入金额")}</TableHead>
-                      <TableHead>{t("缴费学生")}</TableHead>
-                      <TableHead>{t("发票数量")}</TableHead>
-                      <TableHead>{t("平均收入")}</TableHead>
+                      <TableHead className="whitespace-nowrap">{t("月份")}</TableHead>
+                      <TableHead className="text-right whitespace-nowrap">{t("收入金额")}</TableHead>
+                      <TableHead className="text-right whitespace-nowrap">{t("缴费学生")}</TableHead>
+                      <TableHead className="text-right whitespace-nowrap">{t("发票数量")}</TableHead>
+                      <TableHead className="text-right whitespace-nowrap">{t("平均收入")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {monthlyReportData.map(data => (
                       <TableRow key={data.month}>
-                        <TableCell className="font-medium">{data.month}</TableCell>
-                        <TableCell>RM {fmtMoney(data.revenue)}</TableCell>
-                        <TableCell>{data.students}</TableCell>
-                        <TableCell>{data.invoices}</TableCell>
-                        <TableCell>RM {data.students > 0 ? Math.round(data.revenue / data.students).toLocaleString() : 0}</TableCell>
+                        <TableCell className="text-sm font-medium whitespace-nowrap">{data.month}</TableCell>
+                        <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">RM {fmtMoney(data.revenue)}</TableCell>
+                        <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">{data.students}</TableCell>
+                        <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">{data.invoices}</TableCell>
+                        <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">RM {data.students > 0 ? Math.round(data.revenue / data.students).toLocaleString() : 0}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -603,45 +551,28 @@ export default function FinancialReports() {
       {/* 收费项目分析 */}
       {selectedReportType === "fee" && (
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <DollarSign className="h-5 w-5" />
-              {t("收费项目分析")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {feeAnalysis.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">{t("暂无缴费数据")}</div>
-            ) : (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {feeAnalysis.map(fee => (
-                    <div key={fee.item} className="text-center p-4 border rounded-lg">
-                      <div className="text-lg font-semibold">{fee.item}</div>
-                      <div className="text-2xl font-bold text-blue-600">RM {fmtMoney(fee.revenue)}</div>
-                      <div className="text-sm text-gray-600">{fee.students} {t("笔")}</div>
-                      <div className="text-xs text-gray-500">{fee.percentage}%</div>
-                    </div>
-                  ))}
-                </div>
+          <CardContent className="pt-5 space-y-3">
+            <h3 className="text-sm font-semibold text-gray-900">{t("收费项目分析")}</h3>
+            {feeAnalysis.length === 0 ? emptyBox(t("暂无缴费数据")) : (
+              <div className="rounded-lg border overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{t("支付方式")}</TableHead>
-                      <TableHead>{t("收入金额")}</TableHead>
-                      <TableHead>{t("笔数")}</TableHead>
-                      <TableHead>{t("占比")}</TableHead>
-                      <TableHead>{t("平均金额")}</TableHead>
+                      <TableHead className="whitespace-nowrap">{t("支付方式")}</TableHead>
+                      <TableHead className="text-right whitespace-nowrap">{t("收入金额")}</TableHead>
+                      <TableHead className="text-right whitespace-nowrap">{t("笔数")}</TableHead>
+                      <TableHead className="text-right whitespace-nowrap">{t("占比")}</TableHead>
+                      <TableHead className="text-right whitespace-nowrap">{t("平均金额")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {feeAnalysis.map(fee => (
                       <TableRow key={fee.item}>
-                        <TableCell className="font-medium">{fee.item}</TableCell>
-                        <TableCell>RM {fmtMoney(fee.revenue)}</TableCell>
-                        <TableCell>{fee.students}</TableCell>
-                        <TableCell>{fee.percentage}%</TableCell>
-                        <TableCell>RM {fee.students > 0 ? Math.round(fee.revenue / fee.students).toLocaleString() : 0}</TableCell>
+                        <TableCell className="text-sm font-medium whitespace-nowrap">{fee.item}</TableCell>
+                        <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">RM {fmtMoney(fee.revenue)}</TableCell>
+                        <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">{fee.students}</TableCell>
+                        <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">{fee.percentage}%</TableCell>
+                        <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">RM {fee.students > 0 ? Math.round(fee.revenue / fee.students).toLocaleString() : 0}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -655,133 +586,104 @@ export default function FinancialReports() {
       {/* 收入趋势分析 */}
       {selectedReportType === "trend" && (
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5" />
-              {t("收入趋势分析")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {monthlyReportData.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">{t("暂无趋势数据")}</div>
-            ) : (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="text-center p-4 border rounded-lg">
-                    <div className="text-2xl font-bold text-green-600">
-                      {monthlyReportData.length >= 2
-                        ? `${((monthlyReportData[0].revenue - monthlyReportData[1].revenue) / (monthlyReportData[1].revenue || 1) * 100).toFixed(1)}%`
-                        : "N/A"}
-                    </div>
-                    <div className="text-sm text-gray-600">{t("环比增长")}</div>
-                  </div>
-                  <div className="text-center p-4 border rounded-lg">
-                    <div className="text-2xl font-bold text-blue-600">
-                      {monthlyReportData.length >= 6
-                        ? `${((monthlyReportData[0].revenue - monthlyReportData[5].revenue) / (monthlyReportData[5].revenue || 1) * 100).toFixed(1)}%`
-                        : "N/A"}
-                    </div>
-                    <div className="text-sm text-gray-600">{t("长期趋势")}</div>
-                  </div>
-                  <div className="text-center p-4 border rounded-lg">
-                    <div className="text-2xl font-bold text-purple-600">
-                      RM {fmtMoney((monthlyReportData[0]?.revenue || 0))}
-                    </div>
-                    <div className="text-sm text-gray-600">{t("当前月收入")}</div>
-                  </div>
-                </div>
-                <div className="space-y-3">
-                  <h3 className="font-semibold">{t("月度趋势")}</h3>
-                  {monthlyReportData.map((data, index) => {
-                    const prevData = monthlyReportData[index + 1]
-                    const growth = prevData ? ((data.revenue - prevData.revenue) / (prevData.revenue || 1) * 100).toFixed(1) : 0
+          <CardContent className="pt-5 space-y-3">
+            <h3 className="text-sm font-semibold text-gray-900">{t("收入趋势分析")}</h3>
+            {monthlyReportData.length === 0 ? emptyBox(t("暂无趋势数据")) : (
+              <>
+                <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600 tabular-nums">
+                  {(() => {
+                    const mom = monthlyReportData.length >= 2
+                      ? ((monthlyReportData[0].revenue - monthlyReportData[1].revenue) / (monthlyReportData[1].revenue || 1) * 100).toFixed(1)
+                      : "N/A"
+                    const longTerm = monthlyReportData.length >= 6
+                      ? ((monthlyReportData[0].revenue - monthlyReportData[5].revenue) / (monthlyReportData[5].revenue || 1) * 100).toFixed(1)
+                      : "N/A"
                     return (
-                      <div key={data.month} className="flex justify-between items-center p-3 border rounded-lg">
-                        <div>
-                          <div className="font-medium">{data.month}</div>
-                          <div className="text-sm text-gray-600">RM {fmtMoney(data.revenue)}</div>
-                        </div>
-                        <div className="text-right">
-                          <div className={`font-medium ${parseFloat(String(growth)) >= 0 ? "text-green-600" : "text-red-600"}`}>
-                            {parseFloat(String(growth)) >= 0 ? "+" : ""}{growth}%
-                          </div>
-                        </div>
-                      </div>
+                      <>
+                        <span>{t("环比增长")} <span className={`font-medium ${parseFloat(String(mom)) < 0 ? "text-amber-600" : "text-gray-900"}`}>{mom}{mom === "N/A" ? "" : "%"}</span></span>
+                        <span>{t("长期趋势")} <span className={`font-medium ${parseFloat(String(longTerm)) < 0 ? "text-amber-600" : "text-gray-900"}`}>{longTerm}{longTerm === "N/A" ? "" : "%"}</span></span>
+                        <span>{t("当前月收入")} <span className="font-medium text-gray-900">RM {fmtMoney(monthlyReportData[0]?.revenue || 0)}</span></span>
+                      </>
                     )
-                  })}
+                  })()}
                 </div>
-              </div>
+                <div className="rounded-lg border overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="whitespace-nowrap">{t("月份")}</TableHead>
+                        <TableHead className="text-right whitespace-nowrap">{t("收入金额")}</TableHead>
+                        <TableHead className="text-right whitespace-nowrap">{t("环比增长")}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {monthlyReportData.map((data, index) => {
+                        const prevData = monthlyReportData[index + 1]
+                        const growth = prevData ? ((data.revenue - prevData.revenue) / (prevData.revenue || 1) * 100).toFixed(1) : 0
+                        return (
+                          <TableRow key={data.month}>
+                            <TableCell className="text-sm font-medium whitespace-nowrap">{data.month}</TableCell>
+                            <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">RM {fmtMoney(data.revenue)}</TableCell>
+                            <TableCell className={`text-sm text-right tabular-nums whitespace-nowrap ${parseFloat(String(growth)) < 0 ? "text-amber-600" : "text-gray-900"}`}>
+                              {parseFloat(String(growth)) >= 0 ? "+" : ""}{growth}%
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
       )}
 
-      {/* 收入趋势图表 */}
-      {selectedReportType === "trend" && monthlyReportData.length > 0 && (
-        <RevenueChart data={monthlyReportData.map(d => ({ month: d.month, amount: Math.round(d.revenue) }))} />
-      )}
-
       {/* 收支利润分析 */}
       {selectedReportType === "profit" && (
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <DollarSign className="h-5 w-5" />
-              {t("收支利润分析")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="text-center p-4 bg-green-50 rounded-lg">
-                  <p className="text-sm font-medium text-gray-600">{monthLabel} {t("收入")}</p>
-                  <p className="text-2xl font-bold text-green-600">RM {fmtMoney(cur.revenue)}</p>
-                  <p className="text-xs text-gray-600">{cur.students} {t("位学生缴费")}</p>
-                </div>
-                <div className="text-center p-4 bg-red-50 rounded-lg">
-                  <p className="text-sm font-medium text-gray-600">{monthLabel} {t("总成本")}</p>
-                  <p className="text-2xl font-bold text-red-600">RM {fmtMoney(cur.cost)}</p>
-                  <p className="text-xs text-gray-600">{t("薪资 + 其他支出")}</p>
-                </div>
-                <div className="text-center p-4 bg-blue-50 rounded-lg">
-                  <p className="text-sm font-medium text-gray-600">{monthLabel} {t("净利润")}</p>
-                  <p className={`text-2xl font-bold ${cur.profit >= 0 ? "text-blue-600" : "text-red-600"}`}>
-                    RM {fmtMoney(cur.profit)}
-                  </p>
-                  <p className="text-xs text-gray-600">{cur.revenue > 0 ? `利润率 ${((cur.profit / cur.revenue) * 100).toFixed(1)}%` : "利润率 —"}</p>
-                </div>
-              </div>
+          <CardContent className="pt-5 space-y-4">
+            <h3 className="text-sm font-semibold text-gray-900">
+              {t("收支利润分析")} <span className="text-xs font-normal text-gray-400">{monthLabel}</span>
+            </h3>
+            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600 tabular-nums">
+              <span>{t("收入")} <span className="font-medium text-gray-900">RM {fmtMoney(cur.revenue)}</span></span>
+              <span>{t("总成本")} <span className="font-medium text-gray-900">RM {fmtMoney(cur.cost)}</span></span>
+              <span>{t("净利润")} <span className={`font-medium ${cur.profit < 0 ? "text-amber-600" : "text-gray-900"}`}>RM {fmtMoney(cur.profit)}</span></span>
+              <span className="text-gray-400">{cur.revenue > 0 ? `利润率 ${((cur.profit / cur.revenue) * 100).toFixed(1)}%` : "利润率 —"}</span>
+            </div>
 
-              {expenseBreakdown.length > 0 && (
-                <div>
-                  <h3 className="font-semibold text-lg mb-4">{t("支出明细表")}</h3>
+            {expenseBreakdown.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-gray-900">{t("支出明细表")}</h3>
+                <div className="rounded-lg border overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>{t("支出类别")}</TableHead>
-                        <TableHead>{t('finance.amount')}</TableHead>
-                        <TableHead>{t("占比")}</TableHead>
-                        <TableHead>{t("占收入比例")}</TableHead>
+                        <TableHead className="whitespace-nowrap">{t("支出类别")}</TableHead>
+                        <TableHead className="text-right whitespace-nowrap">{t('finance.amount')}</TableHead>
+                        <TableHead className="text-right whitespace-nowrap">{t("占比")}</TableHead>
+                        <TableHead className="text-right whitespace-nowrap">{t("占收入比例")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {expenseBreakdown.map(exp => (
                         <TableRow key={exp.category}>
-                          <TableCell className="font-medium">{exp.category}</TableCell>
-                          <TableCell className="text-red-600">RM {fmtMoney(exp.amount)}</TableCell>
-                          <TableCell>{exp.percentage}%</TableCell>
-                          <TableCell>
+                          <TableCell className="text-sm font-medium whitespace-nowrap">{exp.category}</TableCell>
+                          <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">RM {fmtMoney(exp.amount)}</TableCell>
+                          <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">{exp.percentage}%</TableCell>
+                          <TableCell className="text-sm text-right tabular-nums whitespace-nowrap">
                             {cur.revenue > 0
                               ? ((exp.amount / cur.revenue) * 100).toFixed(1)
                               : 0}%
                           </TableCell>
                         </TableRow>
                       ))}
-                      <TableRow className="bg-gray-50">
-                        <TableCell className="font-semibold">{t('finance.total')}</TableCell>
-                        <TableCell className="font-semibold text-red-600">RM {fmtMoney(cur.cost)}</TableCell>
-                        <TableCell className="font-semibold">100%</TableCell>
-                        <TableCell className="font-semibold">
+                      <TableRow className="border-t">
+                        <TableCell className="text-sm font-semibold whitespace-nowrap">{t('finance.total')}</TableCell>
+                        <TableCell className="text-sm text-right font-semibold tabular-nums whitespace-nowrap">RM {fmtMoney(cur.cost)}</TableCell>
+                        <TableCell className="text-sm text-right font-semibold tabular-nums whitespace-nowrap">100%</TableCell>
+                        <TableCell className="text-sm text-right font-semibold tabular-nums whitespace-nowrap">
                           {financialSummary.totalIncome > 0
                             ? ((financialSummary.totalExpenses / financialSummary.totalIncome) * 100).toFixed(1)
                             : 0}%
@@ -790,32 +692,16 @@ export default function FinancialReports() {
                     </TableBody>
                   </Table>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
 
-      {/* 净利润图表 */}
-      {selectedReportType === "profit" && monthlyReportData.length > 0 && (
-        <ProfitChart data={monthlyReportData.map(d => ({ month: d.month, profit: Math.round(d.profit) }))} />
-      )}
-
-      {/* 支出分类图表 */}
-      {selectedReportType === "profit" && expenseBreakdown.length > 0 && (
-        <ExpenseChart data={expenseBreakdown.map(e => ({ name: e.category, value: Math.round(e.amount) }))} />
-      )}
-
       {/* AR 账龄分析 */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <AlertCircle className="h-5 w-5" />
-            {t("应收账款账龄分析")}
-          </CardTitle>
-          <CardDescription>{t("按逾期天数分组的未收款项")}</CardDescription>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5 space-y-2">
+          <h3 className="text-sm font-semibold text-gray-900">{t("应收账款账龄分析")}</h3>
           {(() => {
             const now = new Date()
             const buckets = { current: 0, d1_30: 0, d31_60: 0, d61_90: 0, d90plus: 0 }
@@ -836,54 +722,50 @@ export default function FinancialReports() {
                 else buckets.d90plus += Number(inv.totalAmount) || 0
               })
             const agingBuckets = [
-              { label: "未逾期", color: "bg-green-500", value: buckets.current },
-              { label: "1-30天", color: "bg-yellow-500", value: buckets.d1_30 },
-              { label: "31-60天", color: "bg-orange-500", value: buckets.d31_60 },
-              { label: "61-90天", color: "bg-red-400", value: buckets.d61_90 },
-              { label: "90天+", color: "bg-red-600", value: buckets.d90plus },
+              { label: t("未逾期"), value: buckets.current, overdue: false },
+              { label: t("1-30天"), value: buckets.d1_30, overdue: true },
+              { label: t("31-60天"), value: buckets.d31_60, overdue: true },
+              { label: t("61-90天"), value: buckets.d61_90, overdue: true },
+              { label: t("90天+"), value: buckets.d90plus, overdue: true },
             ]
             return (
               <>
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+                <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600 tabular-nums">
                   {agingBuckets.map((bucket, i) => (
-                    <div key={i} className="p-3 rounded-lg border text-center">
-                      <div className={`w-2 h-2 rounded-full ${bucket.color} mx-auto mb-2`}></div>
-                      <p className="text-xs text-slate-500">{bucket.label}</p>
-                      <p className="text-lg font-bold text-slate-900">RM {fmtMoney(bucket.value)}</p>
-                    </div>
+                    <span key={i} className={bucket.overdue && bucket.value > 0.01 ? "text-amber-600" : ""}>
+                      {bucket.label} <span className="font-medium">RM {fmtMoney(bucket.value)}</span>
+                    </span>
                   ))}
                 </div>
-                <p className="text-xs text-slate-400 text-center">
-                  {t("数据实时更新 ·")} {safeInvoices.filter(inv => inv.status !== "paid").length} {t("笔未结清发票")}
+                <p className="text-xs text-gray-400">
+                  {safeInvoices.filter(inv => inv.status !== "paid").length} {t("笔未结清发票")}
                 </p>
               </>
             )
           })()}
         </CardContent>
       </Card>
+
       {/* 资产负债概览 —— 会计三大表里的第二张 */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <DollarSign className="h-5 w-5" />
+        <CardContent className="pt-5 space-y-4">
+          <h3
+            className="text-sm font-semibold text-gray-900"
+            title={t("时点报表 · 截至数据最新日（累计口径，不随上方月份切换）：应收 / 应付 / 累计损益（银行与现金栏需先在「银行对账」导入真实流水）")}
+          >
             {t("资产负债概览")}
-          </CardTitle>
-          <CardDescription>
-        {t("时点报表 · 截至数据最新日（累计口径，不随上方月份切换）：应收 / 应付 / 累计损益（银行与现金栏需先在「银行对账」导入真实流水）")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* 资产 */}
-            <div className="space-y-3">
-              <h4 className="font-semibold text-slate-900 border-b pb-2">{t("资产")}</h4>
+            <div className="space-y-2">
+              <h4 className="text-xs font-medium text-gray-400">{t("资产")}</h4>
               <div className="flex justify-between text-sm">
                 <span className="text-slate-600">{t("应收账款（未收发票）")}</span>
-                <span className="font-medium">RM {fmtMoney(balanceSheet.receivable)}</span>
+                <span className="font-medium tabular-nums">RM {fmtMoney(balanceSheet.receivable)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-slate-600">{t("减：客户待抵扣（多付未抵）")}</span>
-                <span className="font-medium text-orange-600">− RM {fmtMoney(balanceSheet.creditPayable)}</span>
+                <span className="font-medium tabular-nums">− RM {fmtMoney(balanceSheet.creditPayable)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-slate-600">{t("银行 + 现金")}</span>
@@ -891,19 +773,19 @@ export default function FinancialReports() {
               </div>
               <div className="flex justify-between text-sm pt-2 border-t font-semibold">
                 <span>{t("资产合计（已知）")}</span>
-                <span>RM {fmtMoney(balanceSheet.netReceivable)}</span>
+                <span className="tabular-nums">RM {fmtMoney(balanceSheet.netReceivable)}</span>
               </div>
             </div>
             {/* 负债 */}
-            <div className="space-y-3">
-              <h4 className="font-semibold text-slate-900 border-b pb-2">{t("负债")}</h4>
+            <div className="space-y-2">
+              <h4 className="text-xs font-medium text-gray-400">{t("负债")}</h4>
               <div className="flex justify-between text-sm">
                 <span className="text-slate-600">{t("应付薪资（当月未发）")}</span>
-                <span className="font-medium">RM {fmtMoney(balanceSheet.payableSalary)}</span>
+                <span className="font-medium tabular-nums">RM {fmtMoney(balanceSheet.payableSalary)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-slate-600">{t("待抵扣余额（家长多付）")}</span>
-                <span className="font-medium text-orange-600">RM {fmtMoney(balanceSheet.creditPayable)}</span>
+                <span className="font-medium tabular-nums">RM {fmtMoney(balanceSheet.creditPayable)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-slate-600">{t("应付供应商")}</span>
@@ -911,34 +793,28 @@ export default function FinancialReports() {
               </div>
               <div className="flex justify-between text-sm pt-2 border-t font-semibold">
                 <span>{t("负债合计")}</span>
-                <span>RM {fmtMoney(balanceSheet.payableSalary + balanceSheet.creditPayable)}</span>
+                <span className="tabular-nums">RM {fmtMoney(balanceSheet.payableSalary + balanceSheet.creditPayable)}</span>
               </div>
             </div>
             {/* 权益 / 损益 */}
-            <div className="space-y-3">
-              <h4 className="font-semibold text-slate-900 border-b pb-2">{t("累计损益")}</h4>
+            <div className="space-y-2">
+              <h4 className="text-xs font-medium text-gray-400">{t("累计损益")}</h4>
               <div className="flex justify-between text-sm">
                 <span className="text-slate-600">{t("累计收入（实收）")}</span>
-                <span className="font-medium text-green-600">RM {fmtMoney(balanceSheet.income)}</span>
+                <span className="font-medium tabular-nums">RM {fmtMoney(balanceSheet.income)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-slate-600">{t("累计成本（支出 + 薪资）")}</span>
-                <span className="font-medium text-red-600">RM {fmtMoney(balanceSheet.cost)}</span>
+                <span className="font-medium tabular-nums">RM {fmtMoney(balanceSheet.cost)}</span>
               </div>
-              <div className={`flex justify-between text-sm pt-2 border-t font-semibold ${balanceSheet.profit >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+              <div className={`flex justify-between text-sm pt-2 border-t font-semibold ${balanceSheet.profit < 0 ? 'text-amber-600' : 'text-gray-900'}`}>
                 <span>{t("累计利润")}</span>
-                <span>RM {fmtMoney(balanceSheet.profit)}</span>
+                <span className="tabular-nums">RM {fmtMoney(balanceSheet.profit)}</span>
               </div>
             </div>
           </div>
-          <p className="text-xs text-slate-400 mt-4">
-            {t("注：这是一张「简版」资产负债概览。完整资产负债表需要银行余额、现金、固定资产与应付账款 —— 先在「银行对账」导入真实银行流水后可补齐。")}
-          </p>
         </CardContent>
       </Card>
-
-
-
     </div>
   )
 }
