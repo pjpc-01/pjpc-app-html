@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/pocketbase-auth-context"
 import {
   MessageSquare,
   LayoutDashboard,
+  LayoutGrid,
   Users,
   UserCog,
   DollarSign,
@@ -990,6 +991,19 @@ export default function AppShell({
             </div>
           </Link>
         </div>
+
+        {/* Simple mode switch */}
+        {(userRole === "admin" || userRole === "teacher" || userRole === "office_admin") && (
+          <div className="px-3 pt-3">
+            <Link
+              href="/simple"
+              className="flex items-center gap-2 rounded-xl bg-gray-900 px-3 py-2 text-[12.5px] font-medium text-white hover:bg-gray-800"
+            >
+              <LayoutGrid className="h-4 w-4" />
+              {t("精简版")}
+            </Link>
+          </div>
+        )}
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1 scrollbar-thin scrollbar-thumb-gray-200/20 scrollbar-track-transparent">

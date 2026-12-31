@@ -86,6 +86,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   // 海报被推到屏幕外，看起来就是「一片灰」。
   // 老师端也有自己的手机外壳（2026-12-08）：底栏四项 + 顶栏，不能再套后台侧边栏
   const isTeacherPortal = p === "/teacher-workspace" || p.startsWith("/teacher-workspace/")
+  // 管理员/老师精简版：自带顶栏，不套后台侧边栏
+  const isSimplePortal = p === "/simple" || p.startsWith("/simple/")
   // 老师端：手机用老师自己的外壳（顶栏+底栏），电脑照旧套后台侧栏（2026-12-10 老板要求）
   const isDesktop = useIsDesktop()
   const isFullscreenRoute = p === "/dashboard/slideshow"
@@ -126,7 +128,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           children
         ) : !sessionReady ? (
           <LoadingShell />
-        ) : isParentPortal || isStudentPortal || (isTeacherPortal && !isDesktop) ? (
+        ) : isParentPortal || isStudentPortal || isSimplePortal || (isTeacherPortal && !isDesktop) ? (
           // 家长门户不要包 ThemeRouteTransition：
           // 那层动画带 transform（translateY + scale），会给 fixed/100dvh 造出新的包含块，
           // 底栏因此被顶下去 6-8px，要滑一下才看得到（2026-12-07 老板为这事骂过三次）。

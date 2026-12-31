@@ -1394,6 +1394,10 @@ export const EN: Record<string, string> = {
     "放大": "Zoom in",
     "重置位置": "Reset position",
     "缩放": "Zoom",
+    "精简版": "Simple",
+    "完整版": "Full",
+    "常用功能": "Quick actions",
+    "考勤": "Attendance",
 }
 
 export { ZH_TO_EN }
