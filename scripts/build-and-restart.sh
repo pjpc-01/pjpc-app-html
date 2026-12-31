@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# 构建 + 重启，失败也不会把站点留在 502
-#   0. 先停看门狗、上构建锁 —— 否则看门狗会把「构建中停掉的服务」当故障拉起，
-#      而 .next 正在被换走 → 起不来 → systemd 每 4 秒重启一次，一直 crash loop（2026-11-18 踩过）
-#   1. 把现有 .next 改名成 .next.bak（瞬间完成，不复制）
-#   2. 构建；成功就删掉 .next.bak
-#   3. 失败就把 .next 换回旧的那份（否则 .next 被清空 → Cloudflare bad gateway）
-#   4. 不管成功失败，最后一定把 pjpc-nextjs 起回来，并打印 /login 状态码
-#   5. 收尾：去锁、恢复看门狗
+# 构建 + 快速切换：构建在 staging 目录跑，线上 3001 全程不停；
+# 只有最后换 .next 和重启那几秒会中断。
+#
+# 为什么这样：旧脚本先 stop pjpc-nextjs 再 next build，整个 build 期间（约 2 分钟）
+# 网站都是 000；现在 staging build 不碰 live 的 .next，失败也不影响线上。
 set -uo pipefail
-cd /home/pjpc/pjpc-app-prod || exit 1
 
+LIVE=/home/pjpc/pjpc-app-prod
+STAGE=/home/pjpc/pjpc-build-staging
 LOCK=/home/pjpc/.pjpc-build.lock
+LOG=/tmp/pjpc-build.log
+
 cleanup() {
   rm -f "$LOCK"
   systemctl --user start pjpc-watchdog.timer >/dev/null 2>&1 || true
@@ -20,8 +20,36 @@ trap cleanup EXIT
 touch "$LOCK"
 systemctl --user stop pjpc-watchdog.timer pjpc-watchdog.service >/dev/null 2>&1 || true
 
+mkdir -p "$STAGE"
+# 只同步代码；node_modules / public 用符号链接，pb_data 不复制
+rsync -a --delete \
+  --exclude '.next' --exclude '.next.bak' \
+  --exclude 'node_modules' --exclude 'public' --exclude 'pb_data' \
+  --exclude '.git' --exclude '.venv' --exclude '.fonttools-venv' \
+  --exclude 'mobile' --exclude 'backups' --exclude 'reports' --exclude 'logs' \
+  "$LIVE/" "$STAGE/"
+rm -rf "$STAGE/.next" "$STAGE/.next.bak"
+rm -rf "$STAGE/node_modules" "$STAGE/public"
+ln -s "$LIVE/node_modules" "$STAGE/node_modules"
+ln -s "$LIVE/public" "$STAGE/public"
+
+# 构建期间线上继续用旧的 .next
+export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=4096}"
+T0=$(date +%s)
+(cd "$STAGE" && npm run build > "$LOG" 2>&1)
+ec=$?
+T1=$(date +%s)
+
+if [ $ec -ne 0 ]; then
+  echo "BUILD FAILED (exit $ec, $((T1-T0))s)，线上未动"
+  tail -25 "$LOG"
+  exit $ec
+fi
+echo "BUILD OK in $((T1-T0))s"
+
+# 切换：先停看门狗，再 stop → mv .next → start
+systemctl --user stop pjpc-watchdog.timer pjpc-watchdog.service >/dev/null 2>&1 || true
 systemctl --user stop pjpc-nextjs
-# 2026-12-16：旧 next-server 偶发不理 SIGTERM，服务卡在 deactivating → 等 10 秒还不走就强杀
 for i in 1 2 3 4 5; do
   st=$(systemctl --user is-active pjpc-nextjs)
   case "$st" in inactive|failed) break;; esac
@@ -32,32 +60,31 @@ case "$st" in
   inactive|failed) ;;
   *) echo "stop 卡在 $st，强杀旧 next-server"; systemctl --user kill -s SIGKILL pjpc-nextjs >/dev/null 2>&1 || pkill -9 -f "next-server" || true; sleep 1;;
 esac
-rm -rf .next.bak
-[ -d .next ] && mv .next .next.bak
 
-# 2026-12-14：heap 默认给 4G（原来靠调用方传 3072，构建时容易 swap 拖慢）
-export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=4096}"
-npm run build > /tmp/pjpc-build.log 2>&1
-ec=$?
-
-if [ $ec -eq 0 ]; then
-  rm -rf .next.bak
-  echo "BUILD OK"
-else
-  echo "BUILD FAILED (exit $ec)，回滚到旧的 .next"
-  rm -rf .next
-  [ -d .next.bak ] && mv .next.bak .next
-  tail -20 /tmp/pjpc-build.log
-fi
+rm -rf "$LIVE/.next.bak"
+[ -d "$LIVE/.next" ] && mv "$LIVE/.next" "$LIVE/.next.bak"
+mv "$STAGE/.next" "$LIVE/.next"
 
 systemctl --user start pjpc-nextjs
-# 起服务后轮询到 200（最多约 24 秒），别停一次 sleep 6 就报 000
 code=000
 for i in 1 2 3 4 5 6; do
-  sleep 4
+  sleep 3
   code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3001/login)
   [ "$code" = "200" ] && break
 done
 echo "login $code"
+
+if [ "$code" != "200" ] && [ -d "$LIVE/.next.bak" ]; then
+  echo "新版本起不来，回滚旧 .next"
+  systemctl --user stop pjpc-nextjs || true
+  rm -rf "$LIVE/.next"
+  mv "$LIVE/.next.bak" "$LIVE/.next"
+  systemctl --user start pjpc-nextjs
+  sleep 4
+  code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3001/login)
+  echo "rollback login $code"
+fi
+
+rm -rf "$LIVE/.next.bak"
 [ "$code" = "200" ] || exit 1
-exit $ec
+exit 0
