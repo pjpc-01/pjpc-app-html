@@ -30,16 +30,21 @@ export async function installUpdate(url: string, onProgress?: (pct: number) => v
       return { ok: false, reason: "need-permission" }
     }
 
+    let progressHandle: any = null
     if (onProgress) {
       try {
-        await U.addListener?.("progress", (p: any) => onProgress(Number(p?.percent || 0)))
+        progressHandle = await U.addListener?.("progress", (p: any) => onProgress(Number(p?.percent || 0)))
       } catch {
         /* 没进度也能装 */
       }
     }
 
-    await U.install({ url })
-    return { ok: true }
+    try {
+      await U.install({ url })
+      return { ok: true }
+    } finally {
+      try { await progressHandle?.remove?.() } catch { /* ignore */ }
+    }
   } catch (e: any) {
     return { ok: false, reason: "failed", message: e?.message || "更新失败" }
   }
