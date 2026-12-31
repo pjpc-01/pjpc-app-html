@@ -193,11 +193,12 @@ export default function NativeShell() {
 
   if (blocked) {
     return (
-      <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-4 bg-white px-6 text-center">
+      <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-4 bg-white px-6 text-center" style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 24px)", paddingBottom: "max(env(safe-area-inset-bottom, 0px), 24px)" }}>
         <div className="text-base font-semibold text-gray-900">{t("这个版本的 App 已经不能再用了")}</div>
         <div className="text-sm leading-relaxed text-gray-600">
           {t("必须更新到")} {blocked.latestVersionName} {t("才能继续使用。")}
-          <br />
+        </div>
+        <div className="whitespace-pre-line rounded-xl bg-neutral-50 px-4 py-3 text-left text-xs leading-relaxed text-neutral-600">
           {blocked.updateNotes}
         </div>
         <button
@@ -215,26 +216,41 @@ export default function NativeShell() {
 
   if (update && !dismissed) {
     return (
-      <div className="fixed inset-x-0 top-0 z-[9998] flex items-center gap-2 bg-amber-500 px-3 py-2 text-white shadow">
-        <div className="min-w-0 flex-1 text-[13px] leading-tight">
-          <span className="font-semibold">{t("有新版本")} {update.latestVersionName}</span>
-          <span className="ml-1 opacity-90">{update.updateNotes}</span>
+      <div
+        className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/40 p-4"
+        style={{
+          paddingTop: "max(env(safe-area-inset-top, 0px), 24px)",
+          paddingBottom: "max(env(safe-area-inset-bottom, 0px), 24px)",
+        }}
+      >
+        <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+          <div className="text-base font-semibold text-neutral-900">
+            {t("有新版本")} {update.latestVersionName}
+          </div>
+          <div className="mt-3 whitespace-pre-line text-sm leading-relaxed text-neutral-600">
+            {update.updateNotes}
+          </div>
+          {pct !== null && pct < 100 && (
+            <div className="mt-3 text-xs text-neutral-500">{pct}%</div>
+          )}
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setDismissed(true)}
+              className="rounded-full px-4 py-2 text-sm text-neutral-600"
+            >
+              {t("稍后")}
+            </button>
+            <button
+              type="button"
+              onClick={() => startUpdate(update.apkUrl)}
+              disabled={pct !== null && pct < 100}
+              className="rounded-full bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+            >
+              {pct !== null && pct < 100 ? `${pct}%` : t("立即更新")}
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => startUpdate(update.apkUrl)}
-          className="shrink-0 rounded-full bg-white/95 px-3 py-1 text-[13px] font-medium text-amber-700"
-        >
-          {pct !== null && pct < 100 ? `${pct}%` : t("更新")}
-        </button>
-        <button
-          type="button"
-          onClick={() => setDismissed(true)}
-          className="shrink-0 px-1 text-sm opacity-90"
-          aria-label={t("稍后")}
-        >
-          {t("稍后")}
-        </button>
       </div>
     )
   }

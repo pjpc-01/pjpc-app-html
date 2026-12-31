@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
       get('reward_items/records?perPage=100&sort=sort_order,name'),
       sid ? get(`contribution_logs/records?perPage=100&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}`) : { items: [] },
       sid ? get(`reward_redemptions/records?perPage=100&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}`) : { items: [] },
-      { items: await pbListAll('contribution_logs', `fields=student,points,kind,center&filter=${encodeURIComponent('kind="donate"')}`) },
+      { items: await pbListAll('contribution_logs', `fields=student,points,kind,center,status&filter=${encodeURIComponent('kind="donate"')}`) },
       sid ? get(`contribution_point_logs/records?perPage=100&sort=-created&filter=${encodeURIComponent(`student="${pbEsc(sid)}"`)}`) : { items: [] },
       getContributionRate(token),
     ])
@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
       if (r.ok) student = await r.json()
     }
 
-    const donated = (myLogs.items || []).filter((x: any) => x.kind === 'donate').reduce((a: number, x: any) => a + Number(x.points || 0), 0)
+    const donated = (myLogs.items || []).filter((x: any) => x.kind === 'donate' && x.status !== 'refunded').reduce((a: number, x: any) => a + Number(x.points || 0), 0)
     const spent = (myRedemptions.items || [])
       .filter((x: any) => x.status !== 'rejected')
       .reduce((a: number, x: any) => a + Number(x.cost || 0), 0)
@@ -60,12 +60,13 @@ export async function GET(request: NextRequest) {
     const pointLogs = myPointLogs.items || []
     const earnedTotal = pointLogs.filter((x: any) => Number(x.amount) > 0).reduce((a: number, x: any) => a + Number(x.amount || 0), 0)
 
-    // 全体贡献：算自己的占比（贡献程度）
-    const communityTotal = (allDonate.items || []).reduce((a: number, x: any) => a + Number(x.points || 0), 0)
-    const contributors = new Set((allDonate.items || []).map((x: any) => String(x.student || '')).filter(Boolean)).size
+    // 全体贡献：算自己的占比（贡献程度）；已退款的投入不算
+    const activeDonate = (allDonate.items || []).filter((x: any) => x.status !== 'refunded')
+    const communityTotal = activeDonate.reduce((a: number, x: any) => a + Number(x.points || 0), 0)
+    const contributors = new Set(activeDonate.map((x: any) => String(x.student || '')).filter(Boolean)).size
     const myPercent = communityTotal > 0 && donated > 0 ? Math.round((donated / communityTotal) * 1000) / 10 : 0
     const myCenter = String(student?.center || '').trim()
-    const centerTotal = (allDonate.items || [])
+    const centerTotal = activeDonate
       .filter((x: any) => String(x.center || '').trim() === myCenter)
       .reduce((a: number, x: any) => a + Number(x.points || 0), 0)
     const myCenterPercent = centerTotal > 0 && donated > 0 ? Math.round((donated / centerTotal) * 1000) / 10 : 0
@@ -137,8 +138,10 @@ export async function GET(request: NextRequest) {
             item_status: itemStatusMap.get(String(x.item || '')) || '',
             status: 'pending', last: x.created || '',
           }
-          cur.points += Number(x.points || 0)
-          cur.earned += Number(x.earned || 0)
+          if (String(x.status || 'pending') !== 'refunded') {
+            cur.points += Number(x.points || 0)
+            cur.earned += Number(x.earned || 0)
+          }
           cur.times += 1
           if (String(x.status || 'pending') === 'pending') cur.pending_points += Number(x.points || 0)
           cur[String(x.status || 'pending')] += 1

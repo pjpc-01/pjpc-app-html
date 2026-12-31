@@ -20,3 +20,10 @@ const REPO_RELEASES = 'https://github.com/pjpc-01/pjpc-app-html/releases'
 
 export const APK_URL = `${REPO_RELEASES}/download/v${LATEST_VERSION_NAME}/app-release.apk`
 export const RELEASE_URL = `${REPO_RELEASES}/latest`
+
+/** 当前版本的更新说明（App 更新弹窗显示；出新版时一起改这里） */
+export const RELEASE_NOTES = [
+  '桌面图标未读数字（支持数字角标的 launcher 会显示）',
+  '网页 / iOS 主屏幕 PWA 支持 Web Push 通知与图标未读数字',
+  '其他修正',
+].join('\n')
