@@ -7,7 +7,7 @@
 > · 教师排班 `/teacher-attendance-reports`：5 张彩色卡压成 1 张汇总；日历格只显示 `N 排班` / `N 请假`；手机端按天列表（`946e8372`）。
 > · 家长课表 `/parent/timetable`：修复默认选到没有年级的孩子显示「还没有排课」；默认选第一个有年级的孩子，切换条只列有年级的孩子（`946e8372`）。
 > · 教师年假/病假：按 1955 就业法法定额度（全职 8/12/16、病假 14/18/22）及六位老师确认的周期设置，管理员/老师可见余额并拦截超额（`4d90ea7f` / `59d0c689`）。
-> · 已建立自动改进 cron：工作日 10:00 和 20:00 取 `UI-UNSLOP.md` 下一个未勾选页面，改完验证、更新清单与蓝图、推 `adrian-branch`。
+> · 已建立自动改进 cron：工作日 10:00–16:00 与 20:00–22:00 每整点 取 `UI-UNSLOP.md` 下一个未勾选页面，改完验证、更新清单与蓝图、推 `adrian-branch`。
 
 > 🆕 **2026-12-28 每周体检（只读，全站）**：45 页 0 控制台错 · 0 失败请求 · 0 stuckLoading · 0 横向溢出；全量 eslint 0 error。巡检途中 09:06 另一会话正在改 `PaymentManagement.tsx` 并跑 build，3001 停了约 9 分钟（09:06:50 inactive）。
 > 本周新发现 4 类：① **支出历史重复入账面比上周大得多** —— 全库同日期 / 同金额 / 同类别 **42 组、多记 RM4,692.93**（7 月 5 / 8 月 1 / 9 月 6 / 10 月 14 / 11 月 16 组），都是 12-16 / 12-17 回填时同批写两次（间隔 20~60 秒、描述相同），上周只查出 12 月那 4 组（已软删）② **白天 build 更密**：12-21~12-28 营业时段停服 **38 次、约 98 分钟**（12-22 十次、12-23 七次、12-26 六次、12-24 五次），上周 10 次 / 25 分钟 ③ 工作区又挂未提交：`app/components/finance/PaymentManagement.tsx`（125 行）、`contexts/i18n-zh-en.ts`，另有 1.1G `.next.bak/` 残留 ④ 孤儿组件换代：toggle / TodayPanel / TeacherQuickActions / tooltip 已清，新 4 个 `app/tv-board/components/DataErrorBoundary.tsx`、`app/tv-board/components/LoadingIndicator.tsx`、`app/tv-board/hooks/useSmartAPI.ts`、`components/settings/account-settings.tsx`，加老 `hooks/use-toast.ts`。
