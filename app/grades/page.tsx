@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useGrades, GradeRecord, GradeStats } from "@/hooks/useGrades"
 import { useStudents } from "@/hooks/useStudents"
-import { Trophy, BarChart3, Search, Save, AlertCircle, GraduationCap, Building, Download, Loader2, Medal, AlertTriangle, ExternalLink, ChevronRight, TrendingUp, TrendingDown, Minus } from "lucide-react"
+import { BarChart3, Search, Save, AlertCircle, GraduationCap, Download, Loader2, ExternalLink, ChevronRight } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { gradeLabel, gradeCanon, gradeRank, GRADE_CANON, gradeLetterDiff } from "@/lib/grades"
 import { scoreToGrade } from "@/lib/utils"
@@ -35,18 +35,11 @@ const CENTERS = [
 ]
 
 const gradeBadgeCls = (letter: string) => {
-  switch (letter) {
-    case "A": return "bg-emerald-100 text-emerald-700"
-    case "B": return "bg-blue-100 text-blue-700"
-    case "C": return "bg-amber-100 text-amber-700"
-    case "D": return "bg-orange-100 text-orange-700"
-    case "F": return "bg-red-100 text-red-700"
-    default: return "bg-slate-100 text-slate-700"
-  }
+  if (letter === "F") return "bg-red-50 text-red-600"
+  if (letter === "D") return "bg-amber-50 text-amber-700"
+  return "bg-slate-100 text-slate-600"
 }
-const gradeBarCls = (l: string) => {
-  switch (l) { case "A": return "bg-emerald-500"; case "B": return "bg-blue-500"; case "C": return "bg-amber-500"; case "D": return "bg-orange-500"; case "F": return "bg-red-500"; default: return "bg-gray-300" }
-}
+const gradeBarCls = (_l: string) => "bg-slate-500"
 
 export default function GradesManagementPage() {
   const { t } = useLanguage()
@@ -74,8 +67,10 @@ export default function GradesManagementPage() {
   const [editCellScore, setEditCellScore] = useState("")
   const [importing, setImporting] = useState(false)
   const [importMsg, setImportMsg] = useState("")
-  const [showAnalysis, setShowAnalysis] = useState(true)
+  const [showAnalysis, setShowAnalysis] = useState(false)
   const [activeTab, setActiveTab] = useState<"entry" | "report">("report")
+  const [reportDetailId, setReportDetailId] = useState<string | null>(null)
+  const [entryLimit, setEntryLimit] = useState(20)
 
   const studentMap = useMemo(() => {
     const centerMap: Record<string, string> = {}
@@ -243,22 +238,24 @@ export default function GradesManagementPage() {
   return (
     <PageLayout title={t('exam.grade_management')} description={t("录入和分析学生考试成绩")}>
       {/* Tab switcher */}
-      <div className="flex gap-1 mb-3 border-b pb-0">
-        <button onClick={() => setActiveTab("report")} className={`px-3 py-1.5 text-xs font-medium border-b-2 -mb-[2px] ${activeTab === "report" ? "border-indigo-600 text-indigo-600" : "border-transparent text-slate-500 hover:text-slate-700"}`}>{t("📊 成绩报表")}</button>
-        <button onClick={() => setActiveTab("entry")} className={`px-3 py-1.5 text-xs font-medium border-b-2 -mb-[2px] ${activeTab === "entry" ? "border-indigo-600 text-indigo-600" : "border-transparent text-slate-500 hover:text-slate-700"}`}>{t("📝 录入分析")}</button>
+      <div className="mb-3 inline-flex rounded-lg bg-slate-100 p-0.5">
+        <button onClick={() => setActiveTab("report")} className={`rounded-md px-3 py-1.5 text-xs font-medium ${activeTab === "report" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{t("成绩报表")}</button>
+        <button onClick={() => setActiveTab("entry")} className={`rounded-md px-3 py-1.5 text-xs font-medium ${activeTab === "entry" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{t("录入分析")}</button>
       </div>
 
       {/* Center + Import */}
-      <div className="flex items-center gap-2 mb-4 flex-wrap">
-        {CENTERS.map(c => (
-          <Button key={c.code} size="sm" variant={centerFilter === c.code ? "default" : "outline"} onClick={() => setCenterFilter(c.code)} className="h-8 text-xs"><Building className="h-3 w-3 mr-1" />{c.name}</Button>
-        ))}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
+          {CENTERS.map(c => (
+            <button key={c.code} type="button" onClick={() => setCenterFilter(c.code)} className={`rounded-md px-3 py-1.5 text-xs font-medium ${centerFilter === c.code ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{c.name}</button>
+          ))}
+        </div>
         <div className="flex-1" />
-        <Button size="sm" variant="ghost" onClick={() => window.open(SCHOOL_RESULT_URL, "_blank")} className="h-8 text-xs text-blue-600"><ExternalLink className="h-3 w-3 mr-1" />{t("学校成绩查询站")}</Button>
-        <Button size="sm" onClick={handleImport} disabled={importing} className="h-8 text-xs bg-green-600 hover:bg-green-700">
+        <Button size="sm" variant="ghost" onClick={() => window.open(SCHOOL_RESULT_URL, "_blank")} className="h-8 text-xs text-slate-600"><ExternalLink className="h-3 w-3 mr-1" />{t("学校成绩查询站")}</Button>
+        <Button size="sm" variant="outline" onClick={handleImport} disabled={importing} className="h-8 text-xs">
           {importing ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Download className="h-3 w-3 mr-1" />}{t("从 DataStudio 导入")}
         </Button>
-        {importMsg && <Badge className="text-[10px] bg-blue-50 text-blue-700">{importMsg}</Badge>}
+        {importMsg && <span className="text-[11px] text-slate-500">{importMsg}</span>}
       </div>
 
       {activeTab === "entry" && (<>
@@ -279,14 +276,14 @@ export default function GradesManagementPage() {
         </div>
       </div>
 
-      {/* Stats cards */}
+      {/* Stats strip */}
       {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
-          <Card><CardContent className="p-4 text-center"><p className="text-xs text-slate-500">{t('report.average_score')}</p><p className="text-2xl font-bold text-indigo-600">{stats.average}</p></CardContent></Card>
-          <Card><CardContent className="p-4 text-center"><p className="text-xs text-slate-500">{t('grade.highest_score')}</p><p className="text-2xl font-bold text-emerald-600">{stats.highest}</p></CardContent></Card>
-          <Card><CardContent className="p-4 text-center"><p className="text-xs text-slate-500">{t('grade.lowest_score')}</p><p className="text-2xl font-bold text-red-600">{stats.lowest}</p></CardContent></Card>
-          <Card><CardContent className="p-4 text-center"><p className="text-xs text-slate-500">{t('exam.pass_rate')}</p><p className="text-2xl font-bold text-blue-600">{stats.passRate}%</p></CardContent></Card>
-          <Card><CardContent className="p-4 text-center"><p className="text-xs text-slate-500">{t("等级分布")}</p><div className="flex justify-center gap-1 mt-1">{(["A", "B", "C", "D", "F"] as const).map(l => <span key={l} className={`text-xs px-1.5 py-0.5 rounded ${gradeBadgeCls(l)}`}>{l}:{stats.distribution[l]}</span>)}</div></CardContent></Card>
+        <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-5">
+          <div><p className="text-[11px] text-slate-500">{t('report.average_score')}</p><p className="mt-0.5 text-xl font-semibold tabular-nums text-slate-900">{stats.average}</p></div>
+          <div><p className="text-[11px] text-slate-500">{t('grade.highest_score')}</p><p className="mt-0.5 text-xl font-semibold tabular-nums text-slate-900">{stats.highest}</p></div>
+          <div><p className="text-[11px] text-slate-500">{t('grade.lowest_score')}</p><p className="mt-0.5 text-xl font-semibold tabular-nums text-slate-900">{stats.lowest}</p></div>
+          <div><p className="text-[11px] text-slate-500">{t('exam.pass_rate')}</p><p className="mt-0.5 text-xl font-semibold tabular-nums text-slate-900">{stats.passRate}%</p></div>
+          <div><p className="text-[11px] text-slate-500">{t("等级分布")}</p><div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5">{(["A", "B", "C", "D", "F"] as const).map(l => <span key={l} className={`text-[11px] tabular-nums ${l === "F" ? "text-red-600" : "text-slate-500"}`}>{l}:{stats.distribution[l]}</span>)}</div></div>
         </div>
       )}
 
@@ -302,14 +299,14 @@ export default function GradesManagementPage() {
           <Table>
             <TableHeader><TableRow><TableHead className="w-12">#</TableHead><TableHead>{t('common.student')}</TableHead><TableHead className="w-24">{t('student.grade')}</TableHead><TableHead className="w-24">{t("分数")}</TableHead><TableHead className="w-20">{t("等级")}</TableHead><TableHead>{t("评语")}</TableHead><TableHead className="w-24">{t('teacher.actions')}</TableHead></TableRow></TableHeader>
             <TableBody>
-              {filtered.map((g, i) => {
+              {filtered.slice(0, entryLimit).map((g, i) => {
                 const isEditing = editingId === g.id
                 return (
-                  <TableRow key={g.id || i} className={g.score && g.score >= 80 ? "bg-emerald-50/50" : ""}>
+                  <TableRow key={g.id || i}>
                     <TableCell className="text-slate-400 text-xs">{i + 1}</TableCell>
                     <TableCell className="font-medium">{g.expand?.studentId?.name || studentMap.infoMap[g.studentId]?.name || g.studentId}</TableCell>
                     <TableCell className="text-xs text-slate-500">{g.expand?.studentId?.grade || studentMap.infoMap[g.studentId]?.grade || "-"}</TableCell>
-                    <TableCell>{isEditing ? <Input type="number" min={0} max={100} value={editScore} onChange={e => setEditScore(e.target.value)} className="w-16 h-8 text-sm" /> : <span className={g.score && g.score >= 80 ? "text-emerald-600 font-bold" : g.score && g.score < 50 ? "text-red-600" : ""}>{g.score ?? "-"}</span>}</TableCell>
+                    <TableCell>{isEditing ? <Input type="number" min={0} max={100} value={editScore} onChange={e => setEditScore(e.target.value)} className="w-16 h-8 text-sm" /> : <span className={g.score != null && g.score < 50 ? "text-red-600" : g.score != null && g.score >= 80 ? "font-semibold text-slate-900" : ""}>{g.score ?? "-"}</span>}</TableCell>
                     <TableCell>{g.score != null && <Badge className={gradeBadgeCls(scoreToGrade(g.score))}>{scoreToGrade(g.score)}</Badge>}</TableCell>
                     <TableCell>{isEditing ? <Input value={editComment} onChange={e => setEditComment(e.target.value)} className="h-8 text-sm" placeholder={t("评语...")} /> : <span className="text-xs text-slate-400 truncate max-w-[120px] block">{g.teacher_comment || "-"}</span>}</TableCell>
                     <TableCell>{isEditing ? <div className="flex gap-1"><Button size="sm" onClick={() => handleSave(g)}><Save className="h-3 w-3 mr-1" />{t('report.save')}</Button><Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>{t('report.cancel')}</Button></div> : <Button size="sm" variant="outline" onClick={() => { setEditingId(g.id); setEditScore(String(g.score ?? "")); setEditComment(g.teacher_comment || "") }}>{t("编辑")}</Button>}</TableCell>
@@ -318,6 +315,13 @@ export default function GradesManagementPage() {
               })}
             </TableBody>
           </Table>
+          {filtered.length > entryLimit && (
+            <div className="flex justify-center border-t p-2">
+              <Button size="sm" variant="ghost" onClick={() => setEntryLimit(n => n + 20)} className="text-xs text-slate-600">
+                {t("显示更多")} ({filtered.length - entryLimit})
+              </Button>
+            </div>
+          )}
         </div></Card>
       )}
       </>)}  {/* end entry tab */}
@@ -351,67 +355,51 @@ export default function GradesManagementPage() {
           ? Math.round(diffRows.reduce((sum: number, r: any) => sum + r.diff.sum, 0) / diffRows.length * 10) / 10
           : null
         const detailStudent = compareRows.find((r: any) => r.s.id === compareDetailId)?.s || null
+        const reportDetailStudent = centerStudents.find((r: any) => r.id === reportDetailId) || null
         const detailSubjects = detailStudent
           ? tableSubjects.filter(subj => compareMap[detailStudent.id]?.[subj]?.midterm || compareMap[detailStudent.id]?.[subj]?.final)
           : []
         return (
           <>
           {compareMode && (
-            <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Card>
-                <CardContent className="flex items-center gap-3 p-4">
-                  <div className="rounded-xl bg-emerald-50 p-2 text-emerald-600"><TrendingUp className="h-5 w-5" /></div>
-                  <div className="min-w-0">
-                    <p className="text-xs text-slate-500">{t("进步最多")}</p>
-                    {bestRow && bestRow.diff ? (
-                      <p className="truncate text-lg font-bold text-emerald-600">{bestRow.diff!.sum > 0 ? `+${bestRow.diff!.sum}级` : `${bestRow.diff!.sum}级`} <span className="text-xs font-normal text-slate-500">{bestRow.s.name || bestRow.s.student_name}</span></p>
-                    ) : <p className="text-lg font-bold text-slate-300">—</p>}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="flex items-center gap-3 p-4">
-                  <div className="rounded-xl bg-rose-50 p-2 text-rose-600"><TrendingDown className="h-5 w-5" /></div>
-                  <div className="min-w-0">
-                    <p className="text-xs text-slate-500">{t("退步最多")}</p>
-                    {worstRow && worstRow.diff ? (
-                      <p className="truncate text-lg font-bold text-rose-600">{worstRow.diff!.sum > 0 ? `+${worstRow.diff!.sum}级` : `${worstRow.diff!.sum}级`} <span className="text-xs font-normal text-slate-500">{worstRow.s.name || worstRow.s.student_name}</span></p>
-                    ) : <p className="text-lg font-bold text-slate-300">—</p>}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="flex items-center gap-3 p-4">
-                  <div className="rounded-xl bg-slate-100 p-2 text-slate-600"><Minus className="h-5 w-5" /></div>
-                  <div className="min-w-0">
-                    <p className="text-xs text-slate-500">{t("全班平均进步")}</p>
-                    <p className={`text-lg font-bold ${avgProgress != null && avgProgress > 0 ? "text-emerald-600" : avgProgress != null && avgProgress < 0 ? "text-rose-600" : "text-slate-600"}`}>
-                      {avgProgress != null ? (avgProgress > 0 ? `+${avgProgress}级` : `${avgProgress}级`) : "—"}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
+            <div className="mb-4 grid grid-cols-3 divide-x divide-slate-100 rounded-xl border border-slate-200 bg-white py-3 text-center">
+              <div className="px-2">
+                <p className="text-[11px] text-slate-500">{t("进步最多")}</p>
+                {bestRow && bestRow.diff ? (
+                  <p className="mt-0.5 truncate text-base font-semibold text-slate-900">{bestRow.diff!.sum > 0 ? `+${bestRow.diff!.sum}` : `${bestRow.diff!.sum}`}<span className="ml-1 text-[11px] font-normal text-slate-500">{bestRow.s.name || bestRow.s.student_name}</span></p>
+                ) : <p className="mt-0.5 text-base font-semibold text-slate-300">—</p>}
+              </div>
+              <div className="px-2">
+                <p className="text-[11px] text-slate-500">{t("退步最多")}</p>
+                {worstRow && worstRow.diff ? (
+                  <p className={`mt-0.5 truncate text-base font-semibold ${worstRow.diff!.sum < 0 ? "text-red-600" : "text-slate-900"}`}>{worstRow.diff!.sum > 0 ? `+${worstRow.diff!.sum}` : `${worstRow.diff!.sum}`}<span className="ml-1 text-[11px] font-normal text-slate-500">{worstRow.s.name || worstRow.s.student_name}</span></p>
+                ) : <p className="mt-0.5 text-base font-semibold text-slate-300">—</p>}
+              </div>
+              <div className="px-2">
+                <p className="text-[11px] text-slate-500">{t("全班平均进步")}</p>
+                <p className={`mt-0.5 text-base font-semibold ${avgProgress != null && avgProgress < 0 ? "text-red-600" : "text-slate-900"}`}>
+                  {avgProgress != null ? (avgProgress > 0 ? `+${avgProgress}级` : `${avgProgress}级`) : "—"}
+                </p>
+              </div>
             </div>
           )}
           <Card className="mb-6">
-            <CardHeader className="pb-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm"><GraduationCap className="h-4 w-4" />{t("成绩报表")}</CardTitle>
-                <div className="flex items-center gap-2">
-                  <Button size="sm" variant={compareMode ? "default" : "outline"} onClick={() => setCompareMode(v => !v)} className="h-7 text-xs">
-                    {t("对比中期 → 年终")}
-                  </Button>
-                  {!compareMode && (
-                    <Select value={reportTerm} onValueChange={setReportTerm}>
-                      <SelectTrigger className="w-28 h-7 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>{TERMS.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-                    </Select>
-                  )}
-                  {compareMode && <span className="text-[11px] text-slate-500">{t("中期 → 年终")}</span>}
-                  <Input type="number" value={year} onChange={e => setYear(parseInt(e.target.value) || CURRENT_YEAR)} className="w-20 h-7 text-xs" />
-                </div>
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant={compareMode ? "default" : "outline"} onClick={() => setCompareMode(v => !v)} className="h-7 text-xs">
+                  {t("对比中期 → 年终")}
+                </Button>
+                {!compareMode && (
+                  <Select value={reportTerm} onValueChange={setReportTerm}>
+                    <SelectTrigger className="h-7 w-28 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>{TERMS.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                  </Select>
+                )}
+                {compareMode && <span className="text-[11px] text-slate-500">{t("中期 → 年终")}</span>}
+                <Input type="number" value={year} onChange={e => setYear(parseInt(e.target.value) || CURRENT_YEAR)} className="h-7 w-20 text-xs" />
+                <div className="flex-1" />
                 <Select value={reportGradeFilter} onValueChange={setReportGradeFilter}>
-                  <SelectTrigger className="w-28 h-7 text-xs"><SelectValue placeholder={t("全部年级")} /></SelectTrigger>
+                  <SelectTrigger className="h-7 w-28 text-xs"><SelectValue placeholder={t("全部年级")} /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">{t("全部年级")}</SelectItem>
                     {GRADE_CANON.map((g) => (
@@ -590,7 +578,7 @@ export default function GradesManagementPage() {
                 </Table>
               </div>
 
-              {/* 手机：一个学生一张卡（这张表 18 列，390px 下只能看到 3 列，横拖着看没法用） */}
+              {/* 手机：摘要一行一个学生，点开看各科（不再铺 18 格） */}
               <div className="divide-y divide-slate-100 md:hidden">
                 {centerStudents.length === 0 ? (
                   <p className="py-10 text-center text-sm text-slate-400">{t("暂无")}</p>
@@ -600,109 +588,21 @@ export default function GradesManagementPage() {
                     const scores = Object.values(subjects).filter((d) => !isNaN(d.score)).map((d) => d.score)
                     const avg = scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : 0
                     return (
-                      <div key={s.id} className="px-3 py-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-800">
-                              <span className="mr-1 font-mono text-xs text-slate-400">{i + 1}</span>
-                              {s.name || s.student_name}
-                            </p>
-                            <p className="mt-0.5 text-xs text-slate-500">{s.standard || s.grade}</p>
-                          </div>
-                          <div className="shrink-0 text-right">
-                            {compareMode ? (
-                              <>
-                                {(() => { const { mid, fin } = studentAvgPair(s.id, tableSubjects); return <p className="text-[13px] font-mono font-bold leading-none text-slate-700">{mid ?? "—"} → {fin ?? "—"}</p> })()}
-                                {(() => { const tdiff = studentTotalDiff(s.id, tableSubjects); return <p className={`mt-0.5 text-[11px] font-semibold ${tdiff && tdiff.sum > 0 ? "text-emerald-600" : tdiff && tdiff.sum < 0 ? "text-rose-600" : "text-slate-400"}`}>{t("进步")} {tdiff ? (tdiff.sum > 0 ? `+${tdiff.sum}级` : `${tdiff.sum}级`) : "—"}</p> })()}
-                                <p className="mt-0.5 text-[10px] text-slate-400">{t("平均")} · {t("中期 → 年终")}</p>
-                              </>
-                            ) : (
-                              <>
-                                <p className={`text-lg font-bold leading-none ${avg >= 70 ? "text-emerald-600" : avg >= 50 ? "text-slate-700" : "text-red-600"}`}>
-                                  {avg > 0 ? avg : "-"}
-                                </p>
-                                <p className="mt-0.5 text-[10px] text-slate-400">{t("平均")}</p>
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="mt-2 grid grid-cols-3 gap-1.5">
-                          {tableSubjects.map((subj) => {
-                            const d = subjects[subj]
-                            const cellKey = `${s.id}-${subj}`
-                            const isEditing = editingCell === cellKey
-                            if (compareMode) {
-                              const cmp = compareMap[s.id]?.[subj]
-                              const midL = subjectLetter(cmp?.midterm)
-                              const finL = subjectLetter(cmp?.final)
-                              const delta = subjectDiff(cmp)
-                              return (
-                                <div key={subj} className="rounded-md border border-slate-100 bg-slate-50/60 px-1.5 py-1">
-                                  <p className="truncate text-[10px] leading-tight text-slate-400">{subj}</p>
-                                  <p className="text-[11px] font-mono leading-tight text-slate-700">{cmp?.midterm?.score ?? "—"} → {cmp?.final?.score ?? "—"}</p>
-                                  <p className="text-[10px] leading-tight text-slate-500">{midL || "—"} → {finL || "—"}</p>
-                                  {delta != null && <p className={`text-[10px] font-semibold leading-tight ${delta > 0 ? "text-emerald-600" : delta < 0 ? "text-rose-600" : "text-slate-400"}`}>{delta > 0 ? `+${delta}级` : delta < 0 ? `${delta}级` : "0级"}</p>}
-                                </div>
-                              )
-                            }
-                            return (
-                              <div key={subj} className="rounded-md border border-slate-100 bg-slate-50/60 px-1.5 py-1">
-                                <p className="truncate text-[10px] leading-tight text-slate-400">{subj}</p>
-                                {isEditing ? (
-                                  <form onSubmit={(e) => { e.preventDefault(); handleCellSave(s.id, subj) }}>
-                                    <Input
-                                      type="number"
-                                      step="0.01"
-                                      min={0}
-                                      max={100}
-                                      value={editCellScore}
-                                      onChange={(e) => setEditCellScore(e.target.value)}
-                                      onBlur={() => handleCellSave(s.id, subj)}
-                                      className="h-6 w-full p-0 text-xs"
-                                      autoFocus
-                                    />
-                                  </form>
-                                ) : d ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => { setEditingCell(cellKey); setEditCellScore(String(d.score)) }}
-                                    className={`w-full text-left text-sm font-mono font-semibold ${d.score >= 80 ? "text-emerald-600" : d.score >= 50 ? "text-slate-700" : "text-red-600"}`}
-                                  >
-                                    {d.score}
-                                    <span className="ml-0.5 text-[10px] font-normal text-slate-400">{d.letter}</span>
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => { setEditingCell(cellKey); setEditCellScore("") }}
-                                    className="w-full text-left text-sm text-slate-300"
-                                  >
-                                    +
-                                  </button>
-                                )}
-                              </div>
-                            )
-                          })}
-                        </div>
-
-                        <div className="mt-2 flex justify-end">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const ic4 = String((s as any).nric || '').replace(/\D/g, '').slice(-4)
-                              if (ic4) {
-                                navigator.clipboard?.writeText(ic4).catch(() => {})
-                                alert(`已复制该生 IC 后 4 位：${ic4}\n\n点击确定后，在打开的学校成绩查询站选班级，再填 IC 后 4 位 + 名字连续 4 个字母，即可看到该生成绩`)
-                              }
-                              window.open(SCHOOL_RESULT_URL, "_blank")
-                            }}
-                            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-600"
-                          >
-                            <ExternalLink className="h-3 w-3" />{t("核对")}
-                          </button>
-                        </div>
-                      </div>
+                      <button key={s.id} type="button" onClick={() => setReportDetailId(s.id)} className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left active:bg-slate-50">
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1.5">
+                            <span className="font-mono text-xs text-slate-400">{i + 1}</span>
+                            <span className="truncate text-sm font-semibold text-slate-800">{s.name || s.student_name}</span>
+                          </span>
+                          <span className="mt-0.5 block text-xs text-slate-500">
+                            {s.standard || s.grade} · {scores.length ? `${scores.length} ${t("科")}` : t("暂无成绩")}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <span className={`text-lg font-bold leading-none ${avg > 0 && avg < 40 ? "text-red-600" : "text-slate-900"}`}>{avg > 0 ? avg : "-"}</span>
+                          <span className="mt-0.5 block text-[10px] text-slate-400">{t("平均")}</span>
+                        </span>
+                      </button>
                     )
                   })
                 )}
@@ -764,6 +664,58 @@ export default function GradesManagementPage() {
               </div>
             </DialogContent>
           </Dialog>
+          <Dialog open={!!reportDetailId} onOpenChange={(open) => { if (!open) { setReportDetailId(null); setEditingCell(null) } }}>
+            <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle className="text-left">{reportDetailStudent?.name || reportDetailStudent?.student_name || t("成绩明细")}</DialogTitle>
+                {reportDetailStudent && (() => {
+                  const subjects = studentSubjectMap[reportDetailStudent.id] || {}
+                  const scores = Object.values(subjects).filter((d) => !isNaN(d.score)).map((d) => d.score)
+                  const avg = scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : 0
+                  return <p className="text-left text-xs text-slate-500">{reportDetailStudent.standard || reportDetailStudent.grade} · {scores.length} {t("科")} · {t("平均")} {avg > 0 ? avg : "-"}</p>
+                })()}
+              </DialogHeader>
+              {reportDetailStudent && (
+                <div className="grid grid-cols-2 gap-2">
+                  {tableSubjects.map((subj) => {
+                    const subjects = studentSubjectMap[reportDetailStudent.id] || {}
+                    const d = subjects[subj]
+                    const cellKey = `${reportDetailStudent.id}-${subj}`
+                    const isEditing = editingCell === cellKey
+                    return (
+                      <div key={subj} className="rounded-lg border border-slate-100 bg-slate-50/60 px-2.5 py-2">
+                        <p className="truncate text-[11px] text-slate-500">{subj}</p>
+                        {isEditing ? (
+                          <form onSubmit={(e) => { e.preventDefault(); handleCellSave(reportDetailStudent.id, subj) }}>
+                            <Input
+                              type="number" step="0.01" min={0} max={100} value={editCellScore}
+                              onChange={(e) => setEditCellScore(e.target.value)}
+                              onBlur={() => handleCellSave(reportDetailStudent.id, subj)}
+                              className="mt-0.5 h-6 w-full p-0 text-xs" autoFocus
+                            />
+                          </form>
+                        ) : d ? (
+                          <button
+                            type="button"
+                            onClick={() => { setEditingCell(cellKey); setEditCellScore(String(d.score)) }}
+                            className={`mt-0.5 w-full text-left text-sm font-mono font-semibold ${d.score < 50 ? "text-red-600" : "text-slate-800"}`}
+                          >
+                            {d.score}<span className="ml-0.5 text-[10px] font-normal text-slate-400">{d.letter}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => { setEditingCell(cellKey); setEditCellScore("") }}
+                            className="mt-0.5 w-full text-left text-sm text-slate-300"
+                          >+</button>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
           </>
         )
       })()}
@@ -772,7 +724,7 @@ export default function GradesManagementPage() {
       {/* Analysis: toggle */}
       <div className="flex items-center gap-2 mb-4">
         <Button size="sm" variant="ghost" onClick={() => setShowAnalysis(!showAnalysis)} className="h-7 text-xs text-slate-500">
-          <BarChart3 className="h-3 w-3 mr-1" />{showAnalysis ? "隐藏分析" : "显示分析"}
+          <BarChart3 className="h-3 w-3 mr-1" />{showAnalysis ? t("隐藏分析") : t("显示分析")}
         </Button>
         <span className="text-xs text-slate-400">{t("全部科目 ·")} {term} · {year}</span>
       </div>
@@ -780,16 +732,16 @@ export default function GradesManagementPage() {
       {/* Analysis section */}
       {showAnalysis && !loading && analysisGrades.length > 0 && overallStats && (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
-            <Card><CardContent className="p-4 text-center"><p className="text-xs text-slate-500">{t("学生数")}</p><p className="text-2xl font-bold text-indigo-600">{overallStats.students}</p><p className="text-[10px] text-slate-400">{overallStats.entries} {t("科次")}</p></CardContent></Card>
-            <Card><CardContent className="p-4 text-center"><p className="text-xs text-slate-500">{t("全科均分")}</p><p className={`text-2xl font-bold ${overallStats.avg >= 60 ? "text-emerald-600" : overallStats.avg >= 40 ? "text-amber-600" : "text-red-600"}`}>{overallStats.avg}</p></CardContent></Card>
-            <Card><CardContent className="p-4 text-center"><p className="text-xs text-slate-500">{t("及格率")}</p><p className={`text-2xl font-bold ${overallStats.passRate >= 60 ? "text-emerald-600" : overallStats.passRate >= 40 ? "text-amber-600" : "text-red-600"}`}>{overallStats.passRate}%</p></CardContent></Card>
-            <Card><CardContent className="p-4 text-center"><p className="text-xs text-slate-500">{t("最高分")}</p><p className="text-2xl font-bold text-emerald-600">{overallStats.high}</p></CardContent></Card>
-            <Card><CardContent className="p-4 text-center"><p className="text-xs text-slate-500">{t("最低分")}</p><p className="text-2xl font-bold text-red-600">{overallStats.low}</p></CardContent></Card>
+          <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-5">
+            <div><p className="text-[11px] text-slate-500">{t("学生数")}</p><p className="mt-0.5 text-xl font-semibold tabular-nums text-slate-900">{overallStats.students}</p><p className="text-[10px] text-slate-400">{overallStats.entries} {t("科次")}</p></div>
+            <div><p className="text-[11px] text-slate-500">{t("全科均分")}</p><p className={`mt-0.5 text-xl font-semibold tabular-nums ${overallStats.avg < 40 ? "text-red-600" : "text-slate-900"}`}>{overallStats.avg}</p></div>
+            <div><p className="text-[11px] text-slate-500">{t("及格率")}</p><p className={`mt-0.5 text-xl font-semibold tabular-nums ${overallStats.passRate < 40 ? "text-red-600" : "text-slate-900"}`}>{overallStats.passRate}%</p></div>
+            <div><p className="text-[11px] text-slate-500">{t("最高分")}</p><p className="mt-0.5 text-xl font-semibold tabular-nums text-slate-900">{overallStats.high}</p></div>
+            <div><p className="text-[11px] text-slate-500">{t("最低分")}</p><p className={`mt-0.5 text-xl font-semibold tabular-nums ${overallStats.low < 40 ? "text-red-600" : "text-slate-900"}`}>{overallStats.low}</p></div>
           </div>
 
           <Card className="mb-6">
-            <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><BarChart3 className="h-4 w-4" />{t("科目分析")}</CardTitle></CardHeader>
+            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-slate-700">{t("科目分析")}</CardTitle></CardHeader>
             <CardContent>
               <div className="space-y-3">
                 {subjectStats.map(s => {
@@ -813,18 +765,18 @@ export default function GradesManagementPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Trophy className="h-4 w-4 text-amber-500" />{t("前十名")}</CardTitle></CardHeader>
+              <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-slate-700">{t("前十名")}</CardTitle></CardHeader>
               <CardContent className="p-0">
                 <Table>
                   <TableHeader><TableRow><TableHead className="w-10 text-xs">#</TableHead><TableHead className="text-xs">{t("学生")}</TableHead><TableHead className="text-xs w-16">{t("班级")}</TableHead><TableHead className="text-xs w-14 text-right">{t("平均")}</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {top10.length === 0 ? <TableRow><TableCell colSpan={4} className="text-center text-slate-400 py-4">{t("暂无")}</TableCell></TableRow> :
                       top10.map((s, i) => (
-                        <TableRow key={s.id} className={i < 3 ? "bg-amber-50/50" : ""}>
-                          <TableCell className="text-xs">{i < 3 ? <Medal className={`h-3.5 w-3.5 ${i === 0 ? "text-amber-500" : i === 1 ? "text-slate-400" : "text-orange-400"}`} /> : i + 1}</TableCell>
+                        <TableRow key={s.id}>
+                          <TableCell className="text-xs text-slate-400">{i + 1}</TableCell>
                           <TableCell className="font-medium text-sm">{s.name || s.student_name}</TableCell>
                           <TableCell className="text-xs text-slate-500">{s.standard || s.grade}</TableCell>
-                          <TableCell className={`text-xs text-right font-bold ${s.avg >= 70 ? "text-emerald-600" : s.avg >= 50 ? "text-blue-600" : "text-amber-600"}`}>{s.avg > 0 ? s.avg : "-"}</TableCell>
+                          <TableCell className="text-xs text-right font-semibold tabular-nums text-slate-700">{s.avg > 0 ? s.avg : "-"}</TableCell>
                         </TableRow>
                       ))
                     }
@@ -833,18 +785,18 @@ export default function GradesManagementPage() {
               </CardContent>
             </Card>
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-red-500" />{t("需关注")}</CardTitle></CardHeader>
+              <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-slate-700">{t("需关注")}</CardTitle></CardHeader>
               <CardContent className="p-0">
                 <Table>
                   <TableHeader><TableRow><TableHead className="w-10 text-xs">#</TableHead><TableHead className="text-xs">{t("学生")}</TableHead><TableHead className="text-xs w-16">{t("班级")}</TableHead><TableHead className="text-xs w-14 text-right">{t("平均")}</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {bottom10.length === 0 ? <TableRow><TableCell colSpan={4} className="text-center text-slate-400 py-4">{t("暂无")}</TableCell></TableRow> :
                       bottom10.map((s, i) => (
-                        <TableRow key={s.id} className={s.avg < 40 ? "bg-red-50/50" : ""}>
+                        <TableRow key={s.id}>
                           <TableCell className="text-xs text-slate-400">{studentRanking.length - i}</TableCell>
                           <TableCell className="font-medium text-sm">{s.name || s.student_name}</TableCell>
                           <TableCell className="text-xs text-slate-500">{s.standard || s.grade}</TableCell>
-                          <TableCell className={`text-xs text-right font-bold ${s.avg < 40 ? "text-red-600" : "text-amber-600"}`}>{s.avg > 0 ? s.avg : "-"}</TableCell>
+                          <TableCell className={`text-xs text-right font-semibold tabular-nums ${s.avg < 40 ? "text-red-600" : "text-slate-700"}`}>{s.avg > 0 ? s.avg : "-"}</TableCell>
                         </TableRow>
                       ))
                     }
@@ -855,18 +807,18 @@ export default function GradesManagementPage() {
           </div>
 
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><GraduationCap className="h-4 w-4" />{t("全部排名")}</CardTitle></CardHeader>
+            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-slate-700">{t("全部排名")}</CardTitle></CardHeader>
             <CardContent className="p-0">
               <div className="max-h-[600px] overflow-auto">
                 <Table>
                   <TableHeader><TableRow><TableHead className="w-10 text-xs">#</TableHead><TableHead className="text-xs">{t("学生")}</TableHead><TableHead className="text-xs w-16">{t("班级")}</TableHead><TableHead className="text-xs w-14 text-right">{t("平均")}</TableHead><TableHead className="text-xs w-12 text-right">{t("科数")}</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {studentRanking.map((s, i) => (
-                      <TableRow key={s.id} className={i < 3 ? "bg-amber-50/50" : s.avg < 40 ? "bg-red-50/50" : ""}>
+                      <TableRow key={s.id}>
                         <TableCell className="text-xs text-slate-400">{i + 1}</TableCell>
                         <TableCell className="font-medium text-sm">{s.name || s.student_name}</TableCell>
                         <TableCell className="text-xs text-slate-500">{s.standard || s.grade}</TableCell>
-                        <TableCell className={`text-xs text-right font-bold ${s.avg >= 70 ? "text-emerald-600" : s.avg >= 50 ? "text-blue-600" : s.avg < 40 ? "text-red-600" : "text-amber-600"}`}>{s.avg > 0 ? s.avg : "-"}</TableCell>
+                        <TableCell className={`text-xs text-right font-semibold tabular-nums ${s.avg < 40 ? "text-red-600" : "text-slate-700"}`}>{s.avg > 0 ? s.avg : "-"}</TableCell>
                         <TableCell className="text-xs text-right text-slate-400">{s.subjects}</TableCell>
                       </TableRow>
                     ))}

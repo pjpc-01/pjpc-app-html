@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     let page = 1
     let logs: any[] = []
     while (page <= 10) {
-      const r = await pbFetchRaw(`/api/collections/contribution_logs/records?perPage=500&page=${page}&filter=${encodeURIComponent('kind="donate"')}`, { token: token })
+      const r = await pbFetchRaw(`/api/collections/contribution_logs/records?perPage=500&page=${page}&filter=${encodeURIComponent('kind="donate" && status != "refunded"')}`, { token: token })
       if (!r.ok) break
       const d = await r.json()
       const items = d.items || []
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
     const byCenter = new Map<string, Map<string, any>>()
     for (const l of logs) {
       const sid = String(l.student || '')
-      if (!sid) continue
+      if (!sid || String(l.status || '') === 'refunded') continue
       const center = String(l.center || '').trim() || '未分中心'
       if (!byCenter.has(center)) byCenter.set(center, new Map())
       const bucket = byCenter.get(center)!

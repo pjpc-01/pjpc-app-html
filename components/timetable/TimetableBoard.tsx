@@ -33,6 +33,8 @@ interface Props {
   fill?: boolean
   todayKey?: string
   note?: string
+  /** 手机用按天列表（不挤 5 列）；桌面仍用表格 */
+  mobileList?: boolean
 }
 
 /**
@@ -70,6 +72,7 @@ export default function TimetableBoard({
   fill = false,
   todayKey,
   note,
+  mobileList = false,
 }: Props) {
   const { t } = useLanguage()
 
@@ -104,7 +107,51 @@ export default function TimetableBoard({
         </div>
       )}
 
-      <div className={fill ? "flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl shadow-gray-200/50" : "print-grid overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl shadow-gray-200/50"}>
+      {mobileList && (
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-4 md:hidden">
+          {days.map((d) => {
+            const daySlots = slots.map((slot, si) => ({
+              slot, si, list: mergeCells(cells[`${d.key}|${si}`] || []),
+            })).filter((x) => x.list.length > 0)
+            return (
+              <section key={d.key} className="rounded-2xl border border-gray-200 bg-white p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className={"text-[13px] font-semibold " + (d.key === todayKey ? "text-indigo-700" : "text-neutral-900")}>{t(d.label)}</h3>
+                  {d.key === todayKey && (
+                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">{t("今天")}</span>
+                  )}
+                </div>
+                {daySlots.length === 0 ? (
+                  <p className="py-2 text-[12px] text-neutral-400">{t("这天没有课")}</p>
+                ) : (
+                  <div className="space-y-2">
+                    {daySlots.map(({ slot, si, list }) => (
+                      <div key={si} className="flex items-start gap-2">
+                        <div className="w-[38px] shrink-0 pt-1 text-[10px] font-semibold tabular-nums text-neutral-500">
+                          {slot.start}
+                          <div className="text-[9px] font-normal text-neutral-400">{slot.end}</div>
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          {list.map((c, ci) => (
+                            <div key={ci} className={`rounded-xl border px-2.5 py-2 ${c.colorClass || "bg-slate-50 border-slate-200"}`}>
+                              <div className="break-words text-[12.5px] font-semibold leading-tight">{subjectOfCourse(c.title) || c.title}</div>
+                              {c.teacher && (
+                                <div className="mt-0.5 break-words text-[10.5px] leading-tight text-gray-600">{c.teacher}</div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )
+          })}
+        </div>
+      )}
+
+      <div className={fill ? `${mobileList ? "hidden md:flex" : "flex"} min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl shadow-gray-200/50` : `${mobileList ? "hidden md:block" : ""} print-grid overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl shadow-gray-200/50`}>
         {/* 表头 */}
         <div
           className="grid shrink-0 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-gray-100/70"

@@ -1398,6 +1398,16 @@ export const EN: Record<string, string> = {
     "完整版": "Full",
     "常用功能": "Quick actions",
     "考勤": "Attendance",
+    "这天没有课": "No classes",
+    "提议人": "Proposed by",
+    "仅限本人兑换": "Only the proposer can redeem",
+    "我的投入记录": "My investments",
+    "成绩明细": "Grade details",
+    "科": "subjects",
+    "暂无成绩": "No grades",
+    "录入分析": "Entry & analysis",
+    "隐藏分析": "Hide analysis",
+    "显示分析": "Show analysis",
 }
 
 export { ZH_TO_EN }
