@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { useLanguage } from "@/contexts/language-context";
@@ -28,6 +28,20 @@ const thisMonth = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
 }
 
+const PAGE_SIZE = 50
+
+const statusText: Record<string, string> = {
+  paid: "已付款",
+  partially_paid: "部分付款",
+  carried_forward: "已结转",
+  issued: "已开具",
+  sent: "已发送",
+  draft: "草稿",
+  pending: "待付款",
+  overdue: "逾期",
+  cancelled: "已取消",
+}
+
 export default function MonthlyClosing() {
   const { t } = useLanguage();
   const [kind, setKind] = useState<Kind>("invoice")
@@ -38,10 +52,12 @@ export default function MonthlyClosing() {
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState("")
+  const [visibleRows, setVisibleRows] = useState(PAGE_SIZE)
 
   const load = useCallback(async () => {
     setLoading(true)
     setMsg("")
+    setVisibleRows(PAGE_SIZE)
     try {
       const r = await fetch(`/api/monthly-closings?month=${month}&kind=${kind}`, { cache: "no-store" })
       const d = await r.json()
@@ -100,22 +116,37 @@ export default function MonthlyClosing() {
     } finally { setBusy(false) }
   }
 
+  const printAll = () => {
+    setVisibleRows(Number.MAX_SAFE_INTEGER)
+    setTimeout(() => window.print(), 80)
+  }
+
   // 已结账 → 显示存档快照；未结账 → 显示实时预览
   const view = existing || preview
   const s = view?.summary || {}
   const isClosed = !!existing
+  const invoiceRows: any[] = view?.details?.invoices || []
+  const salaryRows: any[] = view?.details?.records || []
+  const shownInvoices = invoiceRows.slice(0, visibleRows)
+  const shownSalaries = salaryRows.slice(0, visibleRows)
+  const showMoreFooter = (total: number) => total > visibleRows && (
+    <div className="no-print flex items-center justify-between gap-3 border-t px-3 py-2">
+      <span className="text-xs text-muted-foreground">{t("已显示")} {Math.min(visibleRows, total)} / {total}</span>
+      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setVisibleRows(v => v + PAGE_SIZE)}>
+        {t("显示更多")}
+      </Button>
+    </div>
+  )
 
-  const box = (label: string, value: any, tone?: "good" | "bad") => (
+  const box = (label: string, value: any, bad?: boolean) => (
     <div className="rounded-md border px-3 py-2">
       <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className={`text-base font-semibold ${tone === "bad" ? "text-red-600" : tone === "good" ? "text-emerald-600" : ""}`}>
-        {value}
-      </div>
+      <div className={`text-base font-semibold tabular-nums ${bad ? "text-red-600" : ""}`}>{value}</div>
     </div>
   )
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* 打印/导出成 PDF 时:隐藏侧边栏和顶栏，只留报表本身 */}
       <style>{`@media print {
         aside, nav, header, [data-sidebar] { display: none !important; }
@@ -124,10 +155,7 @@ export default function MonthlyClosing() {
       }`}</style>
       {/* 顶部:类型 + 月份 */}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("月度结账")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="p-3 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex rounded-md border overflow-hidden">
               <button
@@ -149,7 +177,7 @@ export default function MonthlyClosing() {
             <div className="flex-1" />
             {isClosed ? (
               <>
-                <Badge className="bg-emerald-600">{t("已结账")}</Badge>
+                <span className="text-xs text-muted-foreground">{t("已结账")}</span>
                 <Button variant="outline" size="sm" onClick={reopen} disabled={busy}>{t("反结账")}</Button>
               </>
             ) : (
@@ -157,38 +185,51 @@ export default function MonthlyClosing() {
                 {busy ? "处理中…" : "生成月结"}
               </Button>
             )}
-            <Button variant="outline" size="sm" onClick={() => window.print()}>{t("打印 / 导出")}</Button>
+            <Button variant="outline" size="sm" onClick={printAll}>{t("打印 / 导出")}</Button>
           </div>
 
           {isClosed && (
-            <div className="rounded-md bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800">
-              {t("这个月已结账并存档（")}{String(existing?.closed_at || "").slice(0, 19).replace("T", " ")}）。
-              下面显示的是<strong>{t("存档当时的数字")}</strong>{t("，不是现在的实时数据。")}
+            <div className="text-xs text-muted-foreground">
+              {t("这个月已结账并存档（")}{String(existing?.closed_at || "").slice(0, 19).replace("T", " ")}{"）。"}
+              {t("存档当时的数字")}{t("，不是现在的实时数据。")}
             </div>
           )}
           {msg && <div className="text-xs text-slate-700">{msg}</div>}
         </CardContent>
       </Card>
 
+      {/* 加载中骨架（版式与汇总区一致，不跳动） */}
+      {loading && !view && (
+        <Card>
+          <CardContent className="p-3 space-y-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="h-14 rounded-md border bg-muted/40" />
+              ))}
+            </div>
+            <div className="space-y-2">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="h-6 rounded bg-muted/40" />
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* 汇总 */}
       {view && (
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">{month} {kind === "invoice" ? "发票月结" : "薪资月结"}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="p-3 space-y-3">
             {kind === "invoice" ? (
               <>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                   {box("开票张数", `${s.invoiceCount ?? 0} 张`)}
                   {box("开票金额", money(s.invoiced))}
-                  {box("已收（本月票据）", money(s.collected), "good")}
-                  {box("未收（本月票据）", money(s.outstanding), s.outstanding > 0 ? "bad" : undefined)}
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  {box("已收（本月票据）", money(s.collected))}
+                  {box("未收（本月票据）", money(s.outstanding), s.outstanding > 0)}
                   {box("本月实收现金", money(s.cashIn))}
                   {box("未付清发票", `${s.unpaidCount ?? 0} 张`)}
-                  {box("上月结转未收", money(s.carriedForward), s.carriedForward > 0 ? "bad" : undefined)}
+                  {box("上月结转未收", money(s.carriedForward), s.carriedForward > 0)}
                   {box("本月退款", money(s.refunded))}
                 </div>
 
@@ -213,13 +254,13 @@ export default function MonthlyClosing() {
                         <tbody>
                           {view.details.carriedInvoices.map((r: any) => (
                             <tr key={r.id} className="border-t">
-                              <td className="px-3 py-1.5">{r.period}</td>
-                              <td className="px-3 py-1.5 font-mono">{r.invoiceNumber}</td>
+                              <td className="px-3 py-1.5 whitespace-nowrap">{r.period}</td>
+                              <td className="px-3 py-1.5 font-mono whitespace-nowrap">{r.invoiceNumber}</td>
                               <td className="px-3 py-1.5">{r.studentName}</td>
-                              <td className="px-3 py-1.5 text-right">{money(r.total)}</td>
-                              <td className="px-3 py-1.5 text-right">{money(r.paid)}</td>
-                              <td className="px-3 py-1.5 text-right text-red-600">{money(r.outstanding)}</td>
-                              <td className="px-3 py-1.5">{String(r.dueDate || "").slice(0, 10)}</td>
+                              <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{money(r.total)}</td>
+                              <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{money(r.paid)}</td>
+                              <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap text-red-600">{money(r.outstanding)}</td>
+                              <td className="px-3 py-1.5 whitespace-nowrap">{String(r.dueDate || "").slice(0, 10)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -243,23 +284,24 @@ export default function MonthlyClosing() {
                         </tr>
                       </thead>
                       <tbody>
-                        {(view.details?.invoices || []).map((r: any) => (
+                        {shownInvoices.map((r: any) => (
                           <tr key={r.id} className="border-t">
-                            <td className="px-3 py-1.5 font-mono">{r.invoiceNumber}</td>
+                            <td className="px-3 py-1.5 font-mono whitespace-nowrap">{r.invoiceNumber}</td>
                             <td className="px-3 py-1.5">{r.studentName}</td>
-                            <td className="px-3 py-1.5 text-right">{money(r.total)}</td>
-                            <td className="px-3 py-1.5 text-right">{money(r.paid)}</td>
-                            <td className={`px-3 py-1.5 text-right ${r.outstanding > 0 ? "text-red-600" : ""}`}>
+                            <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{money(r.total)}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{money(r.paid)}</td>
+                            <td className={`px-3 py-1.5 text-right tabular-nums whitespace-nowrap ${r.outstanding > 0 ? "text-red-600" : "text-muted-foreground"}`}>
                               {r.outstanding > 0 ? money(r.outstanding) : "—"}
                             </td>
-                            <td className="px-3 py-1.5">{r.status}</td>
+                            <td className="px-3 py-1.5 whitespace-nowrap">{statusText[r.status] ? t(statusText[r.status]) : r.status}</td>
                           </tr>
                         ))}
-                        {!(view.details?.invoices || []).length && (
+                        {!invoiceRows.length && (
                           <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">{t("这个月没有发票")}</td></tr>
                         )}
                       </tbody>
                     </table>
+                    {showMoreFooter(invoiceRows.length)}
                   </div>
                 </div>
               </>
@@ -269,14 +311,13 @@ export default function MonthlyClosing() {
                   {box("人数", `${s.headcount ?? 0} 人`)}
                   {box("应发合计", money(s.gross))}
                   {box("扣款合计", money((s.epf || 0) + (s.socso || 0) + (s.eis || 0) + (s.pcb || 0) + (s.other || 0)))}
-                  {box("实发合计", money(s.net), "good")}
+                  {box("实发合计", money(s.net))}
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                   {box("EPF", money(s.epf))}
                   {box("SOCSO", money(s.socso))}
                   {box("EIS", money(s.eis))}
                   {box("PCB", money(s.pcb))}
-                  {box("实发", money(s.net), "good")}
                 </div>
 
                 <div>
@@ -296,23 +337,24 @@ export default function MonthlyClosing() {
                         </tr>
                       </thead>
                       <tbody>
-                        {(view.details?.records || []).map((r: any) => (
+                        {shownSalaries.map((r: any) => (
                           <tr key={r.id} className="border-t">
-                            <td className="px-3 py-1.5">{r.teacherName}</td>
-                            <td className="px-3 py-1.5 text-right">{money(r.gross)}</td>
-                            <td className="px-3 py-1.5 text-right">{money(r.epf)}</td>
-                            <td className="px-3 py-1.5 text-right">{money(r.socso)}</td>
-                            <td className="px-3 py-1.5 text-right">{money(r.eis)}</td>
-                            <td className="px-3 py-1.5 text-right">{money(r.pcb)}</td>
-                            <td className="px-3 py-1.5 text-right font-medium">{money(r.net)}</td>
-                            <td className="px-3 py-1.5">{r.status}</td>
+                            <td className="px-3 py-1.5 whitespace-nowrap">{r.teacherName}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{money(r.gross)}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{money(r.epf)}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{money(r.socso)}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{money(r.eis)}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{money(r.pcb)}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap font-medium">{money(r.net)}</td>
+                            <td className="px-3 py-1.5 whitespace-nowrap">{r.status}</td>
                           </tr>
                         ))}
-                        {!(view.details?.records || []).length && (
+                        {!salaryRows.length && (
                           <tr><td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">{t("这个月没有薪资记录")}</td></tr>
                         )}
                       </tbody>
                     </table>
+                    {showMoreFooter(salaryRows.length)}
                   </div>
                 </div>
               </>
@@ -323,10 +365,8 @@ export default function MonthlyClosing() {
 
       {/* 存档列表 */}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("存档记录")}</CardTitle>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="p-3">
+          <div className="text-sm font-medium mb-2">{t("存档记录")}</div>
           <div className="overflow-x-auto rounded-md border">
             <table className="w-full text-xs">
               <thead className="bg-slate-50">
@@ -342,15 +382,17 @@ export default function MonthlyClosing() {
               <tbody>
                 {closings.map(c => (
                   <tr key={c.id} className="border-t">
-                    <td className="px-3 py-1.5 font-medium">{c.month}</td>
-                    <td className="px-3 py-1.5">{c.kind === "invoice" ? "发票" : "薪资"}</td>
-                    <td className="px-3 py-1.5">
-                      <span className={c.status === "closed" ? "text-emerald-600" : "text-amber-600"}>
-                        {c.status === "closed" ? "已结账" : "已反结账"}
-                      </span>
+                    <td className="px-3 py-1.5 font-medium whitespace-nowrap">{c.month}</td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">{c.kind === "invoice" ? "发票" : "薪资"}</td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">
+                      {c.status === "closed" ? (
+                        <span className="text-muted-foreground">{"已结账"}</span>
+                      ) : (
+                        <Badge variant="outline" className="border-amber-300 text-amber-700">{"已反结账"}</Badge>
+                      )}
                     </td>
-                    <td className="px-3 py-1.5">{String(c.closed_at || "").slice(0, 10)}</td>
-                    <td className="px-3 py-1.5">
+                    <td className="px-3 py-1.5 whitespace-nowrap">{String(c.closed_at || "").slice(0, 10)}</td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">
                       {c.kind === "invoice"
                         ? `开票 ${money(c.summary?.invoiced)} · 实收 ${money(c.summary?.cashIn)}`
                         : `实发 ${money(c.summary?.net)} · ${c.summary?.headcount ?? 0} 人`}
