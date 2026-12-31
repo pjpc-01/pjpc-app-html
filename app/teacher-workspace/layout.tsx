@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import {
-  Home, Users, FileEdit, Trophy, X, LogOut, Bell, ChevronRight, Settings,
+  Home, Users, FileEdit, Trophy, X, LogOut, Bell, ChevronRight, Settings, LayoutGrid,
   CalendarCheck, Megaphone, MessageSquare, Wallet, BookOpen, Coffee, UserCheck,
 } from "lucide-react"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
@@ -76,6 +76,9 @@ export default function TeacherWorkspaceLayout({ children }: { children: React.R
           <span className="truncate text-[12px] text-neutral-400">{t("温馨小屋")}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          <Link href="/simple" className="rounded-full border border-neutral-200 px-2.5 py-1 text-[11px] text-neutral-600 active:bg-neutral-100">
+            {t("精简版")}
+          </Link>
           <Link href="/parent-messages" className="relative rounded-full p-2 text-neutral-500 active:bg-neutral-100">
             <Bell className="h-[18px] w-[18px]" strokeWidth={1.8} />
             {pending > 0 && (

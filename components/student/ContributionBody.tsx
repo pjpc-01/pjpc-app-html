@@ -353,7 +353,8 @@ export default function ContributionBody() {
                     <p className="line-clamp-2 min-h-[2.5rem] text-sm font-medium">{x.name}</p>
                     {x.description && <p className="line-clamp-1 text-xs text-gray-500">{x.description}</p>}
                     <p className="text-base font-semibold text-orange-600">
-                      {x.cost_points} <span className="text-xs font-normal text-gray-500">{t("贡献积分")}</span>
+                      {x.cost_points}
+                      <span className="block break-words text-[11px] font-normal leading-tight text-gray-500">{t("贡献积分")}</span>
                     </p>
                     <p className="text-xs text-gray-500">
                       {x.stock === null || x.stock === undefined ? t("不限量") : `${t("剩")} ${x.stock}`}

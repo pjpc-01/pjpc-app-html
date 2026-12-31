@@ -635,7 +635,8 @@ export default function StudentReportContent() {
       )}
 
       {/* ─── Report Preview (iframe from generateReportHTML) ─── */}
-      <div className="report-container" id="student-report-print">
+      <div className="overflow-x-auto">
+      <div className="report-container" id="student-report-print" style={{ minWidth: "820px" }}>
         <iframe
           ref={printRef as any}
           srcDoc={report ? generateReportHTML(report, reportSettings, {
@@ -651,6 +652,7 @@ export default function StudentReportContent() {
           title={t("学生报告")}
           sandbox="allow-same-origin"
         />
+      </div>
       </div>
 
       {/* ─── Edit Panel (shown only in edit mode) ─── */}

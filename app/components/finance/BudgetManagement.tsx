@@ -5,12 +5,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { toast } from "sonner"
-import { Plus, Pencil, Trash2, AlertTriangle, Loader2, DollarSign, TrendingUp, TrendingDown } from "lucide-react"
+import { Plus, Pencil, Trash2 } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 
 const BUDGET_CATEGORIES = [
@@ -23,13 +22,6 @@ const CATEGORY_LABELS: Record<string, string> = {
   Food: "餐饮", Transport: "交通", Marketing: "推广", Maintenance: "维修", Other: "其他"
 }
 
-const CATEGORY_COLORS: Record<string, string> = {
-  Rent: "bg-violet-100 text-violet-800", Utilities: "bg-blue-100 text-blue-800",
-  Salary: "bg-orange-100 text-orange-800", Supplies: "bg-cyan-100 text-cyan-800",
-  Food: "bg-green-100 text-green-800", Transport: "bg-yellow-100 text-yellow-800",
-  Marketing: "bg-pink-100 text-pink-800", Maintenance: "bg-gray-100 text-gray-800",
-  Other: "bg-slate-100 text-slate-800"
-}
 
 interface Budget {
   id: string
@@ -214,51 +206,48 @@ export default function BudgetManagement() {
         </Dialog>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-xs text-gray-500 mb-1">{t("预算总额")}</p>
-            <p className="text-2xl font-bold text-gray-900">RM {summary.totalBudget.toFixed(2)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-xs text-gray-500 mb-1">{t("实际支出")}</p>
-            <p className="text-2xl font-bold text-indigo-600">RM {summary.totalSpent.toFixed(2)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-xs text-gray-500 mb-1">{t("结余")}</p>
-            <p className={`text-2xl font-bold ${summary.variance >= 0 ? "text-emerald-600" : "text-red-600"}`}>
-              RM {summary.variance.toFixed(2)}
-            </p>
-          </CardContent>
-        </Card>
+      {/* Summary */}
+      <div className="grid grid-cols-3 rounded-lg border divide-x divide-gray-200">
+        <div className="px-4 py-3">
+          <p className="text-xs text-gray-500">{t("预算总额")}</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-gray-900 whitespace-nowrap">RM {summary.totalBudget.toFixed(2)}</p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-xs text-gray-500">{t("实际支出")}</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-gray-900 whitespace-nowrap">RM {summary.totalSpent.toFixed(2)}</p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-xs text-gray-500">{t("结余")}</p>
+          <p className={`mt-1 text-lg font-semibold tabular-nums whitespace-nowrap ${summary.variance < 0 ? "text-red-600" : "text-gray-900"}`}>RM {summary.variance.toFixed(2)}</p>
+        </div>
       </div>
 
       {/* Budget vs Actual Table */}
       {loading ? (
-        <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-indigo-600" /></div>
+        <div className="rounded-lg border divide-y divide-gray-100">
+          {[0, 1, 2].map(i => (
+            <div key={i} className="flex items-center gap-4 px-4 py-3">
+              <div className="h-4 w-20 rounded bg-gray-100 animate-pulse" />
+              <div className="h-4 w-16 rounded bg-gray-100 animate-pulse" />
+              <div className="h-4 w-16 rounded bg-gray-100 animate-pulse" />
+              <div className="h-2 flex-1 rounded bg-gray-100 animate-pulse" />
+            </div>
+          ))}
+        </div>
       ) : budgets.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-gray-500">
-            <DollarSign className="h-12 w-12 mx-auto mb-3 text-gray-300" />
-            <p>{t("暂无预算数据")}</p>
-            <p className="text-sm mt-1">{t("点击\"设置预算\"添加")} {year}{t("年")}{month}{t("月 预算")}</p>
-          </CardContent>
-        </Card>
+        <div className="rounded-lg border px-4 py-8 text-center text-sm text-gray-500">
+          {t("暂无预算数据")}
+        </div>
       ) : (
         <div className="rounded-lg border overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("费用类别")}</TableHead>
-                <TableHead className="text-right">{t("预算 (RM)")}</TableHead>
-                <TableHead className="text-right">{t("实际 (RM)")}</TableHead>
-                <TableHead className="text-right">{t("差异 (RM)")}</TableHead>
-                <TableHead>{t("使用率")}</TableHead>
+                <TableHead className="text-right whitespace-nowrap">{t("预算 (RM)")}</TableHead>
+                <TableHead className="text-right whitespace-nowrap">{t("实际 (RM)")}</TableHead>
+                <TableHead className="text-right whitespace-nowrap">{t("差异 (RM)")}</TableHead>
+                <TableHead className="whitespace-nowrap">{t("使用率")}</TableHead>
                 <TableHead className="text-center">{t('teacher.status')}</TableHead>
                 <TableHead className="text-right">{t('teacher.actions')}</TableHead>
               </TableRow>
@@ -273,38 +262,34 @@ export default function BudgetManagement() {
                 const isWarning = percentage >= 80 && percentage <= 100
                 return (
                   <TableRow key={b.id}>
-                    <TableCell>
-                      <span className={`inline-block px-2 py-1 rounded text-xs font-medium ${CATEGORY_COLORS[b.category] || "bg-gray-100"}`}>
-                        {CATEGORY_LABELS[b.category] || b.category}
-                      </span>
+                    <TableCell className="text-gray-900">
+                      {CATEGORY_LABELS[b.category] || b.category}
                     </TableCell>
-                    <TableCell className="text-right font-medium">RM {b.budgetAmount.toFixed(2)}</TableCell>
-                    <TableCell className="text-right">RM {b.spent.toFixed(2)}</TableCell>
-                    <TableCell className={`text-right font-medium ${variance >= 0 ? "text-emerald-600" : "text-red-600"}`}>
+                    <TableCell className="text-right tabular-nums">RM {b.budgetAmount.toFixed(2)}</TableCell>
+                    <TableCell className="text-right tabular-nums">RM {b.spent.toFixed(2)}</TableCell>
+                    <TableCell className={`text-right tabular-nums whitespace-nowrap ${variance < 0 ? "text-red-600" : "text-gray-900"}`}>
                       {variance >= 0 ? "+" : ""}RM {variance.toFixed(2)}
                     </TableCell>
                     <TableCell className="w-40">
                       <div className="flex items-center gap-2">
-                        <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+                        <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
                           <div
-                            className={`h-full rounded-full transition-all ${
-                              isOver ? "bg-red-500" : isWarning ? "bg-amber-500" : "bg-emerald-500"
-                            }`}
+                            className="h-full rounded-full bg-gray-800 transition-all"
                             style={{ width: `${Math.min(percentage, 100)}%` }}
                           />
                         </div>
-                        <span className={`text-xs font-medium ${isOver ? "text-red-600" : "text-gray-500"}`}>
+                        <span className={`w-9 text-right text-xs tabular-nums ${isOver ? "text-red-600" : "text-gray-500"}`}>
                           {percentage.toFixed(0)}%
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell className="text-center whitespace-nowrap">
                       {isOver ? (
                         <Badge variant="destructive" className="text-xs">{t("超支")}</Badge>
                       ) : isWarning ? (
                         <Badge variant="secondary" className="text-xs bg-amber-100 text-amber-800">{t("接近上限")}</Badge>
                       ) : (
-                        <Badge variant="default" className="text-xs bg-emerald-100 text-emerald-800">{t('common.normal')}</Badge>
+                        <span className="text-xs text-gray-400">{t('common.normal')}</span>
                       )}
                     </TableCell>
                     <TableCell className="text-right">
@@ -313,7 +298,7 @@ export default function BudgetManagement() {
                           <Pencil className="h-3 w-3" />
                         </Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleDelete(b.id)}>
-                          <Trash2 className="h-3 w-3 text-red-400" />
+                          <Trash2 className="h-3 w-3 text-gray-400" />
                         </Button>
                       </div>
                     </TableCell>
@@ -325,29 +310,6 @@ export default function BudgetManagement() {
         </div>
       )}
 
-      {/* Overspend Alert */}
-      {budgets.filter(b => {
-        const amt = b.budgetAmount || 0
-        const sp = b.spent || 0
-        return amt > 0 && (sp / amt) * 100 > 100
-      }).length > 0 && (
-        <Card className="border-red-200 bg-red-50">
-          <CardContent className="p-4 flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 text-red-500 mt-0.5 shrink-0" />
-            <div>
-              <p className="font-medium text-red-800">{t("超支提醒")}</p>
-              <p className="text-sm text-red-600 mt-1">
-                {t("以下类别已超出预算：")}
-                {budgets.filter(b => {
-                  const amt = b.budgetAmount || 0
-                  const sp = b.spent || 0
-                  return amt > 0 && (sp / amt) * 100 > 100
-                }).map(b => CATEGORY_LABELS[b.category] || b.category).join("、")}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   )
 }
