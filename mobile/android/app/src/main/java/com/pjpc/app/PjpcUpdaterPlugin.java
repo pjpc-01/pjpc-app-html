@@ -1,5 +1,7 @@
 package com.pjpc.app;
 
+import android.app.Activity;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -101,17 +103,35 @@ public class PjpcUpdaterPlugin extends Plugin {
                     return;
                 }
 
+                if (!apk.isFile() || apk.length() <= 0) {
+                    pending.reject("下载的安装包是空的，请重试");
+                    return;
+                }
+
                 Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", apk);
                 Intent i = new Intent(Intent.ACTION_VIEW)
                         .setDataAndType(uri, "application/vnd.android.package-archive")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                ctx.startActivity(i);
+                // Some Android 11+ package installers need the URI in ClipData to receive the read grant.
+                i.setClipData(ClipData.newRawUri("apk", uri));
 
-                JSObject ret = new JSObject();
-                ret.put("started", true);
-                ret.put("path", apk.getAbsolutePath());
-                pending.resolve(ret);
+                final Activity activity = getActivity();
+                if (activity == null) {
+                    pending.reject("当前没有可用的页面，请回到 App 再试");
+                    return;
+                }
+                activity.runOnUiThread(() -> {
+                    try {
+                        activity.startActivity(i);
+                        JSObject ret = new JSObject();
+                        ret.put("started", true);
+                        ret.put("path", apk.getAbsolutePath());
+                        pending.resolve(ret);
+                    } catch (Exception e) {
+                        pending.reject("更新失败：" + e.getMessage());
+                    }
+                });
             } catch (Exception e) {
                 pending.reject("更新失败：" + e.getMessage());
             }
@@ -123,6 +143,8 @@ public class PjpcUpdaterPlugin extends Plugin {
         conn.setInstanceFollowRedirects(true);
         conn.setConnectTimeout(20000);
         conn.setReadTimeout(30000);
+        conn.setRequestProperty("User-Agent", "PJPC-Updater/1");
+        conn.setRequestProperty("Accept", "application/vnd.android.package-archive,application/octet-stream,*/*");
         conn.connect();
 
         int code = conn.getResponseCode();

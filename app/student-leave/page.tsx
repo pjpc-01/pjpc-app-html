@@ -18,7 +18,7 @@ export default function StudentLeavePage() {
       backUrl="/"
       userRole="admin"
       status={t("系统正常")}
-      background="from-blue-50 to-sky-100"
+      background="bg-gray-50"
     >
       <StudentLeaveManagement />
     </PageLayout>

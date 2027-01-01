@@ -1,40 +1,20 @@
 "use client"
 import { gradeLabel } from '@/lib/grades'
 
-import { useState, useEffect, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useEffect, useCallback, Fragment } from 'react'
 import { format } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { useAuth } from '@/contexts/pocketbase-auth-context'
 import PageLayout from '@/components/layouts/PageLayout'
-import { useDailyLogs, MOOD_EMOJI, MEAL_EMOJI, MEAL_LABELS, MOOD_LABELS, type DailyLogFormData } from '@/hooks/useDailyLogs'
+import { useDailyLogs, MEAL_LABELS, MOOD_LABELS, type DailyLogFormData } from '@/hooks/useDailyLogs'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { RowActions } from '@/components/ui/row-actions'
+import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
-import {
-  CheckCircle2,
-  XCircle,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
-  RefreshCw,
-  Moon,
-  Utensils,
-  Heart,
-  MessageSquare,
-  Users,
-  Plus,
-  Edit,
-  Eye,
-  Save,
-  PenLine,
-  Camera,
-} from 'lucide-react'
+import { Calendar, ChevronLeft, ChevronRight, Loader2, RefreshCw, Camera, PenLine } from 'lucide-react'
 import { useLanguage } from "@/contexts/language-context"
 
 // 获取今天日期
@@ -42,33 +22,26 @@ function today(): string {
   return format(new Date(), 'yyyy-MM-dd')
 }
 
-// 格式化日期显示
-function fmtDate(d: string): string {
-  const date = new Date(d)
-  const now = new Date()
-  const diff = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24))
-  if (diff === 0) return '今天'
-  if (diff === 1) return '昨天'
-  if (diff < 7) return `${diff} 天前`
-  return format(date, 'MM月dd日 EEE', { locale: zhCN })
-}
+const MEAL_OPTIONS = ['ate_all', 'ate_some', 'refused']
+const MOOD_OPTIONS = ['happy', 'neutral', 'upset']
+const MEAL_TEXT: Record<string, string> = { ate_all: '吃完', ate_some: '吃一半', refused: '不吃' }
+const MOOD_TEXT: Record<string, string> = { happy: '开心', neutral: '一般', upset: '不开心' }
 
 export default function DailyLogsPage() {
   const { t } = useLanguage()
-  const router = useRouter()
   const { userProfile } = useAuth()
   const [selectedDate, setSelectedDate] = useState(today())
   const { logs, loading, error, refetch, createLog, updateLog } = useDailyLogs(selectedDate)
 
   const [students, setStudents] = useState<any[]>([])
   const [studentsLoading, setStudentsLoading] = useState(false)
-  const [newLogMode, setNewLogMode] = useState(false)
   const [editingLog, setEditingLog] = useState<string | null>(null)
   // 手写表单（也方便以后 AI 调同一个接口填）
   const [formOpen, setFormOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [formPhotos, setFormPhotos] = useState<File[]>([])
   const [uploadingFor, setUploadingFor] = useState<string | null>(null)
+  const [showAllMissing, setShowAllMissing] = useState(false)
   const [form, setForm] = useState<DailyLogFormData>({
     studentId: '', teacherId: '', date: today(),
     homework_done: false, nap: false, meal: '', mood: '', behavior_note: '',
@@ -95,7 +68,7 @@ export default function DailyLogsPage() {
   // 哪个学生还没日志
   const loggedIds = new Set(logs.map(l => l.studentId))
   const studentsWithout = students.filter(s => !loggedIds.has(s.id))
-  const studentsWith = students.filter(s => loggedIds.has(s.id))
+  const missingShown = showAllMissing ? studentsWithout : studentsWithout.slice(0, 24)
 
   // 快速创建日志
   const handleQuickCreate = async (studentId: string) => {
@@ -183,6 +156,94 @@ export default function DailyLogsPage() {
   }
 
   const dateDisplay = format(new Date(selectedDate + 'T00:00:00'), 'yyyy年MM月dd日 EEEE', { locale: zhCN })
+  const busy = loading || studentsLoading
+
+  // 用餐 / 情绪：点文字改，选同一项 = 清掉
+  const mealCell = (log: any) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className={`text-xs ${log.meal ? 'text-gray-900' : 'text-gray-400'}`}>
+          {log.meal ? t(MEAL_TEXT[log.meal] || log.meal) : t("未记餐")}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {MEAL_OPTIONS.map(v => (
+          <DropdownMenuItem key={v} onClick={() => handleQuickToggle(log.id, 'meal', log.meal === v ? '' : v)}>{t(MEAL_TEXT[v])}</DropdownMenuItem>
+        ))}
+        <DropdownMenuItem onClick={() => handleQuickToggle(log.id, 'meal', '')}>{t("未记餐")}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+
+  const moodCell = (log: any) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className={`text-xs ${log.mood ? 'text-gray-900' : 'text-gray-400'}`}>
+          {log.mood ? t(MOOD_TEXT[log.mood] || log.mood) : t("未记心情")}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {MOOD_OPTIONS.map(v => (
+          <DropdownMenuItem key={v} onClick={() => handleQuickToggle(log.id, 'mood', log.mood === v ? '' : v)}>{t(MOOD_TEXT[v])}</DropdownMenuItem>
+        ))}
+        <DropdownMenuItem onClick={() => handleQuickToggle(log.id, 'mood', '')}>{t("未记心情")}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+
+  // 照片：已有缩略图 + 一个「拍照」入口
+  const photoCell = (log: any) => (
+    <div className="flex items-center gap-1.5">
+      {(Array.isArray(log.photo) ? log.photo : []).slice(0, 3).map((fname: string) => (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          key={fname}
+          src={`/api/pocketbase-proxy/api/files/daily_logs/${log.id}/${fname}`}
+          alt=""
+          className="h-8 w-8 rounded object-cover ring-1 ring-gray-200"
+        />
+      ))}
+      <label className="flex h-8 cursor-pointer items-center gap-1 rounded-md border border-dashed border-gray-300 px-2 text-[11px] text-gray-500">
+        {uploadingFor === log.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+        {t("拍照")}
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onClick={e => e.stopPropagation()}
+          onChange={async (e) => {
+            const files = Array.from(e.target.files || []).slice(0, 3)
+            if (!files.length) return
+            setUploadingFor(log.id)
+            try {
+              await uploadPhotos(log.id, files, true)
+              toast.success(t("照片已上传"))
+              refetch()
+            } catch (err: any) {
+              toast.error(String(err?.message || err))
+            } finally {
+              setUploadingFor(null)
+              e.target.value = ''
+            }
+          }}
+        />
+      </label>
+    </div>
+  )
+
+  const noteEditor = (log: any) => (
+    <div>
+      <Label className="text-xs text-gray-500">{t('teacher.notes')}</Label>
+      <Textarea
+        value={log.behavior_note}
+        onChange={(e) => handleQuickToggle(log.id, 'behavior_note', e.target.value)}
+        placeholder={t("行为表现、特别事项...")}
+        rows={2}
+        className="mt-1 text-sm"
+      />
+    </div>
+  )
 
   return (
     <PageLayout
@@ -215,7 +276,18 @@ export default function DailyLogsPage() {
           <Button variant="ghost" size="sm" onClick={refetch}>
             <RefreshCw className="h-4 w-4" />
           </Button>
-          <Button size="sm" variant={formOpen ? "secondary" : "default"}
+        </div>
+      }
+    >
+      <div className="space-y-3">
+        {/* 汇总压一行 */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-gray-500">
+          <span className="text-sm text-gray-900 tabular-nums">{t("已记录")} {loggedIds.size}</span>
+          <span className="tabular-nums">{t("待记录")} {studentsWithout.length}</span>
+          <span className="tabular-nums">{t("功课完成")} {logs.filter(l => l.homework_done).length}</span>
+          <span className="tabular-nums">{t("午睡了")} {logs.filter(l => l.nap).length}</span>
+          <Button size="sm" variant={formOpen ? "secondary" : "outline"}
+            className="ml-auto h-8"
             onClick={() => {
               setForm(f => ({ ...f, teacherId: (userProfile as any)?.teacher_id || '', date: selectedDate }))
               setFormOpen(o => !o)
@@ -223,45 +295,11 @@ export default function DailyLogsPage() {
             <PenLine className="h-4 w-4 mr-1" />{t("写日志")}
           </Button>
         </div>
-      }
-    >
-      <div className="space-y-6">
-        {/* 统计数据 */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="bg-blue-100 p-2 rounded-lg"><Users className="h-5 w-5 text-blue-600" /></div>
-              <div><div className="text-xl font-bold">{loggedIds.size}</div><div className="text-xs text-gray-500">{t("已记录")}</div></div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="bg-amber-100 p-2 rounded-lg"><Plus className="h-5 w-5 text-amber-600" /></div>
-              <div><div className="text-xl font-bold">{studentsWithout.length}</div><div className="text-xs text-gray-500">{t("待记录")}</div></div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="bg-emerald-100 p-2 rounded-lg"><CheckCircle2 className="h-5 w-5 text-emerald-600" /></div>
-              <div><div className="text-xl font-bold">{logs.filter(l => l.homework_done).length}</div><div className="text-xs text-gray-500">{t("功课完成")}</div></div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="bg-purple-100 p-2 rounded-lg"><Moon className="h-5 w-5 text-purple-600" /></div>
-              <div><div className="text-xl font-bold">{logs.filter(l => l.nap).length}</div><div className="text-xs text-gray-500">{t("午睡了")}</div></div>
-            </CardContent>
-          </Card>
-        </div>
 
         {/* 手写表单 */}
         {formOpen && (
-          <Card className="border-indigo-200">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base">{t("写一篇日志")}</CardTitle>
-              <CardDescription>{t("同一学生同一天已有日志会直接更新；照片之后加")}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
+          <Card>
+            <CardContent className="pt-4 space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">{t("学生")}</Label>
@@ -365,7 +403,7 @@ export default function DailyLogsPage() {
 
               <div className="flex items-center gap-2">
                 <Button size="sm" onClick={handleSaveForm} disabled={saving}>
-                  {saving ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Save className="h-4 w-4 mr-1" />}
+                  {saving && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
                   {t("保存日志")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setFormOpen(false)}>{t("取消")}</Button>
@@ -374,168 +412,146 @@ export default function DailyLogsPage() {
           </Card>
         )}
 
-        {/* 加载状态 */}
-        {(loading || studentsLoading) && (
-          <div className="text-center py-8">
-            <Loader2 className="h-8 w-8 animate-spin mx-auto text-gray-400" />
-            <p className="text-sm text-gray-500 mt-2">{t('teacher.loading')}</p>
+        {error && <p className="text-xs text-red-600">{error}</p>}
+
+        {busy ? (
+          <div className="space-y-2">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map(i => <div key={i} className="h-10 rounded bg-gray-100" />)}
           </div>
-        )}
+        ) : (
+          <>
+            {/* 已记录：桌面一张表，手机一行一个学生 */}
+            {logs.length > 0 && (
+              <div>
+                <h3 className="mb-2 text-sm font-medium text-gray-600">{t("已记录 (")}{logs.length})</h3>
+                <Card>
+                  <CardContent className="pt-2 pb-1">
+                    <div className="hidden md:block overflow-x-auto">
+                      <Table>
+                        <TableHeader><TableRow>
+                          <TableHead>{t("学生")}</TableHead>
+                          <TableHead>{t("功课")}</TableHead>
+                          <TableHead>{t("午睡")}</TableHead>
+                          <TableHead>{t("用餐")}</TableHead>
+                          <TableHead>{t("情绪")}</TableHead>
+                          <TableHead>{t("备注")}</TableHead>
+                          <TableHead>{t("照片")}</TableHead>
+                        </TableRow></TableHeader>
+                        <TableBody>
+                          {logs.map(log => {
+                            const student = log.expand?.studentId
+                            const isEditing = editingLog === log.id
+                            return (
+                              <Fragment key={log.id}>
+                                <TableRow className="cursor-pointer hover:bg-gray-50"
+                                  onClick={() => setEditingLog(isEditing ? null : log.id)}>
+                                  <TableCell className="py-2 whitespace-nowrap">
+                                    <span className="inline-block max-w-[150px] truncate align-bottom text-sm text-gray-900" title={student?.name || ''}>{student?.name || t("未知学生")}</span>
+                                    {student?.grade && <span className="ml-2 text-xs text-gray-500">{gradeLabel(student.grade)}</span>}
+                                  </TableCell>
+                                  <TableCell className="py-2 whitespace-nowrap" onClick={e => e.stopPropagation()}>
+                                    <button type="button"
+                                      className={`text-xs ${log.homework_done ? 'text-gray-900' : 'text-gray-500'}`}
+                                      onClick={() => handleQuickToggle(log.id, 'homework_done', !log.homework_done)}>
+                                      {log.homework_done ? t("已完成") : t("未完成")}
+                                    </button>
+                                  </TableCell>
+                                  <TableCell className="py-2 whitespace-nowrap" onClick={e => e.stopPropagation()}>
+                                    <button type="button"
+                                      className={`text-xs ${log.nap ? 'text-gray-900' : 'text-gray-500'}`}
+                                      onClick={() => handleQuickToggle(log.id, 'nap', !log.nap)}>
+                                      {log.nap ? t("午睡了") : t("没午睡")}
+                                    </button>
+                                  </TableCell>
+                                  <TableCell className="py-2 whitespace-nowrap" onClick={e => e.stopPropagation()}>{mealCell(log)}</TableCell>
+                                  <TableCell className="py-2 whitespace-nowrap" onClick={e => e.stopPropagation()}>{moodCell(log)}</TableCell>
+                                  <TableCell className="py-2 text-xs text-gray-500 max-w-[220px] truncate" title={log.behavior_note || ''}>{log.behavior_note || '—'}</TableCell>
+                                  <TableCell className="py-2 whitespace-nowrap" onClick={e => e.stopPropagation()}>{photoCell(log)}</TableCell>
+                                </TableRow>
+                                {isEditing && (
+                                  <TableRow>
+                                    <TableCell colSpan={7} className="bg-gray-50 pt-2 pb-3">
+                                      {noteEditor(log)}
+                                    </TableCell>
+                                  </TableRow>
+                                )}
+                              </Fragment>
+                            )
+                          })}
+                        </TableBody>
+                      </Table>
+                    </div>
 
-        {/* 已记录的学生 — 卡片视图 */}
-        {!loading && logs.length > 0 && (
-          <div>
-            <h3 className="text-sm font-medium text-gray-600 mb-3">{t("已记录 (")}{logs.length})</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {logs.map((log) => {
-                const student = log.expand?.studentId
-                const isEditing = editingLog === log.id
+                    <div className="divide-y divide-gray-100 md:hidden">
+                      {logs.map(log => {
+                        const student = log.expand?.studentId
+                        const isEditing = editingLog === log.id
+                        return (
+                          <div key={log.id} className="py-2.5" onClick={() => setEditingLog(isEditing ? null : log.id)}>
+                            <div className="flex items-baseline justify-between gap-2">
+                              <p className="min-w-0 truncate text-sm text-gray-900">
+                                {student?.name || t("未知学生")}
+                                {student?.grade && <span className="ml-1.5 text-xs text-gray-500">{gradeLabel(student.grade)}</span>}
+                              </p>
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1" onClick={e => e.stopPropagation()}>
+                              <button type="button"
+                                className={`text-xs ${log.homework_done ? 'text-gray-900' : 'text-gray-500'}`}
+                                onClick={() => handleQuickToggle(log.id, 'homework_done', !log.homework_done)}>
+                                {t("功课")}{t("：")}{log.homework_done ? t("已完成") : t("未完成")}
+                              </button>
+                              <button type="button"
+                                className={`text-xs ${log.nap ? 'text-gray-900' : 'text-gray-500'}`}
+                                onClick={() => handleQuickToggle(log.id, 'nap', !log.nap)}>
+                                {t("午睡")}{t("：")}{log.nap ? t("午睡了") : t("没午睡")}
+                              </button>
+                              <span>{mealCell(log)}</span>
+                              <span>{moodCell(log)}</span>
+                            </div>
+                            {log.behavior_note && !isEditing && (
+                              <p className="mt-1 line-clamp-2 text-xs text-gray-500 whitespace-pre-wrap">{log.behavior_note}</p>
+                            )}
+                            <div className="mt-1.5" onClick={e => e.stopPropagation()}>{photoCell(log)}</div>
+                            {isEditing && <div className="mt-2" onClick={e => e.stopPropagation()}>{noteEditor(log)}</div>}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
 
-                return (
-                  <Card key={log.id} className="hover:shadow-sm transition-shadow">
-                    <CardHeader className="pb-2">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <CardTitle className="text-base">{student?.name || '未知学生'}</CardTitle>
-                          <CardDescription>{student?.grade ? gradeLabel(student.grade) : ''}</CardDescription>
-                        </div>
-                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0"
-                          onClick={() => setEditingLog(isEditing ? null : log.id)}>
-                          {isEditing ? <Eye className="h-3.5 w-3.5" /> : <Edit className="h-3.5 w-3.5" />}
-                        </Button>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      {/* 当前状态一览 */}
-                      <div className="flex flex-wrap gap-1.5">
-                        <Badge variant={log.homework_done ? "default" : "outline"} className={log.homework_done ? "bg-emerald-500 hover:bg-emerald-600" : ""}>
-                          {t("功课")}{t("：")}{log.homework_done ? "已记" : "未记"}
-                        </Badge>
-                        <Badge variant={log.nap ? "default" : "outline"} className={log.nap ? "bg-indigo-500 hover:bg-indigo-600" : ""}>
-                          {t("午睡")}{t("：")}{log.nap ? "已记" : "未记"}
-                        </Badge>
-                        <Badge variant={log.meal ? "default" : "outline"} className={log.meal ? "bg-amber-500 hover:bg-amber-600" : ""}>
-                          {log.meal ? `${MEAL_EMOJI[log.meal]} ${MEAL_LABELS[log.meal].split(' ')[1]}` : "未记餐"}
-                        </Badge>
-                        <Badge variant={log.mood ? "default" : "outline"} className={log.mood ? "bg-emerald-500 hover:bg-emerald-600" : ""}>
-                          {log.mood ? `${MOOD_EMOJI[log.mood]} ${MOOD_LABELS[log.mood].split(' ')[1]}` : "未记心情"}
-                        </Badge>
-                      </div>
+            {/* 待记录：紧凑一行一个人，先给 24 个 */}
+            {studentsWithout.length > 0 && (
+              <div>
+                <h3 className="mb-2 text-sm font-medium text-gray-600">{t("待记录 (")}{studentsWithout.length})</h3>
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1.5">
+                  {missingShown.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="flex h-9 items-center gap-1.5 rounded-md border border-gray-200 px-2 text-left text-xs text-gray-700 hover:bg-gray-50"
+                      onClick={() => handleQuickCreate(s.id)}
+                    >
+                      <span className="min-w-0 truncate">{s.name}</span>
+                      <span className="ml-auto shrink-0 text-[11px] text-gray-400">{gradeLabel(s.grade || s.standard)}</span>
+                    </button>
+                  ))}
+                </div>
+                {studentsWithout.length > missingShown.length && (
+                  <Button variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs text-gray-500" onClick={() => setShowAllMissing(true)}>
+                    {t("显示更多")} ({studentsWithout.length - missingShown.length})
+                  </Button>
+                )}
+              </div>
+            )}
 
-                      {/* 备注预览：AI 或老师写的内容不用点编辑也看得到 */}
-                      {log.behavior_note && !isEditing && (
-                        <p className="text-xs text-gray-600 bg-gray-50 rounded px-2 py-1.5 line-clamp-3 whitespace-pre-wrap">
-                          {log.behavior_note}
-                        </p>
-                      )}
-
-                      {/* 活动照片：有就显示缩略图，没有就给个加照片入口 */}
-                      <div className="flex items-center gap-2">
-                        {(Array.isArray(log.photo) ? log.photo : []).slice(0, 3).map((fname: string) => (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img
-                            key={fname}
-                            src={`/api/pocketbase-proxy/api/files/daily_logs/${log.id}/${fname}`}
-                            alt=""
-                            className="h-14 w-14 rounded-md object-cover ring-1 ring-gray-200"
-                          />
-                        ))}
-                        <label className="flex h-14 w-14 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed border-gray-300 text-[10px] text-gray-400">
-                          {uploadingFor === log.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-                          <span className="mt-0.5">{t("拍照")}</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            className="hidden"
-                            onChange={async (e) => {
-                              const files = Array.from(e.target.files || []).slice(0, 3)
-                              if (!files.length) return
-                              setUploadingFor(log.id)
-                              try {
-                                await uploadPhotos(log.id, files, true)
-                                toast.success(t("照片已上传"))
-                                refetch()
-                              } catch (err: any) {
-                                toast.error(String(err?.message || err))
-                              } finally {
-                                setUploadingFor(null)
-                                e.target.value = ''
-                              }
-                            }}
-                          />
-                        </label>
-                      </div>
-
-                      {/* 行内操作：功课为最常用主操作，其余进「⋯」 */}
-                      <RowActions
-                        primary={{
-                          label: t("功课"),
-                          icon: log.homework_done ? CheckCircle2 : XCircle,
-                          variant: log.homework_done ? "default" : "outline",
-                          onClick: () => handleQuickToggle(log.id, 'homework_done', !log.homework_done),
-                        }}
-                        actions={[
-                          { label: log.nap ? "取消午睡" : "标记午睡", icon: Moon, onClick: () => handleQuickToggle(log.id, 'nap', !log.nap) },
-                          { label: `记餐 · ${MEAL_LABELS.ate_all.split(' ')[1]}`, onClick: () => handleQuickToggle(log.id, 'meal', log.meal === 'ate_all' ? '' : 'ate_all') },
-                          { label: `记餐 · ${MEAL_LABELS.ate_some.split(' ')[1]}`, onClick: () => handleQuickToggle(log.id, 'meal', log.meal === 'ate_some' ? '' : 'ate_some') },
-                          { label: `记餐 · ${MEAL_LABELS.refused.split(' ')[1]}`, onClick: () => handleQuickToggle(log.id, 'meal', log.meal === 'refused' ? '' : 'refused') },
-                          { label: `记心情 · ${MOOD_LABELS.happy.split(' ')[1]}`, onClick: () => handleQuickToggle(log.id, 'mood', log.mood === 'happy' ? '' : 'happy') },
-                          { label: `记心情 · ${MOOD_LABELS.neutral.split(' ')[1]}`, onClick: () => handleQuickToggle(log.id, 'mood', log.mood === 'neutral' ? '' : 'neutral') },
-                          { label: `记心情 · ${MOOD_LABELS.upset.split(' ')[1]}`, onClick: () => handleQuickToggle(log.id, 'mood', log.mood === 'upset' ? '' : 'upset') },
-                        ]}
-                      />
-
-                      {/* 编辑模式 — 备注 */}
-                      {isEditing && (
-                        <div className="space-y-2 pt-2 border-t">
-                          <Label className="text-xs">{t('teacher.notes')}</Label>
-                          <Textarea
-                            value={log.behavior_note}
-                            onChange={(e) => handleQuickToggle(log.id, 'behavior_note', e.target.value)}
-                            placeholder={t("行为表现、特别事项...")}
-                            rows={2}
-                            className="text-sm"
-                          />
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* 待记录学生 */}
-        {!loading && studentsWithout.length > 0 && (
-          <div>
-            <h3 className="text-sm font-medium text-amber-600 mb-3">{t("待记录 (")}{studentsWithout.length})</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-              {studentsWithout.map((s) => (
-                <Button
-                  key={s.id}
-                  variant="outline"
-                  className="h-auto py-3 flex flex-col items-center gap-1 whitespace-normal hover:border-indigo-300 hover:bg-indigo-50"
-                  onClick={() => handleQuickCreate(s.id)}
-                >
-                  <span className="font-medium text-sm text-center break-words w-full">{s.name}</span>
-                  <span className="text-xs text-gray-400">{gradeLabel(s.grade || s.standard)}</span>
-                </Button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* 空状态 */}
-        {!loading && logs.length === 0 && studentsWithout.length === 0 && (
-          <Card>
-            <CardContent className="py-12 text-center">
-              <Users className="h-12 w-12 mx-auto text-gray-300 mb-3" />
-              <h3 className="text-lg font-medium text-gray-500">{t("暂无可记录的学生")}</h3>
-              <p className="text-sm text-gray-400 mt-1">{t("请确保学生已分配到中心")}</p>
-            </CardContent>
-          </Card>
+            {/* 空状态 */}
+            {logs.length === 0 && studentsWithout.length === 0 && (
+              <p className="rounded border py-6 text-center text-sm text-gray-500">{t("暂无日志记录")}</p>
+            )}
+          </>
         )}
       </div>
     </PageLayout>

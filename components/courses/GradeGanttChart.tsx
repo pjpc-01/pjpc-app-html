@@ -1,11 +1,9 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Clock, BookOpen, Users, Loader2, AlertCircle, GraduationCap, RefreshCw } from "lucide-react"
-import { toast } from "sonner"
+import { AlertCircle, RefreshCw } from "lucide-react"
 import { gradeCanon, gradeLabel, gradeRank } from "@/lib/grades"
 import { useLanguage } from "@/contexts/language-context";
 
@@ -78,25 +76,6 @@ function computeBar(start: string, end: string, totalMinutes: number) {
   const left = ((s - START_HOUR * 60) / totalMinutes) * 100
   const width = ((e - s) / totalMinutes) * 100
   return { left, width }
-}
-
-const SUBJECT_COLORS: Record<string, string> = {
-  "华文": "bg-red-400 border-red-500",
-  "国文": "bg-orange-400 border-orange-500",
-  "英文": "bg-blue-400 border-blue-500",
-  "数学": "bg-green-400 border-green-500",
-  "科学": "bg-cyan-400 border-cyan-500",
-  "历史": "bg-amber-400 border-amber-500",
-  "地理": "bg-emerald-400 border-emerald-500",
-  "道德": "bg-purple-400 border-purple-500",
-  "美术": "bg-pink-400 border-pink-500",
-  "音乐": "bg-indigo-400 border-indigo-500",
-  "体育": "bg-lime-400 border-lime-500",
-}
-
-function getSubjectColor(subject: string): { bg: string; text: string } {
-  const c = SUBJECT_COLORS[subject] || "bg-gray-400 border-gray-500"
-  return { bg: c, text: "text-white" }
 }
 
 // ============================================================
@@ -184,24 +163,19 @@ export default function GradeGanttChart() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto text-indigo-500 mb-3" />
-          <p className="text-gray-500 text-sm">{t("加载甘特图数据...")}</p>
-        </div>
+      <div className="space-y-2 rounded-lg border border-gray-200 bg-white p-3">
+        <div className="h-4 w-48 rounded bg-gray-100" />
+        <div className="h-56 w-full rounded bg-gray-100" />
       </div>
     )
   }
 
   if (error) {
     return (
-      <Card className="border-red-200 bg-red-50">
-        <CardContent className="p-6 text-center">
-          <AlertCircle className="h-10 w-10 mx-auto text-red-400 mb-3" />
-          <p className="text-red-700 font-medium mb-4">{error}</p>
-          <Button variant="outline" onClick={loadData}><RefreshCw className="h-4 w-4 mr-2" />{t("重试")}</Button>
-        </CardContent>
-      </Card>
+      <div className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
+        <AlertCircle className="h-4 w-4" />{error}
+        <Button variant="outline" size="sm" className="ml-auto" onClick={loadData}><RefreshCw className="mr-1 h-4 w-4" />{t("重试")}</Button>
+      </div>
     )
   }
 
@@ -213,49 +187,35 @@ export default function GradeGanttChart() {
 
   return (
     <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
-          <GraduationCap className="h-4 w-4 text-indigo-500" />
-          {t("年级时间表甘特图")}
-        </CardTitle>
-        <CardDescription>{t("统一时间表（行=星期、列=一天时间），各年级课程平铺显示；用年级 filter 开关想看哪些年级")}</CardDescription>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3 p-3">
         {/* 年级 filter bar */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-gray-500 font-medium mr-1">{t("年级：")}</span>
-          <Badge
-            variant="secondary"
-            className="cursor-pointer select-none bg-slate-100 text-slate-700"
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs text-gray-500">{t("年级：")}</span>
+          <button
             onClick={selectAll}
+            className="rounded-md border border-gray-200 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-50"
           >
             {t("全选")}
-          </Badge>
+          </button>
           {gradeOptions.map((g) => {
             const on = activeGrades.includes(g)
             return (
-              <Badge
+              <button
                 key={g}
-                variant="secondary"
-                className={`cursor-pointer select-none transition-colors ${on ? "bg-indigo-500 text-white" : "bg-gray-200 text-gray-500 hover:bg-gray-300"}`}
                 onClick={() => toggleGrade(g)}
+                className={`rounded-md border px-2 py-0.5 text-xs transition-colors ${on ? "border-gray-900 bg-gray-900 text-white" : "border-gray-200 text-gray-500 hover:bg-gray-50"}`}
               >
                 {gradeLabel(g)}
-              </Badge>
+              </button>
             )
           })}
-          <div className="flex-1" />
-          <Badge variant="outline" className="gap-1 text-xs">
-            <BookOpen className="h-3 w-3" /> {visibleEntries.length} {t("排课")}
-          </Badge>
+          <span className="ml-auto text-xs text-gray-500">{visibleEntries.length} {t("排课")}</span>
         </div>
 
         {/* 空状态 */}
         {gradeOptions.length === 0 && (
-          <div className="text-center py-10 text-gray-400">
-            <GraduationCap className="h-10 w-10 mx-auto mb-2 text-gray-300" />
-            <p className="text-sm">{t("暂无课程数据，请先在课程管理中创建课程")}</p>
+          <div className="rounded-lg border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">
+            {t("暂无课程数据，请先在课程管理中创建课程")}
           </div>
         )}
 
@@ -311,17 +271,15 @@ export default function GradeGanttChart() {
                           dayEntries.map((entry, idx) => {
                             const { left, width } = computeBar(entry.start_time, entry.end_time, totalMinutes)
                             const course = courseMap.get(entry.course_id)
-                            const subject = course?.subject || ""
                             const grade = gradeLabel(courseMap.get(entry.course_id)?.grade_level || entry.course_grade || "")
-                            const { bg } = getSubjectColor(subject)
                             return (
                               <div
                                 key={entry.id}
-                                className={`absolute h-[32px] rounded-md ${bg} text-white text-[11px] px-2 flex items-center overflow-hidden shadow-sm cursor-pointer`}
+                                className="absolute h-[32px] rounded-md bg-gray-100 border border-gray-200 text-gray-700 text-[11px] px-2 flex items-center overflow-hidden cursor-pointer"
                                 style={{ left: `${left}%`, width: `${width}%`, top: idx * 36 }}
                                 title={`${course?.title || entry.course_title} · ${grade} · ${DAY_LABELS[day]} ${entry.start_time}-${entry.end_time}${entry.teacher_name ? ' · ' + entry.teacher_name : ''}`}
                               >
-                                <span className="font-bold shrink-0 mr-1.5">{grade}</span>
+                                <span className="font-semibold shrink-0 mr-1.5">{grade}</span>
                                 <span className="truncate font-medium">
                                   {course?.title || entry.course_title || entry.course_id.slice(0, 8)}
                                 </span>

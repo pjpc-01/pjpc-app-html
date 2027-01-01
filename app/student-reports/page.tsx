@@ -3,17 +3,15 @@ import { localDateKey } from '@/lib/date-utils'
 
 import { useState, useEffect, useCallback } from "react"
 import PageLayout from "@/components/layouts/PageLayout"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useLanguage } from "@/contexts/language-context"
-import { FileText, Eye, Settings, Plus, Search, Loader2 } from "lucide-react"
-import Link from "next/link"
+import { Search } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useStudents } from "@/hooks/useStudents"
 import { formatGrade, withThumb } from "@/lib/utils"
@@ -332,39 +330,32 @@ export default function StudentReportsPage() {
       status="系统正常"
       background="bg-gray-50"
     >
-      <div className="flex items-center justify-end gap-2 mb-4">
-        <Button size="sm" onClick={() => { setSearchTerm(""); setFilterGrade(""); setCreateOpen(true) }}>
-          <Plus className="h-4 w-4 mr-2" />
-          {t("新建报告")}
-        </Button>
+      <div className="flex items-center justify-end gap-2 mb-3">
         <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
-          <Settings className="h-4 w-4 mr-2" />
           {t("报告格式设置")}
+        </Button>
+        <Button size="sm" onClick={() => { setSearchTerm(""); setFilterGrade(""); setCreateOpen(true) }}>
+          {t("新建报告")}
         </Button>
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            {t("学生报告列表")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-4">
           {loadError ? (
-            <div className="text-center py-8">
-              <p className="text-red-600 font-medium">{loadError}</p>
-              <p className="text-gray-500 text-sm mt-1">{t("数据没有丢，是这一页没取到。刷新或重新登录即可。")}</p>
-              <button className="mt-3 px-3 py-1.5 border rounded text-sm hover:bg-gray-50" onClick={() => location.reload()}>{t("重新加载")}</button>
+            <div className="text-center py-6">
+              <p className="text-red-600 text-sm font-medium">{loadError}</p>
+              <p className="text-gray-500 text-xs mt-1">{t("数据没有丢，是这一页没取到。刷新或重新登录即可。")}</p>
+              <button className="mt-2 px-3 py-1.5 border rounded text-xs hover:bg-gray-50" onClick={() => location.reload()}>{t("重新加载")}</button>
             </div>
           ) : loading ? (
-            <p className="text-gray-500 text-center py-8">{t('teacher.loading')}</p>
+            <div className="space-y-2">
+              {[0,1,2,3,4,5,6,7].map(i => <div key={i} className="h-10 rounded bg-gray-100" />)}
+            </div>
           ) : filteredReports.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">{listGrade ? `该年级(${listGrade})暂无学生报告。` : `暂无学生报告。点击右上角「新建报告」选择学生开始填写。`}</p>
+            <p className="text-gray-500 text-sm text-center py-6 border rounded">{listGrade ? `该年级(${listGrade})暂无学生报告。` : `暂无学生报告。点击右上角「新建报告」选择学生开始填写。`}</p>
           ) : (
             <>
-              <div className="flex items-center gap-2 mb-4">
-                <label className="text-sm text-gray-500 shrink-0">{t("按年级筛选：")}</label>
+              <div className="flex items-center gap-2 mb-3">
                 <select
                   value={listGrade}
                   onChange={(e) => handleListGradeChange(e.target.value)}
@@ -376,70 +367,95 @@ export default function StudentReportsPage() {
                   ))}
                 </select>
                 {listGrade && (
-                  <Button size="sm" variant="ghost" onClick={() => setListGrade("")} className="text-xs">{t("清除")}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => handleListGradeChange("")} className="text-xs">{t("清除")}</Button>
                 )}
                 <span className="text-xs text-gray-400 ml-auto">
                   {listGrade ? `${filteredReports.length} ${t("份报告")}` : `${total} ${t("份报告")}`}
                 </span>
               </div>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-12">{t("照片")}</TableHead>
-                    <TableHead>{t("学生")}</TableHead>
-                    <TableHead>{t("年级")}</TableHead>
-                    <TableHead>{t("学期")}</TableHead>
-                    <TableHead>{t("年份")}</TableHead>
-                    <TableHead>{t("状态")}</TableHead>
-                    <TableHead>{t("创建时间")}</TableHead>
-                    <TableHead>{t("填写进度")}</TableHead>
-                    <TableHead>{t("操作")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredReports.map((r: any) => {
-                    const av = reportAvatarUrl(r)
-                    const stuName = r.expand?.studentId?.name || r.studentName || (students.find((s:any) => s.id === r.studentId)?.name) || "-"
-                    const prog = reportProgress(r)
-                    return (
-                    <TableRow key={r.id}>
-                      <TableCell>
-                        <Avatar className="h-9 w-9">
-                          <AvatarImage src={av} alt={stuName} />
-                          <AvatarFallback className="bg-gray-200 text-gray-500 text-xs">{stuName?.[0] || '?'}</AvatarFallback>
-                        </Avatar>
-                      </TableCell>
-                      <TableCell>{stuName}</TableCell>
-                      <TableCell className="text-xs text-gray-500">{formatGrade(r.expand?.studentId?.grade, r.expand?.studentId?.is_peralihan) || studentGradeMap[r.studentId] || r.expand?.studentId?.grade || "-"}</TableCell>
-                      <TableCell>{r.term || "-"}</TableCell>
-                      <TableCell>{r.year || "-"}</TableCell>
-                      <TableCell>
-                        <Badge variant={r.status === "published" ? "default" : "secondary"}>
-                          {statusMap[r.status] || r.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{new Date(r.created).toLocaleDateString("zh-CN")}</TableCell>
-                      <TableCell>
-                        <span
-                          className={`text-xs font-medium whitespace-nowrap ${prog.empty.length === 0 ? "text-green-600" : "text-amber-600"}`}
-                          title={prog.empty.length ? `未填：${prog.empty.join("、")}` : "全部已填"}
-                        >
-                          {t("已填")} {prog.filled} {t("· 未填")} {prog.empty.length}
-                          {" · "}{t("科目评价完毕")} {subjectEvalDoneCount(r)}/{(r.subjects || []).length}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <Link href={`/student-report/${r.id}`}>
-                          <Button size="sm" variant="outline">
-                            <Eye className="h-4 w-4 mr-1" />{t("查看/填写")}
-                          </Button>
-                        </Link>
-                      </TableCell>
+
+              {/* 手机：一行一个学生 */}
+              <div className="md:hidden divide-y">
+                {filteredReports.map((r: any) => {
+                  const av = reportAvatarUrl(r)
+                  const stuName = r.expand?.studentId?.name || r.studentName || (students.find((s:any) => s.id === r.studentId)?.name) || "-"
+                  const prog = reportProgress(r)
+                  const grade = formatGrade(r.expand?.studentId?.grade, r.expand?.studentId?.is_peralihan) || studentGradeMap[r.studentId] || r.expand?.studentId?.grade || "-"
+                  return (
+                    <div key={r.id} className="flex items-center gap-3 py-2.5 cursor-pointer" onClick={() => router.push(`/student-report/${r.id}`)}>
+                      <Avatar className="h-8 w-8 shrink-0">
+                        <AvatarImage src={av} alt={stuName} />
+                        <AvatarFallback className="bg-gray-200 text-gray-500 text-xs">{stuName?.[0] || '?'}</AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm overflow-hidden text-ellipsis whitespace-nowrap">{stuName}</div>
+                        <div className="text-xs text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap">
+                          {grade} · {r.term || "-"}{String(r.term || "").includes(String(r.year || "x")) ? "" : ` ${r.year || ""}`}
+                          <span className={prog.empty.length ? " text-amber-600" : " text-gray-400"} title={prog.empty.length ? `未填：${prog.empty.join("、")}` : "全部已填"}>
+                            {" · "}{t("已填")} {prog.filled}/{prog.total}
+                          </span>
+                        </div>
+                      </div>
+                      <span className={`text-xs shrink-0 ${r.status === "published" ? "text-gray-500" : "text-amber-600"}`}>
+                        {statusMap[r.status] || r.status}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* 桌面：表格 */}
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("学生")}</TableHead>
+                      <TableHead>{t("年级")}</TableHead>
+                      <TableHead>{t("学期")}</TableHead>
+                      <TableHead>{t("状态")}</TableHead>
+                      <TableHead>{t("创建时间")}</TableHead>
+                      <TableHead>{t("填写进度")}</TableHead>
+                      <TableHead className="w-16">{t("操作")}</TableHead>
                     </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredReports.map((r: any) => {
+                      const av = reportAvatarUrl(r)
+                      const stuName = r.expand?.studentId?.name || r.studentName || (students.find((s:any) => s.id === r.studentId)?.name) || "-"
+                      const prog = reportProgress(r)
+                      return (
+                      <TableRow key={r.id} className="cursor-pointer hover:bg-gray-50" onClick={() => router.push(`/student-report/${r.id}`)}>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Avatar className="h-8 w-8 shrink-0">
+                              <AvatarImage src={av} alt={stuName} />
+                              <AvatarFallback className="bg-gray-200 text-gray-500 text-xs">{stuName?.[0] || '?'}</AvatarFallback>
+                            </Avatar>
+                            <span className="overflow-hidden text-ellipsis whitespace-nowrap max-w-[220px]" title={stuName}>{stuName}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-xs text-gray-500 whitespace-nowrap">{formatGrade(r.expand?.studentId?.grade, r.expand?.studentId?.is_peralihan) || studentGradeMap[r.studentId] || r.expand?.studentId?.grade || "-"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{r.term || "-"}{String(r.term || "").includes(String(r.year || "x")) ? "" : ` ${r.year || ""}`}</TableCell>
+                        <TableCell className={`text-xs whitespace-nowrap ${r.status === "published" ? "text-gray-500" : "text-amber-600"}`}>
+                          {statusMap[r.status] || r.status}
+                        </TableCell>
+                        <TableCell className="text-xs text-gray-500 whitespace-nowrap">{new Date(r.created).toLocaleDateString("zh-CN")}</TableCell>
+                        <TableCell>
+                          <span
+                            className={`text-xs whitespace-nowrap ${prog.empty.length === 0 ? "text-gray-500" : "text-amber-600"}`}
+                            title={prog.empty.length ? `未填：${prog.empty.join("、")}` : "全部已填"}
+                          >
+                            {t("已填")} {prog.filled}/{prog.total}
+                            {" · "}{t("科目评价完毕")} {subjectEvalDoneCount(r)}/{(r.subjects || []).length}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-xs text-gray-500 whitespace-nowrap">{t("查看/填写")}</TableCell>
+                      </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
 
               {/* 分页：每页 24 条，避免一次拉 200 条把整包撑到 1.5MB */}
               {totalPages > 1 && (
@@ -466,9 +482,7 @@ export default function StudentReportsPage() {
       <Dialog open={createOpen} onOpenChange={(v) => { if (!creating) setCreateOpen(v) }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Plus className="h-5 w-5" />{t("选择学生 — 新建学期报告")}
-            </DialogTitle>
+            <DialogTitle>{t("选择学生 — 新建学期报告")}</DialogTitle>
             <DialogDescription>{t("按班级筛选或搜索学生，为其创建本学期的成绩与评语报告")}</DialogDescription>
           </DialogHeader>
           <div className="flex gap-2 mb-3">
@@ -507,11 +521,11 @@ export default function StudentReportsPage() {
           </div>
           <div className="max-h-[50vh] overflow-y-auto border rounded-lg">
             {studentsLoading ? (
-              <p className="text-gray-500 text-center py-8">
-                <Loader2 className="h-5 w-5 mx-auto animate-spin mb-2" />{t("加载学生...")}
-              </p>
+              <div className="p-3 space-y-2">
+                {[0,1,2,3,4,5].map(i => <div key={i} className="h-9 rounded bg-gray-100" />)}
+              </div>
             ) : filteredStudents.length === 0 ? (
-              <p className="text-gray-500 text-center py-8">{t("没有找到匹配的学生")}</p>
+              <p className="text-gray-500 text-sm text-center py-6">{t("没有找到匹配的学生")}</p>
             ) : (
               <Table>
                 <TableHeader>
@@ -519,21 +533,14 @@ export default function StudentReportsPage() {
                     <TableHead>{t("姓名")}</TableHead>
                     <TableHead>{t("学号")}</TableHead>
                     <TableHead>{t("年级")}</TableHead>
-                    <TableHead>{t("操作")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredStudents.map((s: any) => (
-                    <TableRow key={s.id} className="cursor-pointer hover:bg-gray-50">
+                    <TableRow key={s.id} className={`cursor-pointer hover:bg-gray-50 ${creating ? "opacity-50 pointer-events-none" : ""}`} onClick={() => { if (!creating) handleCreateReport(s) }}>
                       <TableCell className="font-medium">{s.name}</TableCell>
                       <TableCell>{s.student_id || s.code || "-"}</TableCell>
-                      <TableCell>{s.grade || "-"}</TableCell>
-                      <TableCell>
-                        <Button size="sm" onClick={() => handleCreateReport(s)} disabled={creating}>
-                          {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                          {t("新建/打开")}
-                        </Button>
-                      </TableCell>
+                      <TableCell className="text-xs text-gray-500">{formatGrade(s.grade, s.is_peralihan) || s.grade || "-"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -547,9 +554,7 @@ export default function StudentReportsPage() {
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Settings className="h-5 w-5" />{t("报告格式设置")}
-            </DialogTitle>
+            <DialogTitle>{t("报告格式设置")}</DialogTitle>
             <DialogDescription>{t("自定义学生报告的打印/PDF样式，所有报告统一应用")}</DialogDescription>
           </DialogHeader>
           <ReportSettingsManager

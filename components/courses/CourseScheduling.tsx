@@ -1,9 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { gradeCanon, gradeLabel, gradeRank } from '@/lib/grades'
 import { getSubjectColor } from '@/lib/subject-colors'
 import {
@@ -23,22 +21,16 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import {
-  Calendar,
-  Clock,
-  BookOpen,
-  Users,
   Trash2,
   Loader2,
   AlertCircle,
   Plus,
   X,
   UserCheck,
-  GraduationCap,
   Check,
   Pencil,
   Save,
   Presentation,
-  Info,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
@@ -768,25 +760,23 @@ export default function CourseScheduling() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto text-indigo-500 mb-3" />
-          <p className="text-gray-500 text-sm">{t("加载排课数据...")}</p>
-        </div>
+      <div className="space-y-3">
+        <div className="h-4 w-48 rounded bg-gray-100" />
+        <div className="h-72 w-full rounded-lg bg-gray-100" />
       </div>
     )
   }
 
   if (error) {
     return (
-      <Card className="border-red-200 bg-red-50">
-        <CardContent className="p-6 text-center">
-          <AlertCircle className="h-10 w-10 mx-auto text-red-400 mb-3" />
-          <p className="text-red-700 font-medium mb-1">{t('course.load_failed')}</p>
-          <p className="text-red-500 text-sm mb-4">{error}</p>
-          <Button variant="outline" onClick={loadData}>{t('course.retry')}</Button>
-        </CardContent>
-      </Card>
+      <div className="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
+        <div className="mb-2 flex items-center gap-2 text-gray-800">
+          <AlertCircle className="h-4 w-4" />
+          {t('course.load_failed')}
+          <span className="text-xs text-gray-400">{error}</span>
+        </div>
+        <Button variant="outline" size="sm" onClick={loadData}>{t('course.retry')}</Button>
+      </div>
     )
   }
 
@@ -819,35 +809,13 @@ export default function CourseScheduling() {
         slots={displaySlots.map(sl => ({ start: sl.start, end: sl.end }))}
         cells={previewCells}
       />
-      {/* 标题 */}
-      <div>
-        <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-          <Calendar className="h-5 w-5 text-indigo-500" />
-          {t("排课管理")}
-        </h2>
-        <p className="text-sm text-gray-500 mt-1">
-          {t("先把课程放入时间表（选课程 + 开始时间，自动算结束），再为每个时段指定教师")}
-        </p>
-      </div>
-
       {/* 统计 + 年级筛选 */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex flex-wrap gap-3 text-sm">
-          <Badge variant="secondary" className="bg-indigo-50 text-indigo-700 gap-1">
-            <BookOpen className="h-3 w-3" />
-            {filteredCourses.length} {t("课程")}
-          </Badge>
-          <Badge variant="secondary" className="bg-emerald-50 text-emerald-700 gap-1">
-            <Users className="h-3 w-3" />
-            {teachers.length} {t("教师")}
-          </Badge>
-          <Badge variant="secondary" className="bg-amber-50 text-amber-700 gap-1">
-            <Clock className="h-3 w-3" />
-            {filteredEntries.length} {t("排课")}
-          </Badge>
-          <Badge variant="secondary" className="bg-blue-50 text-blue-700 gap-1">
-            {DAYS.filter(d => filteredEntries.some(e => e.day_of_week === d)).length}{t("/5 天")}
-          </Badge>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+          <span>{filteredCourses.length} {t("课程")}</span>
+          <span>{teachers.length} {t("教师")}</span>
+          <span>{filteredEntries.length} {t("排课")}</span>
+          <span>{DAYS.filter(d => filteredEntries.some(e => e.day_of_week === d)).length}{t("/5 天")}</span>
         </div>
 
         {/* 年级筛选（排课表按当前年级编辑，无"全部"选项） */}
@@ -876,7 +844,6 @@ export default function CourseScheduling() {
                   }
                 }}
                 disabled={isSavingSchedule}
-                className="bg-green-600 hover:bg-green-700"
               >
                 {isSavingSchedule ? <><Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />{t("保存中...")}</> : <><Save className="h-3.5 w-3.5 mr-1" />{t("保存")}</>}
               </Button>
@@ -905,7 +872,6 @@ export default function CourseScheduling() {
               title={t("下个月")}
             >›</button>
           </div>
-          <GraduationCap className="h-4 w-4 text-gray-400" />
           <Select value={gradeFilter} onValueChange={setGradeFilter}>
             <SelectTrigger className="w-[150px]">
               <SelectValue placeholder={t("选择年级")} />
@@ -924,12 +890,9 @@ export default function CourseScheduling() {
 
       {/* 每周课程表网格 — 行=时间段（左竖排），列=星期（顶横排）。手机端在容器内横滑，不顶破整页 */}
       {monthMeta.inherited && monthMeta.sourceMonth && (
-        <div className="mb-2 flex items-center gap-2 rounded-md bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">
-          <Info className="h-3.5 w-3.5 shrink-0" />
-          <span>
-            {t("本月沿用")} {monthMeta.sourceMonth.split('-')[0]}{t("年")}{Number(monthMeta.sourceMonth.split('-')[1])}{t("月")}
-            {t("的课表（这月一改动就会自动存成这月自己的，之前的月份不受影响）")}
-          </span>
+        <div className="mb-2 text-[11px] text-gray-500">
+          {t("本月沿用")} {monthMeta.sourceMonth.split('-')[0]}{t("年")}{Number(monthMeta.sourceMonth.split('-')[1])}{t("月")}
+          {t("的课表（这月一改动就会自动存成这月自己的，之前的月份不受影响）")}
         </div>
       )}
       <div className="overflow-x-auto -mx-1 px-1">
@@ -979,7 +942,7 @@ export default function CourseScheduling() {
                     {getTimeOptions().map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
                   <button
-                    className="text-green-600 hover:text-green-700 ml-0.5"
+                    className="text-gray-700 hover:text-gray-900 ml-0.5"
                     onClick={saveEditSlot}
                     title={t("保存")}
                   >
@@ -996,13 +959,12 @@ export default function CourseScheduling() {
               ) : isEditing ? (
                 <div className="group flex items-center gap-1 w-full justify-center">
                   <button
-                    className="flex items-center gap-1 hover:text-indigo-600"
+                    className="flex items-center gap-1 hover:text-gray-900"
                     onClick={() => startEditSlot(slot)}
                     title={t("点击修改时间段")}
                   >
-                    <Clock className="h-3 w-3" />
                     <span>{slot.start}-{slot.end}</span>
-                    <Pencil className="h-2.5 w-2.5 opacity-0 group-hover:opacity-100 text-indigo-400" />
+                    <Pencil className="h-2.5 w-2.5 opacity-0 group-hover:opacity-100 text-gray-400" />
                   </button>
                   <button
                     className="shrink-0 text-gray-300 hover:text-red-600"
@@ -1013,10 +975,7 @@ export default function CourseScheduling() {
                   </button>
                 </div>
               ) : (
-                <span className="flex items-center gap-1 text-gray-600">
-                  <Clock className="h-3 w-3 text-gray-400" />
-                  <span>{slot.start}-{slot.end}</span>
-                </span>
+                <span className="text-gray-600">{slot.start}-{slot.end}</span>
               )}
             </div>
 
@@ -1033,7 +992,7 @@ export default function CourseScheduling() {
                     hasCourse
                       ? 'border-gray-200'
                       : isEditing
-                        ? 'border-dashed border-gray-200 hover:bg-indigo-50 hover:border-indigo-300 transition-all'
+                        ? 'border-dashed border-gray-300 hover:bg-gray-50 hover:border-gray-400 transition-all'
                         : 'border-dashed border-gray-100'
                   }`}
                 >
@@ -1041,12 +1000,11 @@ export default function CourseScheduling() {
                   {entries.map(entry => {
                     const course = courseMap.get(entry.course_id)
                     const subject = course?.subject || entry.course_subject || ''
-                    const colorClass = getSubjectColor(subject)
                     const noTeacher = !entry.teacher_id
                     return (
                       <div
                         key={entry.id}
-                        className={`px-1.5 py-1 rounded-sm border ${colorClass} relative group ${
+                        className={`px-1.5 py-1 rounded-sm border border-gray-200 bg-white relative group ${
                           isEditing ? 'cursor-pointer' : ''
                         } ${noTeacher ? 'ring-1 ring-amber-300' : ''}`}
                         onClick={isEditing ? () => openAssignTeacher(entry) : undefined}
@@ -1091,8 +1049,8 @@ export default function CourseScheduling() {
                     <button
                       className={`flex items-center justify-center ${
                         hasCourse
-                          ? 'mt-auto text-[10px] text-gray-300 hover:text-indigo-500 hover:bg-indigo-50 rounded py-0.5 transition-colors'
-                          : 'flex-1 text-gray-300 hover:text-indigo-500 text-sm'
+                          ? 'mt-auto text-[10px] text-gray-300 hover:text-gray-700 hover:bg-gray-50 rounded py-0.5 transition-colors'
+                          : 'flex-1 text-gray-300 hover:text-gray-700 text-sm'
                       }`}
                       onClick={() => openAssignCourse(day, slot)}
                       title={t("点击放入课程")}
@@ -1127,7 +1085,7 @@ export default function CourseScheduling() {
                 >
                   {getTimeOptions().map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
-                <button className="text-green-600 hover:text-green-700 ml-0.5" onClick={addInlineSlot} title={t("保存时段")}>
+                <button className="text-gray-700 hover:text-gray-900 ml-0.5" onClick={addInlineSlot} title={t("保存时段")}>
                   <Check className="h-3.5 w-3.5" />
                 </button>
                 <button className="text-gray-400 hover:text-gray-600" onClick={() => setInlineAdding(false)} title={t("取消")}>
@@ -1142,7 +1100,7 @@ export default function CourseScheduling() {
         ) : (
           <div className="grid items-stretch" style={{ gridTemplateColumns: `${TIME_COL_W}px repeat(${DAYS.length}, minmax(${DAY_COL_MIN_W}px, 1fr))`, minWidth: GRID_MIN_W }}>
             <button
-              className="bg-gray-50 hover:bg-indigo-50 text-indigo-500 flex items-center justify-center gap-1 py-2 border-r border-gray-100 text-xs font-medium transition-colors"
+              className="bg-gray-50 hover:bg-gray-100 text-gray-500 flex items-center justify-center gap-1 py-2 border-r border-gray-100 text-xs font-medium transition-colors"
               onClick={() => setInlineAdding(true)}
               title={t("添加时间段")}
             >
@@ -1153,116 +1111,6 @@ export default function CourseScheduling() {
         )}
       </div>
       </div>
-
-      {/* 排课列表（底部） */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Clock className="h-4 w-4 text-indigo-500" />
-            {t("所有排课 (")}{filteredEntries.length})
-            {gradeFilter !== 'all' && (
-              <Badge variant="secondary" className="text-xs bg-indigo-50 text-indigo-700">
-                {gradeLabel(gradeFilter)}
-              </Badge>
-            )}
-          </CardTitle>
-          <CardDescription>{t("当前学期课程安排总览")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {filteredEntries.length === 0 ? (
-            <div className="text-center py-8 text-gray-400">
-              <Calendar className="h-10 w-10 mx-auto mb-2 text-gray-300" />
-              <p className="text-sm">{t("暂无排课数据")}</p>
-              <p className="text-xs mt-1">{t("点击时间表格子，选课程放入时间表")}</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {filteredEntries
-                .sort((a, b) => DAYS.indexOf(a.day_of_week) - DAYS.indexOf(b.day_of_week) || a.start_time.localeCompare(b.start_time))
-                .map(entry => {
-                  const subject = getCourseSubject(entry.course_id)
-                  const colorClass = getSubjectColor(subject)
-                  const noTeacher = !entry.teacher_id
-                  return (
-                    <div
-                      key={entry.id}
-                      className={`flex items-center justify-between p-3 rounded-lg border ${colorClass} hover:shadow-sm transition-shadow`}
-                    >
-                      <div className="flex items-center gap-4 min-w-0">
-                        {/* 时间 */}
-                        <div className="text-center shrink-0 w-14">
-                          <div className="text-xs font-bold text-gray-700">{entry.start_time}</div>
-                          <div className="text-[10px] text-gray-400">{entry.end_time}</div>
-                        </div>
-
-                        {/* 分隔 */}
-                        <div className="w-px h-8 bg-gray-200 shrink-0" />
-
-                        {/* 信息 */}
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-sm truncate">
-                              {getCourseTitle(entry.course_id)}
-                            </span>
-                            {subject && (
-                              <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                                {subject}
-                              </Badge>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-3 text-xs text-gray-500 mt-0.5">
-                            <span className="flex items-center gap-1">
-                              <UserCheck className="h-3 w-3" />
-                              {noTeacher
-                                ? <span className="text-amber-600 italic">{t("待排教师")}</span>
-                                : getTeacherName(entry.teacher_id)}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Calendar className="h-3 w-3" />
-                              {DAY_LABELS[entry.day_of_week]}
-                            </span>
-                            {getCourseGrade(entry.course_id) && (
-                              <span className="flex items-center gap-1">
-                                <GraduationCap className="h-3 w-3" />
-                                {getCourseGrade(entry.course_id)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 操作 — 仅编辑态显示 */}
-                      {isEditing && (
-                      <div className="flex items-center gap-1 shrink-0">
-                        {noTeacher && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-xs h-8"
-                            onClick={() => openAssignTeacher(entry)}
-                          >
-                            <UserCheck className="h-3 w-3 mr-1" />
-                            {t("排教师")}
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-red-400 hover:text-red-600 h-8 w-8 p-0"
-                          onClick={() => handleDelete(entry)}
-                          title={t("删除排课")}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                      )}
-                    </div>
-                  )
-                })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
       {/* ================================================================ */}
       {/* 弹窗：给空格子放课程（第一步） */}
@@ -1314,9 +1162,9 @@ export default function CourseScheduling() {
 
             {/* 自动算出的结束时间 */}
             {assignCourseId && (
-              <div className="bg-indigo-50 rounded-lg p-3 flex items-center justify-between text-sm">
+              <div className="rounded-md border border-gray-200 p-3 flex items-center justify-between text-sm">
                 <span className="text-gray-600">{t("结束时间（自动）")}</span>
-                <span className="font-bold text-indigo-700">
+                <span className="font-semibold text-gray-900">
                   {assignEndTime}
                   <span className="text-xs text-gray-500 ml-2">
                     ({courseMap.get(assignCourseId)?.duration || 60}{t("分)")}

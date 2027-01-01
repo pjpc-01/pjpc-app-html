@@ -2,22 +2,14 @@
 
 import React, { useState, useMemo } from "react"
 import { useSearchParams } from "next/navigation"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { 
-  Search,
-  Edit,
-  Eye,
-  Trash2,
-  UserPlus,
-  DollarSign,
-  UserX,
-} from "lucide-react"
+import { RowActions } from "@/components/ui/row-actions"
+import { Search, Edit, Trash2, UserPlus, DollarSign, UserX, RefreshCw } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { useTeachers } from "@/hooks/useTeachers"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
@@ -53,7 +45,7 @@ export default function TeachersTab({ setActiveTab }: TeachersTabProps) {
     let filtered = teachers
 
     if (searchTerm) {
-      filtered = filtered.filter(teacher => 
+      filtered = filtered.filter(teacher =>
         teacher.teacher_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         teacher.teacher_id?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         teacher.nric?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -141,194 +133,169 @@ export default function TeachersTab({ setActiveTab }: TeachersTabProps) {
     }
   }
 
-  return (
-    <div className="space-y-6">
-      {/* 标题和概览 */}
-      <div className="mb-6">
-        <div className="flex justify-between items-center">
-        </div>
-      </div>
+  // 设为离职
+  const handleResignTeacher = async (teacher: any) => {
+    if (!confirm(`确定要将 ${teacher.teacher_name} 设为离职吗？`)) return
+    try {
+      await updateTeacher(teacher.id, { status: 'inactive' })
+      refetchTeachers()
+    } catch (e: any) {
+      alert('操作失败: ' + (e.message || '未知错误'))
+    }
+  }
 
-      {/* 教师列表 */}
+  // 状态：在职普通文字，请假/离职才标色
+  const statusText = (status?: string) =>
+    status === 'active' ? t('teacher.active') : status === 'on_leave' ? t('teacher.leave') : t('teacher.resigned')
+  const statusClass = (status?: string) =>
+    status === 'active' ? 'text-gray-500' : status === 'on_leave' ? 'text-amber-700' : 'text-red-600'
+
+  // 行内操作（表格与手机列表共用）
+  const rowActions = (teacher: any) => [
+    { label: t("编辑"), icon: Edit, onClick: () => setEditingTeacher(teacher) },
+    { label: t('teacher.payroll_management'), icon: DollarSign, onClick: () => setSalaryTeacher(teacher) },
+    { label: t('teacher.resigned'), icon: UserX, onClick: () => handleResignTeacher(teacher), hidden: teacher.status === 'inactive' },
+    { label: t("删除"), icon: Trash2, onClick: () => handleDeleteTeacher(teacher.id), destructive: true },
+  ]
+
+  return (
+    <div className="space-y-4">
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>{t('teacher.teacher_list')}</CardTitle>
-              <CardDescription>{t("查看和管理所有教师信息及教学安排")}</CardDescription>
+        <CardContent className="p-4">
+          {/* 搜索和筛选 */}
+          <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3">
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+              <Input
+                placeholder={t("搜索教师姓名、工号、NRIC、邮箱、部门、职位或电话...")}
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value)
+                  handleFilterChange()
+                }}
+                className="pl-9 h-9"
+              />
             </div>
-            <div className="flex gap-2">
-              <Button onClick={() => setIsAddDialogOpen(true)}>
-                <UserPlus className="h-4 w-4 mr-2" />
+            <div className="flex items-center gap-2">
+              <Select value={selectedDepartment} onValueChange={(value) => {
+                setSelectedDepartment(value)
+                handleFilterChange()
+              }}>
+                <SelectTrigger className="h-9 flex-1 md:w-40 md:flex-none">
+                  <SelectValue placeholder={t("选择部门")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("所有部门")}</SelectItem>
+                  {departmentOptions.map((dept: string) => (
+                    <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={selectedStatus} onValueChange={(value) => {
+                setSelectedStatus(value)
+                handleFilterChange()
+              }}>
+                <SelectTrigger className="h-9 w-28 md:w-32">
+                  <SelectValue placeholder={t("选择状态")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("所有状态")}</SelectItem>
+                  <SelectItem value="active">{t('teacher.active')}</SelectItem>
+                  <SelectItem value="on_leave">{t('teacher.leave')}</SelectItem>
+                  <SelectItem value="inactive">{t('teacher.resigned')}</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 w-9 p-0 shrink-0"
+                onClick={() => refetchTeachers()}
+                title={t("刷新")}
+                aria-label={t("刷新")}
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+              <Button size="sm" className="h-9 shrink-0" onClick={() => setIsAddDialogOpen(true)}>
+                <UserPlus className="h-4 w-4 mr-1.5" />
                 {t("添加教师")}
               </Button>
             </div>
           </div>
-        </CardHeader>
-        <CardContent>
-          {/* 搜索和筛选 */}
-          <div className="flex items-center gap-4 mb-4">
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-                <Input
-                  placeholder={t("搜索教师姓名、工号、NRIC、邮箱、部门、职位或电话...")}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-            <Select value={selectedDepartment} onValueChange={(value) => {
-              setSelectedDepartment(value)
-              handleFilterChange()
-            }}>
-              <SelectTrigger className="w-48">
-                <SelectValue placeholder={t("选择部门")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("所有部门")}</SelectItem>
-                {departmentOptions.map((dept: string) => (
-                  <SelectItem key={dept} value={dept}>{dept}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={selectedStatus} onValueChange={(value) => {
-              setSelectedStatus(value)
-              handleFilterChange()
-            }}>
-              <SelectTrigger className="w-48">
-                <SelectValue placeholder={t("选择状态")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("所有状态")}</SelectItem>
-                <SelectItem value="active">{t('teacher.active')}</SelectItem>
-                <SelectItem value="on_leave">{t('teacher.leave')}</SelectItem>
-                <SelectItem value="inactive">{t('teacher.resigned')}</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button variant="outline" onClick={() => refetchTeachers()}>
-              {t("刷新")}
-            </Button>
-          </div>
 
-          {/* 教师表格 */}
-          <div className="border rounded-lg">
+          {/* 教师表格（桌面） */}
+          <div className="hidden md:block mt-3 border rounded-md overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("教师信息")}</TableHead>
                   <TableHead>{t("部门职位")}</TableHead>
-                  <TableHead>{t('teacher.center')}</TableHead>
+                  <TableHead className="w-24">{t('teacher.center')}</TableHead>
                   <TableHead>{t('teacher.contact_info')}</TableHead>
-                  <TableHead>{t("教龄")}</TableHead>
-                  <TableHead>{t('teacher.status')}</TableHead>
-                  <TableHead>{t('teacher.actions')}</TableHead>
+                  <TableHead className="w-16">{t("教龄")}</TableHead>
+                  <TableHead className="w-20">{t('teacher.status')}</TableHead>
+                  <TableHead className="w-12"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {teachersLoading ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8">
-                      {t("加载中...")}
-                    </TableCell>
-                  </TableRow>
+                  Array.from({ length: 6 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell className="py-2">
+                        <div className="h-4 w-28 rounded bg-gray-100" />
+                        <div className="mt-1.5 h-3 w-16 rounded bg-gray-100" />
+                      </TableCell>
+                      <TableCell className="py-2"><div className="h-4 w-24 rounded bg-gray-100" /></TableCell>
+                      <TableCell className="py-2"><div className="h-4 w-12 rounded bg-gray-100" /></TableCell>
+                      <TableCell className="py-2"><div className="h-3.5 w-32 rounded bg-gray-100" /></TableCell>
+                      <TableCell className="py-2"><div className="h-4 w-8 rounded bg-gray-100" /></TableCell>
+                      <TableCell className="py-2"><div className="h-4 w-10 rounded bg-gray-100" /></TableCell>
+                      <TableCell />
+                    </TableRow>
+                  ))
                 ) : paginatedTeachers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8">
+                    <TableCell colSpan={7} className="text-center py-8 text-sm text-gray-500">
                       {t("暂无教师数据")}
                     </TableCell>
                   </TableRow>
                 ) : (
                   paginatedTeachers.map((teacher) => (
-                    <TableRow key={teacher.id}>
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">{teacher.teacher_name || '未设置'}</div>
-                          <div className="text-sm text-gray-500">{t("工号:")} {teacher.teacher_id || '未设置'}</div>
-                          <div className="text-sm text-gray-500">NRIC: {teacher.nric || '未设置'}</div>
+                    <TableRow
+                      key={teacher.id}
+                      className="cursor-pointer"
+                      onClick={() => setViewingTeacher(teacher)}
+                    >
+                      <TableCell className="py-2">
+                        <div className="font-medium text-sm whitespace-nowrap">{teacher.teacher_name || t('teacher.not_set')}</div>
+                        {teacher.teacher_id && (
+                          <div className="text-xs text-gray-500 font-mono">{teacher.teacher_id}</div>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-2">
+                        <div className="text-sm truncate max-w-[220px]" title={teacher.department || ''}>
+                          {teacher.department || t('teacher.not_set')}
                         </div>
+                        {teacher.position && <div className="text-xs text-gray-500">{teacher.position}</div>}
                       </TableCell>
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">{teacher.department || '未设置'}</div>
-                          <div className="text-sm text-gray-600">{teacher.position || '未设置'}</div>
-                        </div>
+                      <TableCell className="py-2 text-sm text-gray-600 whitespace-nowrap">
+                        {teacher.center || teacher.centerId ? (teacher.center || '已分配') : t('未分配')}
                       </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
-                          {teacher.center || teacher.centerId ? (teacher.center || '已分配') : '未分配'}
-                        </Badge>
+                      <TableCell className="py-2">
+                        <div className="text-sm whitespace-nowrap">{teacher.phone || teacher.email || '—'}</div>
+                        {teacher.phone && teacher.email && (
+                          <div className="text-xs text-gray-500 truncate max-w-[200px]" title={teacher.email}>{teacher.email}</div>
+                        )}
                       </TableCell>
-                      <TableCell>
-                        <div className="space-y-1">
-                          <div className="text-sm">{teacher.email || '未设置'}</div>
-                          <div className="text-sm">{teacher.phone || '未设置'}</div>
-                        </div>
+                      <TableCell className="py-2 text-sm text-gray-600 whitespace-nowrap">
+                        {teacher.experience || 0} {t("年")}
                       </TableCell>
-                      <TableCell>
-                        <div className="text-sm">{teacher.experience || 0} {t("年")}</div>
+                      <TableCell className="py-2">
+                        <span className={`text-sm whitespace-nowrap ${statusClass(teacher.status)}`}>
+                          {statusText(teacher.status)}
+                        </span>
                       </TableCell>
-                      <TableCell>
-                        <Badge variant={
-                          teacher.status === 'active' ? 'default' : 
-                          teacher.status === 'on_leave' ? 'secondary' : 'destructive'
-                        }>
-                          {teacher.status === 'active' ? '在职' : 
-                           teacher.status === 'on_leave' ? '请假' : '离职'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            onClick={() => setViewingTeacher(teacher)}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            onClick={() => setEditingTeacher(teacher)}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            className="text-amber-600 hover:text-amber-700 hover:bg-amber-50"
-                            title={t('teacher.payroll_management')}
-                            onClick={() => setSalaryTeacher(teacher)}
-                          >
-                            <DollarSign className="h-4 w-4" />
-                          </Button>
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
-                            title={t('teacher.resigned')}
-                            onClick={async () => {
-                              if (!confirm(`确定要将 ${teacher.teacher_name} 设为离职吗？`)) return
-                              try {
-                                await updateTeacher(teacher.id, { status: 'inactive' })
-                                refetchTeachers()
-                              } catch (e: any) {
-                                alert('操作失败: ' + (e.message || '未知错误'))
-                              }
-                            }}
-                          >
-                            <UserX className="h-4 w-4" />
-                          </Button>
-                          <Button 
-                            variant="outline" 
-                            size="sm" 
-                            className="text-red-600 hover:text-red-700"
-                            onClick={() => handleDeleteTeacher(teacher.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                      <TableCell className="py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                        <RowActions actions={rowActions(teacher)} />
                       </TableCell>
                     </TableRow>
                   ))
@@ -337,14 +304,51 @@ export default function TeachersTab({ setActiveTab }: TeachersTabProps) {
             </Table>
           </div>
 
-          {/* 分页组件 */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between mt-4">
-              <div className="text-sm text-gray-500">
-                {t("显示第")} {((currentPage - 1) * pageSize) + 1} - {Math.min(currentPage * pageSize, filteredTeachers.length)} 条，
-                共 {filteredTeachers.length} {t("条记录")}
-              </div>
-              <div className="flex items-center gap-2">
+          {/* 教师列表（手机） */}
+          <div className="md:hidden mt-3 border rounded-md divide-y">
+            {teachersLoading ? (
+              Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="px-3 py-2.5">
+                  <div className="h-4 w-32 rounded bg-gray-100" />
+                  <div className="mt-2 h-3 w-44 rounded bg-gray-100" />
+                </div>
+              ))
+            ) : paginatedTeachers.length === 0 ? (
+              <div className="px-3 py-8 text-center text-sm text-gray-500">{t("暂无教师数据")}</div>
+            ) : (
+              paginatedTeachers.map((teacher) => (
+                <div key={teacher.id} className="flex items-start justify-between gap-2 px-3 py-2.5">
+                  <div className="min-w-0 flex-1 cursor-pointer" onClick={() => setViewingTeacher(teacher)}>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-sm truncate">{teacher.teacher_name || t('teacher.not_set')}</span>
+                      <span className={`text-xs shrink-0 ${statusClass(teacher.status)}`}>{statusText(teacher.status)}</span>
+                    </div>
+                    <div className="text-xs text-gray-500 truncate">
+                      {[teacher.department, teacher.position, teacher.center].filter(Boolean).join(' · ') || t('teacher.not_set')}
+                    </div>
+                    {(teacher.phone || teacher.email) && (
+                      <div className="text-xs text-gray-500 truncate">
+                        {[teacher.phone, teacher.email].filter(Boolean).join(' · ')}
+                      </div>
+                    )}
+                  </div>
+                  <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                    <RowActions actions={rowActions(teacher)} />
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* 数量 + 分页 */}
+          <div className="flex items-center justify-between gap-2 mt-3">
+            <div className="text-xs text-gray-500">
+              {filteredTeachers.length === 0
+                ? `${t("共")} 0 ${t("条记录")}`
+                : `${t("显示第")} ${((currentPage - 1) * pageSize) + 1} - ${Math.min(currentPage * pageSize, filteredTeachers.length)} ${t("条记录")} · ${t("共")} ${filteredTeachers.length} ${t("条记录")}`}
+            </div>
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1.5">
                 <Button
                   variant="outline"
                   size="sm"
@@ -365,7 +369,7 @@ export default function TeachersTab({ setActiveTab }: TeachersTabProps) {
                     } else {
                       pageNum = currentPage - 2 + i
                     }
-                    
+
                     return (
                       <Button
                         key={pageNum}
@@ -388,8 +392,8 @@ export default function TeachersTab({ setActiveTab }: TeachersTabProps) {
                   {t("下一页")}
                 </Button>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </CardContent>
       </Card>
 

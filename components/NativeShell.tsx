@@ -51,15 +51,17 @@ export default function NativeShell() {
   const [dismissed, setDismissed] = useState(false)
   const [pct, setPct] = useState<number | null>(null)
   const [updateMsg, setUpdateMsg] = useState("")
+  const [updateErr, setUpdateErr] = useState(false)
 
   // App 内更新：App 里点更新 → 原生下载 + 校验签名 + 弹系统安装；浏览器里就退回去开链接
   const startUpdate = async (url: string) => {
     setUpdateMsg("")
+    setUpdateErr(false)
     setPct(0)
     const res = await installUpdate(url, (p) => setPct(p))
     if (res.ok) {
       setPct(100)
-      setUpdateMsg("下载完了，点系统弹窗里的「安装」就完成")
+      setUpdateMsg("下载完成，正在打开系统安装界面…")
       return
     }
     setPct(null)
@@ -71,6 +73,7 @@ export default function NativeShell() {
       setUpdateMsg("已打开设置，请允许「安装未知应用」，然后回来再点一次更新")
       return
     }
+    setUpdateErr(true)
     setUpdateMsg(res.message || "更新失败，请稍后再试")
   }
 
@@ -209,7 +212,7 @@ export default function NativeShell() {
         >
           {pct !== null && pct < 100 ? `下载中 ${pct}%` : t("立即更新")}
         </button>
-        <div className="text-xs text-gray-500">{updateMsg || t("下载后点安装，装完回到这里就会自动进入")}</div>
+        <div className={`text-xs ${updateErr ? "text-red-600" : "text-gray-500"}`}>{updateMsg || t("下载后点安装，装完回到这里就会自动进入")}</div>
       </div>
     )
   }
@@ -230,8 +233,16 @@ export default function NativeShell() {
           <div className="mt-3 whitespace-pre-line text-sm leading-relaxed text-neutral-600">
             {update.updateNotes}
           </div>
-          {pct !== null && pct < 100 && (
-            <div className="mt-3 text-xs text-neutral-500">{pct}%</div>
+          {pct !== null && (
+            <div className="mt-3">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-100">
+                <div className="h-full bg-neutral-900 transition-[width]" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
+              </div>
+              <div className="mt-1 text-[11px] text-neutral-500">{pct}%</div>
+            </div>
+          )}
+          {updateMsg && (
+            <div className={`mt-2 text-xs ${updateErr ? "text-red-600" : "text-neutral-500"}`}>{updateMsg}</div>
           )}
           <div className="mt-5 flex justify-end gap-2">
             <button

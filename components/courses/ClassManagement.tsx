@@ -1,12 +1,10 @@
 "use client"
 
 import { useState, useEffect } from 'react'
-import { useCourses, useCourseStats } from '@/hooks/useCourses'
-import { GRADE_CANON, GRADE_LABEL, gradeCanon, gradeLabel, gradeColor } from '@/lib/grades'
+import { useCourses } from '@/hooks/useCourses'
+import { GRADE_CANON, GRADE_LABEL, gradeCanon } from '@/lib/grades'
 import { Course, CourseCreateData, SUBJECT_OPTIONS } from '@/lib/pocketbase-courses'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -28,20 +26,13 @@ import {
 } from '@/components/ui/dialog'
 import { useLanguage } from "@/contexts/language-context"
 import {
-  Users,
-  BookOpen,
-  GraduationCap,
-  Loader2,
   AlertCircle,
   RefreshCw,
-  UserCheck,
+  Loader2,
   Search,
   Plus,
   Edit,
   Trash2,
-  Eye,
-  Clock,
-  Filter,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -58,17 +49,6 @@ const EMPTY_FORM: CourseCreateData = {
   duration: 60,
   max_students: 30,
   status: 'active',
-}
-
-// 配色唯一来源：lib/grades（gradeColor）
-function getGradeColor(grade: string): string {
-  return gradeColor(grade)
-}
-
-function getStatusBadge(status?: string) {
-  if (status === 'active') return 'bg-emerald-100 text-emerald-700'
-  if (status === 'inactive') return 'bg-amber-100 text-amber-700'
-  return 'bg-gray-100 text-gray-600'
 }
 
 // ============================================================
@@ -278,9 +258,10 @@ function CourseFormDialog({
 export default function ClassManagement({ showTitle = true }: { showTitle?: boolean }) {
   const { t } = useLanguage()
   const { courses, loading, error, refetch, createCourse, updateCourse, deleteCourse } = useCourses()
-  const { stats } = useCourseStats()
   const [searchTerm, setSearchTerm] = useState('')
   const [gradeFilter, setGradeFilter] = useState('all')
+  const [shown, setShown] = useState(50)
+  useEffect(() => { setShown(50) }, [searchTerm, gradeFilter])
 
   // 对话框状态
   const [addDialogOpen, setAddDialogOpen] = useState(false)
@@ -319,19 +300,14 @@ export default function ClassManagement({ showTitle = true }: { showTitle?: bool
     return true
   })
 
-  // 按年级分组显示
-  const groupedByGrade = filteredCourses.reduce((acc, c) => {
+  // 按年级分组显示（默认 50 条，其余「显示更多」）
+  const visibleCourses = filteredCourses.slice(0, shown)
+  const groupedByGrade = visibleCourses.reduce((acc, c) => {
     const grade = gradeCanon(c.grade_level) || '未分组'
     if (!acc[grade]) acc[grade] = []
     acc[grade].push(c)
     return acc
   }, {} as Record<string, Course[]>)
-
-  // 统计
-  const gradeDistribution = activeCourses.reduce((acc, c) => {
-    acc[gradeCanon(c.grade_level) || ''] = (acc[gradeCanon(c.grade_level) || ''] || 0) + 1
-    return acc
-  }, {} as Record<string, number>)
 
   // CRUD
   const handleCreate = async (data: CourseCreateData) => {
@@ -366,9 +342,12 @@ export default function ClassManagement({ showTitle = true }: { showTitle?: bool
   // 加载状态
   if (loading) {
     return (
-      <div className="text-center py-16">
-        <Loader2 className="h-10 w-10 animate-spin mx-auto text-gray-400" />
-        <p className="text-sm text-gray-500 mt-3">{t("加载课程数据...")}</p>
+      <div className="space-y-2">
+        <div className="h-9 w-full rounded bg-gray-100" />
+        <div className="h-8 w-full rounded bg-gray-100" />
+        <div className="h-8 w-full rounded bg-gray-100" />
+        <div className="h-8 w-full rounded bg-gray-100" />
+        <div className="h-8 w-full rounded bg-gray-100" />
       </div>
     )
   }
@@ -376,71 +355,22 @@ export default function ClassManagement({ showTitle = true }: { showTitle?: bool
   // 错误状态
   if (error) {
     return (
-      <Card className="border-red-200 bg-red-50">
-        <CardContent className="p-6 text-center">
-          <AlertCircle className="h-10 w-10 mx-auto text-red-400 mb-3" />
-          <h3 className="text-lg font-medium text-red-700 mb-1">{t('course.load_failed')}</h3>
-          <p className="text-sm text-red-500 mb-4">{error}</p>
-          <Button variant="outline" onClick={refetch}>
-            <RefreshCw className="h-4 w-4 mr-2" /> {t("重试")}
-          </Button>
-        </CardContent>
-      </Card>
+      <div className="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
+        <div className="mb-1 flex items-center gap-2 text-gray-800">
+          <AlertCircle className="h-4 w-4" />{t('course.load_failed')}
+        </div>
+        <p className="mb-3 text-xs text-gray-400">{error}</p>
+        <Button variant="outline" size="sm" onClick={refetch}>
+          <RefreshCw className="h-4 w-4 mr-1" /> {t("重试")}
+        </Button>
+      </div>
     )
   }
 
   return (
-    <div className="space-y-6">
-      {/* 统计行 */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="bg-indigo-100 p-2 rounded-lg">
-              <BookOpen className="h-5 w-5 text-indigo-600" />
-            </div>
-            <div>
-              <div className="text-2xl font-bold">{stats.totalCourses ?? activeCourses.length}</div>
-              <div className="text-xs text-gray-500">{t("课程总数")}</div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="bg-emerald-100 p-2 rounded-lg">
-              <GraduationCap className="h-5 w-5 text-emerald-600" />
-            </div>
-            <div>
-              <div className="text-2xl font-bold">{Object.keys(gradeDistribution).length}</div>
-              <div className="text-xs text-gray-500">{t("年级覆盖")}</div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="bg-amber-100 p-2 rounded-lg">
-              <UserCheck className="h-5 w-5 text-amber-600" />
-            </div>
-            <div>
-              <div className="text-2xl font-bold">{stats.activeCourses ?? activeCourses.filter(c => c.status === 'active').length}</div>
-              <div className="text-xs text-gray-500">{t("进行中")}</div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="bg-blue-100 p-2 rounded-lg">
-              <Filter className="h-5 w-5 text-blue-600" />
-            </div>
-            <div>
-              <div className="text-2xl font-bold">{Object.keys(stats.subjectDistribution || {}).length || new Set(activeCourses.map(c => c.subject).filter(Boolean)).size}</div>
-              <div className="text-xs text-gray-500">{t("科目种类")}</div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
+    <div className="space-y-3">
       {/* 搜索筛选栏 + 创建按钮 */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4" />
           <Input
@@ -469,84 +399,68 @@ export default function ClassManagement({ showTitle = true }: { showTitle?: bool
 
       {/* 空状态 */}
       {filteredCourses.length === 0 && (
-        <Card>
-          <CardContent className="p-12 text-center">
-            <Users className="h-12 w-12 mx-auto text-gray-300 mb-3" />
-            <h3 className="text-lg font-medium text-gray-600 mb-1">{t("暂无课程数据")}</h3>
-            <p className="text-sm text-gray-400">
-              {searchTerm || gradeFilter !== 'all' ? '没有符合筛选条件的课程' : '点击右上角「创建课程」开始'}
-            </p>
-          </CardContent>
-        </Card>
+        <div className="rounded-lg border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">
+          {searchTerm || gradeFilter !== 'all' ? '没有符合筛选条件的课程' : '暂无课程数据'}
+        </div>
       )}
 
-      {/* 卡片视图 — 按年级分组 */}
+      {/* 课程列表 — 按年级分组，一行一门 */}
       {filteredCourses.length > 0 && (
-        <div className="space-y-6">
+        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
           {Object.entries(groupedByGrade).map(([grade, gradeCourses]) => (
             <div key={grade}>
-              <div className="flex items-center gap-2 mb-3">
-                <Badge className={getGradeColor(grade) + ' text-sm px-3 py-1'}>
-                  {GRADE_LABEL[grade] || grade}
-                </Badge>
-                <span className="text-xs text-gray-400">{gradeCourses.length} {t("个班级")}</span>
+              <div className="bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-600">
+                {GRADE_LABEL[grade] || grade}
+                <span className="ml-2 text-gray-400">{gradeCourses.length} {t("个班级")}</span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="divide-y divide-gray-100">
                 {gradeCourses.map((course) => {
                   const teacherName = teacherNameFor(course)
                   return (
-                    <Card key={course.id} className="hover:shadow-md transition-shadow">
-                      <CardHeader className="pb-2">
-                        <div className="flex justify-between items-start gap-2">
-                          <CardTitle className="text-base flex items-center gap-2">
-                            <BookOpen className="h-4 w-4 text-indigo-500 shrink-0" />
-                            {course.title}
-                          </CardTitle>
-                          <Badge variant="secondary" className={getStatusBadge(course.status)}>
-                            {course.status === 'active' ? '进行中' : course.status === 'inactive' ? '已暂停' : '已归档'}
-                          </Badge>
-                        </div>
-                        <CardDescription>{t(course.subject)}</CardDescription>
-                      </CardHeader>
-                      <CardContent className="pb-2 space-y-1 text-xs text-gray-500">
-                        <div className="flex items-center gap-2">
-                          <GraduationCap className="h-3.5 w-3.5 shrink-0" />
-                          {gradeLabel(course.grade_level) || '未设置年级'}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Clock className="h-3.5 w-3.5 shrink-0" />
-                          {course.duration ? `${course.duration}分/节` : '时长未设'}
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="flex items-center gap-1">
-                            <UserCheck className="h-3.5 w-3.5 shrink-0" />
-                            {teacherName || '未分配教师'}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Users className="h-3.5 w-3.5 shrink-0" />
-                            {course.max_students || '?'}{t("人")}
-                          </span>
-                        </div>
-                      </CardContent>
-                      <CardFooter className="pt-2">
-                        <RowActions
-                          primary={{
-                            label: t("编辑"), icon: Edit,
-                            onClick: () => { setEditingCourse(course); setAddDialogOpen(true) },
-                          }}
-                          actions={[{
-                            label: t("删除"), icon: Trash2, destructive: true,
-                            onClick: () => setDeleteTarget(course),
-                          }]}
-                        />
-                      </CardFooter>
-                    </Card>
+                    <div key={course.id} className="flex items-center gap-2 px-3 py-2">
+                      <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                        <span className="truncate text-sm font-medium text-gray-900" title={course.title}>
+                          {course.title}
+                        </span>
+                        <span className="shrink-0 text-xs text-gray-500">{t(course.subject)}</span>
+                      </div>
+                      <span className="hidden w-28 shrink-0 truncate text-xs text-gray-500 md:inline">
+                        {teacherName || '未分配教师'}
+                      </span>
+                      <span className="hidden w-14 shrink-0 text-xs text-gray-500 tabular-nums lg:inline">
+                        {course.duration ? `${course.duration}分/节` : ''}
+                      </span>
+                      {course.status && course.status !== 'active' && (
+                        <span className="shrink-0 text-xs text-amber-600">
+                          {course.status === 'inactive' ? '已暂停' : '已归档'}
+                        </span>
+                      )}
+                      <RowActions
+                        primary={{
+                          label: t("编辑"), icon: Edit,
+                          onClick: () => { setEditingCourse(course); setAddDialogOpen(true) },
+                        }}
+                        actions={[{
+                          label: t("删除"), icon: Trash2, destructive: true,
+                          onClick: () => setDeleteTarget(course),
+                        }]}
+                      />
+                    </div>
                   )
                 })}
               </div>
             </div>
           ))}
         </div>
+      )}
+
+      {filteredCourses.length > shown && (
+        <button
+          onClick={() => setShown((s) => s + 50)}
+          className="w-full rounded-md border border-gray-200 py-1.5 text-xs text-gray-600 hover:bg-gray-50"
+        >
+          {t("显示更多")} ({shown} / {filteredCourses.length})
+        </button>
       )}
 
       {/* 创建/编辑对话框 */}

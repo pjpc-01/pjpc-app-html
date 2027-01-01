@@ -59,7 +59,7 @@ export default function TimetablePreview({
   if (!open || !mounted) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[999] overflow-auto overscroll-contain bg-gradient-to-br from-slate-50 via-white to-indigo-50 print:static print:bg-white">
+    <div className="fixed inset-0 z-[999] overflow-auto overscroll-contain bg-gray-50 print:static print:bg-white">
       <style>{`
         :root { --tt-time-col: 44px; }
         @media (min-width: 768px) { :root { --tt-time-col: 110px; } }

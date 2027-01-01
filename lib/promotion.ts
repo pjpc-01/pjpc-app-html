@@ -108,6 +108,13 @@ export function computePromotions(
       continue
     }
 
+    // 3.5) 已经按 2027 年龄在正确年级（例如提前把「明年新生」转成 Standard 1）→ 不再重复升一格
+    const expected = base.dob ? gradeFromDob(base.dob, year) : ''
+    if (expected && expected === from) {
+      rows.push({ ...base, to: from, action: 'skip', reason: `按生日 ${year} 年已在 ${expected}，不再升级` })
+      continue
+    }
+
     // 4) 小学 → 下一年级
     if (NEXT_STD[from]) {
       rows.push({ ...base, to: NEXT_STD[from], action: 'promote', reason: '小学升一级' })

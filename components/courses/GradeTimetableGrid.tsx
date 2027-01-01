@@ -13,9 +13,9 @@
  */
 import { useState, useEffect, useCallback, useRef, useLayoutEffect } from "react"
 import type { CSSProperties } from "react"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Loader2, AlertCircle, RefreshCw, Printer } from "lucide-react"
+import { AlertCircle, RefreshCw, Printer } from "lucide-react"
 import { gradeCanon, gradeLabel, gradeRank } from "@/lib/grades"
 import { useLanguage } from "@/contexts/language-context"
 
@@ -142,16 +142,21 @@ export default function GradeTimetableGrid({ bare = false, group: groupProp }: {
   }
 
   if (loading) {
-    return <div className="flex h-40 items-center justify-center text-gray-500">
-      <Loader2 className="mr-2 h-4 w-4 animate-spin" />{t("加载中...")}
-    </div>
+    return (
+      <div className="space-y-2 rounded-lg border border-gray-200 bg-white p-3">
+        <div className="h-4 w-40 rounded bg-gray-100" />
+        <div className="h-56 w-full rounded bg-gray-100" />
+      </div>
+    )
   }
 
   if (error) {
-    return <Card className="border-red-200 bg-red-50"><CardContent className="flex items-center gap-3 p-4 text-red-700">
-      <AlertCircle className="h-5 w-5" />{error}
-      <Button variant="outline" size="sm" className="ml-auto" onClick={load}><RefreshCw className="mr-1 h-4 w-4" />{t("重试")}</Button>
-    </CardContent></Card>
+    return (
+      <div className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
+        <AlertCircle className="h-4 w-4" />{error}
+        <Button variant="outline" size="sm" className="ml-auto" onClick={load}><RefreshCw className="mr-1 h-4 w-4" />{t("重试")}</Button>
+      </div>
+    )
   }
 
   // 按年级分组，并按上课时间把年级分到 早上 / 下午 两栏
@@ -166,7 +171,7 @@ export default function GradeTimetableGrid({ bare = false, group: groupProp }: {
     .sort((a, b) => gradeRank(a) - gradeRank(b))
   if (!grades.length) {
     if (bare) return <div className="flex h-full items-center justify-center text-sm text-gray-400">{t("还没有排课")}</div>
-    return <Card><CardContent className="p-6 text-center text-gray-500">{t("还没有排课")}</CardContent></Card>
+    return <div className="rounded-lg border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">{t("还没有排课")}</div>
   }
 
   const startOf = (g: string) => {
@@ -176,9 +181,7 @@ export default function GradeTimetableGrid({ bare = false, group: groupProp }: {
   const morning = grades.filter(g => startOf(g) < "12:00")
   const afternoon = grades.filter(g => startOf(g) >= "12:00")
 
-  // 海报上的「From」：所选月份的 1 号
   const [myYear, myMonth] = month.split("-").map(Number)
-  const startFrom = `1/${myMonth}/${myYear}`
 
   const cell = (g: string, day: string) => (byGrade.get(g) || []).find(s => s.day === day)
 
@@ -291,12 +294,8 @@ export default function GradeTimetableGrid({ bare = false, group: groupProp }: {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <CardTitle className="text-base">{t("各年级课表")}</CardTitle>
-            <CardDescription>{t("跟纸质海报一样的版式：左早上、右下午，一个年级一张表")}</CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex gap-1 rounded-lg border border-gray-200 bg-white p-1">
               {([["primary", "小学"], ["secondary", "中学"], ["all", "全部"]] as const).map(([k, label]) => (
                 <button
@@ -313,9 +312,6 @@ export default function GradeTimetableGrid({ bare = false, group: groupProp }: {
               </span>
               <button onClick={() => shiftMonth(1)} className="rounded px-1.5 text-gray-500 hover:bg-gray-50" title={t("下个月")}>›</button>
             </div>
-            <span className="hidden text-[11px] text-gray-500 sm:inline">
-              {t("开始日期")}: <b>{startFrom}</b>
-            </span>
             <Button variant="outline" size="sm" onClick={() => window.print()}>
               <Printer className="mr-1 h-4 w-4" />{t("打印")}
             </Button>
@@ -324,7 +320,7 @@ export default function GradeTimetableGrid({ bare = false, group: groupProp }: {
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {meta.inherited && meta.sourceMonth && (
-          <div className="mb-2 rounded-md bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">
+          <div className="mb-2 text-[11px] text-gray-500">
             {t("本月沿用")} {meta.sourceMonth.split("-")[0]}{t("年")}{Number(meta.sourceMonth.split("-")[1])}{t("月")}{t("的课表")}
           </div>
         )}

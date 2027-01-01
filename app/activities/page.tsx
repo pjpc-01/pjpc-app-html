@@ -1,18 +1,16 @@
 "use client"
 
 import React, { useState, useEffect, useCallback, useMemo } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import PageLayout from "@/components/layouts/PageLayout"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Calendar, ChevronLeft, ChevronRight, Plus, Trash2, X, Users, Check, Pencil, Images, Upload } from "lucide-react"
+import { ChevronLeft, ChevronRight, Plus, Trash2, X, Users, Check, Images, Upload } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import MonthGrid from "@/components/calendar/MonthGrid"
 import { monthCells } from "@/lib/calendar-grid"
-import PageHelpButton from "@/components/help/PageHelpButton"
 import { modeLabel, optionsFor, DAY_MODES } from "@/lib/activity-days"
 
 /** 报名档位压成一行：全天参加活动 8 · 半天含午餐 1 · 缺席 1（档位定义在 lib/activity-days） */
@@ -103,6 +101,7 @@ export default function ActivitiesPage() {
   // 本月的公假 / 学期假 / 停课：活动不能排在公假和停课那天（2026-12-07 加）
   const [holidays, setHolidays] = useState<{ date: string; name: string; type: string }[]>([])
   const [error, setError] = useState("")
+  const [loading, setLoading] = useState(true)
   const [centerFilter, setCenterFilter] = useState("all")
   const [dialogOpen, setDialogOpen] = useState(false)
   // null = 新增；有值 = 正在编辑这条（2026-12-07 加编辑）
@@ -153,6 +152,7 @@ export default function ActivitiesPage() {
     const monthStart = fmtDate(year, month, 1)
     const monthEnd = fmtDate(year, month, new Date(year, month, 0).getDate())
     const filter = `date >= "${monthStart}" && date <= "${monthEnd}"`
+    setLoading(true)
     try {
       const res = await fetch(`${PROXY}?filter=${encodeURIComponent(filter)}&sort=date&perPage=200`)
       const data = await res.json()
@@ -187,6 +187,8 @@ export default function ActivitiesPage() {
       setError("")
     } catch (e) {
       setError(t("加载活动失败"))
+    } finally {
+      setLoading(false)
     }
   }, [year, month])
 
@@ -303,6 +305,9 @@ export default function ActivitiesPage() {
     for (const a of activities) if (a.date === selectedDate && a.time) s.add(a.time)
     return s
   }, [activities, selectedDate])
+
+  const centerLabel = (c: string) =>
+    c === "all" ? t("全中心") : c === "PU1" ? t("中学PU1") : t("小学BATU14")
 
   const openCreate = () => {
     setEditing(null)
@@ -555,43 +560,49 @@ export default function ActivitiesPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-gray-900">{t("活动管理")}</h1>
-            <PageHelpButton title={t("活动管理")} description={t("按日历管理中心活动")} />
+    <PageLayout
+      title={t("活动管理")}
+      description={t("按日历管理中心活动")}
+      backUrl="/"
+      userRole="admin"
+    >
+      <div className="space-y-3">
+        {/* 一行：月份切换 + 本月数量 + 中心筛选 + 添加活动 */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={prevMonth} aria-label={t("上个月")}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="min-w-[104px] text-center text-sm font-medium tabular-nums">
+              {year}{t("年")}{MONTH_NAMES[month - 1]}
+            </span>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={nextMonth} aria-label={t("下个月")}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
           </div>
-          <p className="text-gray-500 mt-1">{t("按日历管理中心活动")}</p>
+          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={goToday}>{t("今天")}</Button>
+          <span className="text-xs text-gray-500 tabular-nums">
+            {t("本月")} {visibleActivities.length}{t("个")}
+          </span>
+          <div className="ml-auto flex items-center gap-2">
+            <select
+              value={centerFilter}
+              onChange={e => setCenterFilter(e.target.value)}
+              className="h-9 rounded-md border bg-white px-3 text-sm"
+            >
+              <option value="all">{t("全部中心")}</option>
+              <option value="PU1">{t("中学（PU1）")}</option>
+              <option value="BATU14">{t("小学（BATU14）")}</option>
+            </select>
+            <Button size="sm" className="h-9 gap-1" onClick={openCreate}>
+              <Plus className="h-3.5 w-3.5" />{t("添加活动")}
+            </Button>
+          </div>
         </div>
-        <select
-          value={centerFilter}
-          onChange={e => setCenterFilter(e.target.value)}
-          className="h-9 px-3 text-sm rounded-md border bg-white"
-        >
-          <option value="all">{t("全部中心")}</option>
-          <option value="PU1">{t("中学（PU1）")}</option>
-          <option value="BATU14">{t("小学（BATU14）")}</option>
-        </select>
-      </div>
 
-      {error && <p className="text-red-500 text-sm">{error}</p>}
+        {error && <p className="text-sm text-red-500">{error}</p>}
 
-      <Card className="overflow-hidden">
-        <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-primary" />
-              <CardTitle>{year}{t("年")}{MONTH_NAMES[month - 1]}</CardTitle>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button variant="outline" size="sm" onClick={goToday} className="text-xs h-8">{t("今天")}</Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={prevMonth}><ChevronLeft className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={nextMonth}><ChevronRight className="h-4 w-4" /></Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
+        <div className="rounded-lg border bg-white">
           <div className="flex flex-col lg:flex-row">
             <div className="flex-1 p-2 sm:p-3">
               <MonthGrid
@@ -600,40 +611,32 @@ export default function ActivitiesPage() {
                 selected={selectedDate}
                 onPick={(key) => setSelectedDate(key === selectedDate ? null : key)}
                 cellClassName="min-h-[60px] sm:min-h-[80px] bg-white"
-                dayClassName={(key) => {
-                  const h = holidayMap[key]
-                  return h && h.type !== "school" ? "bg-rose-50/70" : ""
-                }}
-                dayNumberClassName={(key) => {
-                  const h = holidayMap[key]
-                  return h && h.type !== "school" ? "text-rose-600" : ""
-                }}
                 renderDay={(dateStr) => {
                   const dayActs = activityMap[dateStr] || []
                   const hol = holidayMap[dateStr]
                   const holStop = !!hol && hol.type !== "school"
+                  const leaveN = leaveMap[dateStr]?.length || 0
                   return (
                     <div className="mt-0.5 space-y-0.5">
                       {hol && (
-                        <div className={`truncate text-[9px] leading-tight ${holStop ? "text-rose-600 font-medium" : "text-amber-600"}`} title={hol.name}>
+                        <div className="truncate text-[9px] leading-tight text-gray-500" title={hol.name}>
                           {holStop ? (hol.type === "closure" ? t("停课") : t("公假")) : t("学期假")} · {hol.name}
                         </div>
                       )}
                       {dayActs.slice(0, 3).map(a => (
-                        <div key={a.id} className="flex items-center gap-1" title={`${timeRange(a)} ${a.title}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${a.center === 'all' ? 'bg-amber-400' : 'bg-violet-400'}`} />
-                          <span className="text-[10px] text-gray-600 truncate leading-tight">
-                            {(a.start_time || a.time) && <span className="text-primary font-semibold">{a.start_time || a.time} </span>}
-                            {(a.title || t("活动")).length > 7 ? (a.title || t("活动")).slice(0, 7) + "…" : (a.title || t("活动"))}
-                          </span>
+                        <div
+                          key={a.id}
+                          className="truncate text-[10px] leading-tight text-gray-600"
+                          title={`${timeRange(a)} ${a.title}`}
+                        >
+                          {(a.start_time || a.time) && (
+                            <span className="font-medium tabular-nums text-gray-900">{a.start_time || a.time} </span>
+                          )}
+                          {a.title || t("活动")}
                         </div>
                       ))}
-                      {dayActs.length > 3 && <span className="text-[10px] text-gray-400">+{dayActs.length - 3} {t("活动")}</span>}
-                      {(leaveMap[dateStr]?.length || 0) > 0 && (
-                        <span className="inline-block text-[9px] px-1 rounded bg-indigo-100 text-indigo-600 font-medium leading-4">
-                          {t("师假")} {leaveMap[dateStr].length}
-                        </span>
-                      )}
+                      {dayActs.length > 3 && <span className="text-[10px] text-gray-400">+{dayActs.length - 3}</span>}
+                      {leaveN > 0 && <span className="block text-[9px] leading-4 text-gray-400">{t("师假")} {leaveN}</span>}
                     </div>
                   )
                 }}
@@ -641,109 +644,119 @@ export default function ActivitiesPage() {
             </div>
 
             {selectedDate && (
-              <div className="lg:w-80 border-t lg:border-t-0 lg:border-l border-gray-200 p-3 sm:p-4 bg-gray-50/50">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-semibold text-sm">
+              <div className="border-t border-gray-200 p-3 lg:w-[360px] lg:border-l lg:border-t-0">
+                <div className="mb-2 flex items-center justify-between">
+                  <div className="text-sm font-medium tabular-nums">
                     {selectedDate}
-                    <span className="ml-2 text-xs text-gray-400 font-normal">
+                    <span className="ml-2 text-xs font-normal text-gray-400">
                       {new Date(selectedDate).toLocaleDateString("zh-CN", { weekday: "long" })}
                     </span>
-                  </h4>
-                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setSelectedDate(null)}><X className="h-3.5 w-3.5" /></Button>
-                </div>
-                <Button size="sm" onClick={openCreate} className="w-full mb-3 h-8 text-xs gap-1">
-                  <Plus className="h-3 w-3" />{t("添加活动")}
-                </Button>
-                <div className="mb-3 text-[11px] text-gray-500">
-                  {t("当天活动")} · {selectedActivities.length} {t("个")}
-                  {selectedActivities.length > 0 && (
-                    <span className="ml-1 text-gray-400">
-                      {t("（")}{selectedActivities.map(a => timeRange(a) || t("全天")).join("、")}{t("）")}
-                    </span>
-                  )}
-                </div>
-                {selectedActivities.length === 0 ? (
-                  <div className="text-center py-8 text-gray-400">
-                    <Calendar className="h-6 w-6 mx-auto mb-1 opacity-30" />
-                    <p className="text-xs">{t("当日无活动")}</p>
                   </div>
+                  <button
+                    onClick={() => setSelectedDate(null)}
+                    className="text-gray-400 hover:text-gray-700"
+                    aria-label={t("关闭")}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {loading && selectedActivities.length === 0 ? (
+                  <div className="space-y-2">
+                    {[0, 1, 2].map(i => (
+                      <div key={i} className="animate-pulse rounded-md border px-2.5 py-2">
+                        <div className="h-3.5 w-2/3 rounded bg-gray-100" />
+                        <div className="mt-1.5 h-3 w-1/2 rounded bg-gray-100" />
+                      </div>
+                    ))}
+                  </div>
+                ) : selectedActivities.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-gray-400">{t("当日无活动")}</p>
                 ) : (
-                  <div className="space-y-2 max-h-[400px] overflow-y-auto">
-                    {selectedActivities.map(a => (
-                      <div key={a.id} className="p-2 rounded-lg border bg-white">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 flex gap-2">
+                  <div className="max-h-[420px] space-y-2 overflow-y-auto">
+                    {selectedActivities.map(a => {
+                      const rt = timeRange(a)
+                      const dl = String(a.reg_deadline || "").slice(0, 10)
+                      const todayD = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+                      const noDeadline = a.reg_enabled !== false && !/^\d{4}-\d{2}-\d{2}$/.test(dl)
+                      const expired = a.reg_enabled !== false && !noDeadline && todayD > dl
+                      return (
+                        <div
+                          key={a.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => openEdit(a)}
+                          onKeyDown={(e) => { if (e.key === "Enter") openEdit(a) }}
+                          className="cursor-pointer rounded-md border bg-white px-2.5 py-2 hover:border-gray-300"
+                        >
+                          <div className="flex items-start gap-2">
                             {a.image && (
                               <img
                                 src={`/api/pocketbase-proxy/api/files/activities/${a.id}/${encodeURIComponent(a.image)}`}
                                 alt=""
-                                className="h-12 w-12 shrink-0 rounded border object-cover"
+                                className="h-10 w-10 shrink-0 rounded border object-cover"
                               />
                             )}
-                            <div className="min-w-0">
-                            <div className="text-sm font-medium">
-                              {timeRange(a) && <span className="text-primary font-mono text-xs mr-1.5">{timeRange(a)}</span>}
-                              {a.title}
-                            </div>
-                            <div className="flex items-center gap-1 mt-1 flex-wrap">
-                              <Badge variant="secondary" className="text-[9px]">{a.category}</Badge>
-                              <Badge variant="outline" className={`text-[9px] ${a.center === 'all' ? "text-amber-600" : "text-blue-600"}`}>
-                                {a.center === 'all' ? t("全中心") : (a.center === 'PU1' ? t("中学PU1") : t("小学BATU14"))}
-                              </Badge>
-                              {a.description && <span className="text-[10px] text-gray-400 w-full">{a.description}</span>}
-                              {/* 报名截止：没填就红字提醒，填了过期的标「已截止」——不然家长那边一直能报 */}
-                              {a.reg_enabled !== false && (() => {
-                                const dl = String(a.reg_deadline || '').slice(0, 10)
-                                const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
-                                if (!/^\d{4}-\d{2}-\d{2}$/.test(dl)) {
-                                  return <span className="w-full text-[10px] text-amber-600">{t("未设报名截止（不会自动关）")}</span>
-                                }
-                                return (
-                                  <span className={"w-full text-[10px] " + (today > dl ? "text-rose-600" : "text-gray-400")}>
-                                    {today > dl ? t("报名已截止") : t("报名截止")} {dl.slice(5).replace("-", "/")}
-                                  </span>
-                                )
-                              })()}
-                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-sm font-medium">
+                                {rt && <span className="mr-1.5 font-mono text-xs font-normal tabular-nums text-gray-500">{rt}</span>}
+                                {a.title || t("活动")}
+                              </div>
+                              <div className="mt-0.5 truncate text-[11px] text-gray-500">
+                                {[a.category, centerLabel(a.center), a.description].filter(Boolean).join(" · ")}
+                              </div>
+                              {a.reg_enabled !== false && (
+                                <div className="mt-0.5 text-[11px]">
+                                  {noDeadline ? (
+                                    <span className="text-amber-600">{t("未设报名截止（不会自动关）")}</span>
+                                  ) : (
+                                    <span className="text-gray-400">
+                                      {expired ? t("报名已截止") : t("报名截止")} {dl.slice(5).replace("-", "/")}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           </div>
-                          <div className="flex items-center gap-1 flex-shrink-0">
+                          <div className="mt-1.5 flex items-center gap-3 text-[11px]">
                             <button
-                              onClick={() => openAlbum(a)}
-                              className="inline-flex items-center gap-0.5 rounded-md border border-gray-200 px-1.5 py-0.5 text-[10px] text-gray-600 hover:border-primary hover:text-primary"
+                              onClick={(e) => { e.stopPropagation(); openAlbum(a) }}
+                              className="inline-flex items-center gap-1 text-gray-500 hover:text-gray-900"
                             >
-                              <Images className="h-3 w-3" />
-                              {t("相册")}{a.photos?.length ? ` ${a.photos.length}` : ""}
+                              <Images className="h-3 w-3" />{t("相册")}{a.photos?.length ? ` ${a.photos.length}` : ""}
                             </button>
                             <button
-                              onClick={() => openRegs(a)}
-                              className="inline-flex items-center gap-0.5 rounded-md border border-gray-200 px-1.5 py-0.5 text-[10px] text-gray-600 hover:border-primary hover:text-primary"
+                              onClick={(e) => { e.stopPropagation(); openRegs(a) }}
+                              className="inline-flex items-center gap-1 text-gray-500 hover:text-gray-900"
                             >
-                              <Users className="h-3 w-3" />
-                              {t("报名名单")}{regCounts[a.id] ? ` ${regCounts[a.id]}` : ""}
+                              <Users className="h-3 w-3" />{t("报名名单")}{regCounts[a.id] ? ` ${regCounts[a.id]}` : ""}
                             </button>
-                            <button onClick={() => openEdit(a)} className="text-gray-300 hover:text-primary" aria-label={t("编辑")}>
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button onClick={() => deleteActivity(a.id)} className="text-gray-300 hover:text-red-400" aria-label={t("删除")}>
-                              <Trash2 className="h-3.5 w-3.5" />
+                            <button
+                              onClick={(e) => { e.stopPropagation(); deleteActivity(a.id) }}
+                              className="ml-auto text-gray-400 hover:text-red-600"
+                              aria-label={t("删除")}
+                            >
+                              <Trash2 className="h-3 w-3" />
                             </button>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
+
                 {selectedLeaves.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-gray-200">
-                    <div className="text-[11px] font-medium text-gray-500 mb-1.5">{t("老师请假")}</div>
+                  <div className="mt-3 border-t border-gray-200 pt-2">
+                    <div className="mb-1 text-[11px] text-gray-500">
+                      {t("老师请假")} {selectedLeaves.length}
+                    </div>
                     <div className="space-y-1">
                       {selectedLeaves.map(l => (
-                        <div key={l.id} className="flex items-center justify-between gap-2 bg-white rounded-md border px-2 py-1">
-                          <span className="text-xs truncate">{l.teacher || t("老师")}</span>
-                          <span className="flex items-center gap-1 flex-shrink-0">
-                            <Badge variant="secondary" className="text-[9px]">{l.type}</Badge>
-                            <span className={`text-[9px] font-medium ${l.status === "approved" ? "text-emerald-600" : "text-amber-600"}`}>
+                        <div key={l.id} className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate">{l.teacher || t("老师")}</span>
+                          <span className="shrink-0 text-[11px] text-gray-500">
+                            {l.type}{" "}
+                            <span className={l.status === "approved" ? "text-gray-400" : "text-amber-600"}>
                               {l.status === "approved" ? t("已批") : t("待批")}
                             </span>
                           </span>
@@ -755,16 +768,13 @@ export default function ActivitiesPage() {
               </div>
             )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-md" key={editing?.id || "new"} >
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto" key={editing?.id || "new"}>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              {editing ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-              {editing ? t("编辑活动") : t("添加活动")}
-            </DialogTitle>
+            <DialogTitle>{editing ? t("编辑活动") : t("添加活动")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div>
@@ -904,14 +914,13 @@ export default function ActivitiesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 活动相册：老师一次传一批，家长在家长端看同一批（不用逐个学生传每日日志） */}
+      {/* 活动相册：老师一次传一批，家长在家长端看同一批 */}
       <Dialog open={albumOpen} onOpenChange={setAlbumOpen}>
         <DialogContent className="max-w-2xl" key={albumAct?.id || "album"}>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Images className="h-4 w-4" />
+            <DialogTitle>
               {t("活动相册")}
-              {albumAct && <span className="text-sm font-normal text-gray-500">· {albumAct.title}</span>}
+              {albumAct && <span className="ml-1 text-sm font-normal text-gray-500">· {albumAct.title}</span>}
             </DialogTitle>
           </DialogHeader>
 
@@ -971,17 +980,23 @@ export default function ActivitiesPage() {
 
       {/* 活动报名名单：家长在家长端报名，这里确认（＝出回执）或代取消 */}
       <Dialog open={regOpen} onOpenChange={setRegOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
+            <DialogTitle>
               {t("报名名单")}
-              {regAct && <span className="text-sm font-normal text-gray-500">· {regAct.title}</span>}
+              {regAct && <span className="ml-1 text-sm font-normal text-gray-500">· {regAct.title}</span>}
             </DialogTitle>
           </DialogHeader>
 
           {regBusy ? (
-            <div className="py-8 text-center text-xs text-gray-400">{t("加载中")}</div>
+            <div className="space-y-2 py-1">
+              {[0, 1, 2].map(i => (
+                <div key={i} className="animate-pulse rounded-md border px-2.5 py-2">
+                  <div className="h-3.5 w-1/3 rounded bg-gray-100" />
+                  <div className="mt-1.5 h-3 w-1/2 rounded bg-gray-100" />
+                </div>
+              ))}
+            </div>
           ) : regRows.length === 0 ? (
             <div className="py-8 text-center text-xs text-gray-400">{t("还没有家长报名")}</div>
           ) : (
@@ -1004,7 +1019,7 @@ export default function ActivitiesPage() {
                   <div className="flex flex-shrink-0 items-center gap-1.5">
                     <span
                       className={`text-[10px] font-medium ${
-                        r.status === "confirmed" ? "text-emerald-600" : r.status === "cancelled" ? "text-gray-400" : "text-amber-600"
+                        r.status === "confirmed" ? "text-gray-400" : r.status === "cancelled" ? "text-gray-400" : "text-amber-600"
                       }`}
                     >
                       {r.status === "confirmed" ? t("已确认") : r.status === "cancelled" ? t("已取消") : t("待确认")}
@@ -1030,6 +1045,6 @@ export default function ActivitiesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageLayout>
   )
 }

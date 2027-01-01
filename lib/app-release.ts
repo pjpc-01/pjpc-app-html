@@ -6,8 +6,8 @@
  * 不会出现「接口说 0.2.4、安装页还挂着 0.2.3」这种事。
  */
 
-export const LATEST_VERSION_CODE = 9
-export const LATEST_VERSION_NAME = '0.2.7'
+export const LATEST_VERSION_CODE = 10
+export const LATEST_VERSION_NAME = '0.2.8'
 
 /**
  * 低于这个 versionCode 就强制更新（整屏拦住）。
@@ -23,7 +23,7 @@ export const RELEASE_URL = `${REPO_RELEASES}/latest`
 
 /** 当前版本的更新说明（App 更新弹窗显示；出新版时一起改这里） */
 export const RELEASE_NOTES = [
-  '桌面图标未读数字（支持数字角标的 launcher 会显示）',
-  '网页 / iOS 主屏幕 PWA 支持 Web Push 通知与图标未读数字',
+  '修复 App 内更新：下载到 100% 后没有弹出系统安装界面',
+  '更新弹窗现在显示下载进度和失败原因',
   '其他修正',
 ].join('\n')
