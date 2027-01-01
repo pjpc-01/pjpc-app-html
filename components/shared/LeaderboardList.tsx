@@ -1,10 +1,9 @@
 // ═══ Shared Leaderboard ════════════════════════════════════════════
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Trophy, Star, Building, RefreshCw, Maximize2, Loader2 } from "lucide-react"
+import { RefreshCw, Maximize2 } from "lucide-react"
 import { gradeLabel } from "@/lib/grades"
 import { useLanguage } from "@/contexts/language-context";
 import { withThumb } from "@/lib/utils"
@@ -43,6 +42,8 @@ export interface LeaderboardPageProps {
   fullscreenDisabled?: boolean
 }
 
+export type LeaderboardVariant = "dark" | "light" | "plain"
+
 // ─── Component ────────────────────────────────────────────────────
 
 export function LeaderboardList({
@@ -53,7 +54,7 @@ export function LeaderboardList({
   startRank = 1,
 }: {
   students: LeaderboardStudent[]
-  variant?: "dark" | "light"
+  variant?: LeaderboardVariant
   multiColumn?: boolean
   onStudentClick?: (s: LeaderboardStudent) => void
   startRank?: number
@@ -67,37 +68,97 @@ export function LeaderboardList({
     )
   }
 
-  const count = students.length
-
-  const badgeStyle = (r: number): React.CSSProperties => {
-    if (r === 1) return { backgroundColor: variant === "dark" ? "#EAB308" : "#FACC15", color: "white" }
-    if (r === 2) return { backgroundColor: variant === "dark" ? "#9CA3AF" : "#D1D5DB", color: "white" }
-    if (r === 3) return { backgroundColor: variant === "dark" ? "#8B5E3C" : "#CD7F32", color: "white" }
-    return {
-      backgroundColor: variant === "dark" ? "rgba(255,255,255,0.1)" : "#F3F4F6",
-      color: variant === "dark" ? "rgba(255,255,255,0.5)" : "#9CA3AF",
-    }
-  }
-
-  const nameCol = (r: number) => 
-    r === 1 ? "text-[#B8860B]" :
-    r === 2 ? "text-[#71717A]" :
-    r === 3 ? "text-[#8B5E3C]" :
-    variant === "dark" ? "text-gray-200" : "text-black"
-  const gradeCol = (r: number) =>
-    r === 1 ? "text-[#D4A017]/80" :
-    r === 2 ? "text-[#71717A]/80" :
-    r === 3 ? "text-[#8B5E3C]/80" :
-    variant === "dark" ? "text-gray-400" : "text-gray-600"
-  const idCol = variant === "dark" ? "bg-blue-500/20 text-blue-300" : "bg-blue-50 text-blue-500"
-  const ptsCol = variant === "dark" ? "text-amber-400" : "text-amber-600"
-  const borderCls = variant === "dark" ? "border-b border-white/5" : "border-b border-gray-50"
-
   const getAvatarUrl = (s: LeaderboardStudent) => {
     if (!s.avatar) return null
     if (s.avatar.startsWith("http")) return s.avatar
     return withThumb(`/api/pocketbase-proxy/api/files/students/${s.id}/${s.avatar}`, "100x100")
   }
+
+  // ── 中性排行行（/points/leaderboard 与全屏看板用） ──
+  if (variant !== "light") {
+    const dark = variant === "dark"
+    const row = (s: LeaderboardStudent, r: number) => {
+      const top3 = r <= 3
+      const url = getAvatarUrl(s)
+      return (
+        <div
+          key={s.id}
+          className={`flex items-center gap-2.5 px-3 py-1.5 transition-colors ${
+            dark
+              ? "border-b border-white/5 last:border-0 hover:bg-white/5"
+              : "border-b border-gray-50 last:border-0 hover:bg-gray-50"
+          } ${onStudentClick ? "cursor-pointer" : ""}`}
+          onClick={() => onStudentClick?.(s)}
+        >
+          <span className={`w-6 shrink-0 text-right text-xs tabular-nums ${
+            dark ? (top3 ? "font-semibold text-white" : "text-white/40")
+                 : (top3 ? "font-semibold text-gray-900" : "text-gray-400")
+          }`}>{r}</span>
+          {url ? (
+            <img
+              src={url}
+              alt={s.name}
+              className="h-7 w-7 shrink-0 rounded-full object-cover"
+              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+            />
+          ) : (
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-medium ${
+              dark ? "bg-white/10 text-white/60" : "bg-gray-100 text-gray-500"
+            }`}>{s.name.charAt(0)}</span>
+          )}
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <span className={`truncate text-sm ${dark ? "text-gray-100" : "text-gray-900"}`}>{s.name}</span>
+            {s.title ? (
+              <span className={`shrink-0 text-[10px] ${dark ? "text-white/40" : "text-gray-400"}`}>
+                {s.title_icon ? `${s.title_icon} ` : ""}{t(s.title)}
+              </span>
+            ) : null}
+            <span className={`shrink-0 text-[10px] ${dark ? "text-white/40" : "text-gray-400"}`}>
+              {t(toGradeDisplay(s.grade))}{s.student_id ? ` · ${s.student_id}` : ""}
+            </span>
+          </div>
+          <span className={`shrink-0 text-sm font-medium tabular-nums ${dark ? "text-white" : "text-gray-900"}`}>
+            {s.points}<span className={`ml-0.5 text-[10px] font-normal ${dark ? "text-white/40" : "text-gray-400"}`}>{t("分")}</span>
+          </span>
+        </div>
+      )
+    }
+
+    if (multiColumn) {
+      return (
+        <div
+          className="grid gap-x-4 gap-y-0"
+          style={{ gridAutoFlow: "column", gridTemplateRows: "repeat(10, auto)" }}
+        >
+          {students.map((s, i) => row(s, startRank + i))}
+        </div>
+      )
+    }
+
+    return <div>{students.map((s, i) => row(s, startRank + i))}</div>
+  }
+
+  // ── 彩色排行行（仅电视看板 slideshow 用） ──
+  const badgeStyle = (r: number): React.CSSProperties => {
+    if (r === 1) return { backgroundColor: "#FACC15", color: "white" }
+    if (r === 2) return { backgroundColor: "#D1D5DB", color: "white" }
+    if (r === 3) return { backgroundColor: "#CD7F32", color: "white" }
+    return { backgroundColor: "#F3F4F6", color: "#9CA3AF" }
+  }
+
+  const nameCol = (r: number) =>
+    r === 1 ? "text-[#B8860B]" :
+    r === 2 ? "text-[#71717A]" :
+    r === 3 ? "text-[#8B5E3C]" :
+    "text-black"
+  const gradeCol = (r: number) =>
+    r === 1 ? "text-[#D4A017]/80" :
+    r === 2 ? "text-[#71717A]/80" :
+    r === 3 ? "text-[#8B5E3C]/80" :
+    "text-gray-600"
+  const idCol = "bg-blue-50 text-blue-500"
+  const ptsCol = "text-amber-600"
+  const borderCls = "border-b border-gray-50"
 
   const avatarEl = (s: LeaderboardStudent, r: number) => {
     const url = getAvatarUrl(s)
@@ -113,13 +174,13 @@ export function LeaderboardList({
     }
     return (
       <span className={`w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[10px] font-bold ${nameCol(r)}`}
-        style={{backgroundColor: variant === "dark" ? "rgba(255,255,255,0.15)" : "#E5E7EB"}}>
+        style={{ backgroundColor: "#E5E7EB" }}>
         {s.name.charAt(0)}
       </span>
     )
   }
 
-  const row = (s: LeaderboardStudent, r: number) => (
+  const coloredRow = (s: LeaderboardStudent, r: number) => (
     <div
       key={s.id}
       className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer transition-colors ${borderCls}`}
@@ -156,22 +217,24 @@ export function LeaderboardList({
         className="grid gap-x-4 gap-y-0"
         style={{
           gridAutoFlow: "column",
-          gridTemplateRows: `repeat(10, auto)`,
+          gridTemplateRows: "repeat(10, auto)",
         }}
       >
-        {students.map((s, i) => row(s, startRank + i))}
+        {students.map((s, i) => coloredRow(s, startRank + i))}
       </div>
     )
   }
 
   return (
     <div>
-      {students.map((s, i) => row(s, startRank + i))}
+      {students.map((s, i) => coloredRow(s, startRank + i))}
     </div>
   )
 }
 
 // ─── Full leaderboard view ────────────────────────────────────────
+
+const LIST_MAX_H = "max-h-[calc(100vh-16rem)]"
 
 export function LeaderboardView({
   rankings,
@@ -194,9 +257,9 @@ export function LeaderboardView({
     .sort((a, b) => b.points - a.points)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {!compact && (
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             size="sm"
             variant={!centerFilter || centerFilter === "all" || centerFilter === "" ? "default" : "outline"}
@@ -213,46 +276,37 @@ export function LeaderboardView({
               onClick={() => onCenterChange(c.code)}
               className="h-8 text-xs"
             >
-              <Building className="h-3 w-3 mr-1" />{c.name || c.code}
+              {c.name || c.code}
             </Button>
           ))}
-          {onRefresh && (
-            <Button variant="ghost" size="sm" onClick={onRefresh} className="h-8">
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            </Button>
-          )}
-          {onFullscreen && (
-            <Button variant="ghost" size="sm" onClick={onFullscreen} className="h-9" disabled={fullscreenDisabled || filtered.length === 0}>
-              <Maximize2 className="h-4 w-4" />
-            </Button>
-          )}
+          <div className="ml-auto flex items-center gap-0.5">
+            {onRefresh && (
+              <Button variant="ghost" size="sm" onClick={onRefresh} className="h-8 w-8 p-0">
+                <RefreshCw className="h-3.5 w-3.5" />
+              </Button>
+            )}
+            {onFullscreen && (
+              <Button variant="ghost" size="sm" onClick={onFullscreen} className="h-8 w-8 p-0" disabled={fullscreenDisabled || filtered.length === 0}>
+                <Maximize2 className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
-      <Card className={compact ? "border-0 shadow-none" : ""}>
-        {!compact && (
-          <CardHeader className="pb-2 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Trophy className="h-4 w-4 text-amber-500" /> {t("全部排行")}
-              <Badge variant="secondary" className="text-[10px]">{filtered.length}</Badge>
-            </CardTitle>
-          </CardHeader>
-        )}
-        <CardContent className={compact ? "p-0" : "p-0"}>
+      <Card>
+        <CardContent className="p-0">
           {loading ? (
-            <div className="text-center py-12">
-              <Loader2 className="h-6 w-6 mx-auto animate-spin text-amber-500" />
+            <div className="space-y-2 p-4 pt-3">
+              {[0, 1, 2, 3, 4, 5, 6, 7].map(i => <div key={i} className="h-7 rounded bg-gray-100" />)}
             </div>
           ) : filtered.length === 0 ? (
-            <div className="text-center py-12 text-gray-400">
-              <Star className="h-8 w-8 mx-auto mb-2 opacity-20" />
-              <p className="text-sm">{t("暂无积分排行")}</p>
-            </div>
+            <p className="py-8 text-center text-xs text-gray-400">{t("暂无积分排行")}</p>
           ) : (
-            <div className="max-h-[500px] overflow-y-auto">
+            <div className={compact ? "" : `${LIST_MAX_H} overflow-y-auto`}>
               <LeaderboardList
                 students={filtered}
-                variant={compact ? "dark" : "light"}
+                variant={compact ? "dark" : "plain"}
                 onStudentClick={onStudentClick}
               />
             </div>
