@@ -1,13 +1,11 @@
 "use client"
 export const dynamic = "force-dynamic"
 
-import { useState, useEffect } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import PageLayout from "@/components/layouts/PageLayout"
 import TeachersTab from "@/app/components/dashboards/teachers-tab"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { goBack } from "@/lib/back"
 
@@ -35,8 +33,8 @@ export default function TeacherManagementPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber-600 mx-auto"></div>
-          <p className="mt-2 text-gray-600">{t("正在验证权限...")}</p>
+          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-gray-300 mx-auto"></div>
+          <p className="mt-2 text-sm text-gray-500">{t("正在验证权限...")}</p>
         </div>
       </div>
     )
@@ -74,19 +72,10 @@ export default function TeacherManagementPage() {
     <PageLayout
       title={t('teacher.teacher_list')}
       description={t("管理所有教师信息、权限和教学安排")}
+      backUrl="/"
       userRole="admin"
-      status="系统正常"
+      status={t("系统正常")}
       background="bg-gray-50"
-      actions={
-        <Button 
-          variant="outline" 
-          onClick={() => goBack('/')}
-          className="flex items-center gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("返回仪表板")}
-        </Button>
-      }
     >
       <TeachersTab setActiveTab={() => {}} />
     </PageLayout>
