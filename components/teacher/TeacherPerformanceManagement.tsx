@@ -1,42 +1,24 @@
 "use client"
 
 import { useState, useCallback, useEffect, useMemo } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import { useLanguage } from "@/contexts/language-context"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Slider } from "@/components/ui/slider"
-import { 
-  Star, 
-  TrendingUp, 
-  User, 
-  Plus, 
-  Edit, 
-  Trash2, 
-  Eye,
-  BarChart3,
-  PieChart,
-  Target,
-  Award,
-  CheckCircle,
-  Clock,
-  Search,
-  Filter
-} from "lucide-react"
+import { Plus } from "lucide-react"
+import { RowActions } from "@/components/ui/row-actions"
 
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { formatDate } from "@/lib/utils"
@@ -85,21 +67,33 @@ interface Teacher {
   position?: string
 }
 
+// 6 项评分：查看与编辑共用
+const SCORE_FIELDS = [
+  ['teaching_quality', '教学质量'],
+  ['student_satisfaction', '学生满意度'],
+  ['attendance_score', '出勤情况'],
+  ['punctuality_score', '守时情况'],
+  ['teamwork_score', '团队合作'],
+  ['communication_score', '沟通能力'],
+] as const
+
+const fmtDate = (d: any) => (d ? formatDate(d) : '—')
+
 export default function TeacherPerformanceManagement() {
   const { t } = useLanguage()
   const { userProfile } = useAuth()
-  
+
   // State
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [evaluations, setEvaluations] = useState<TeacherPerformanceEvaluation[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  
+
   // Dialog states
   const [evaluationDialogOpen, setEvaluationDialogOpen] = useState(false)
   const [editingEvaluation, setEditingEvaluation] = useState<TeacherPerformanceEvaluation | null>(null)
   const [viewingEvaluation, setViewingEvaluation] = useState<TeacherPerformanceEvaluation | null>(null)
-  
+
   // Form states
   const [evaluationForm, setEvaluationForm] = useState({
     teacher_id: '',
@@ -118,7 +112,7 @@ export default function TeacherPerformanceManagement() {
     recommendations: [] as string[],
     notes: ''
   })
-  
+
   // Filters
   const [filters, setFilters] = useState({
     teacher_id: '',
@@ -152,7 +146,7 @@ export default function TeacherPerformanceManagement() {
       if (filters.year) params.append('year', filters.year.toString())
       if (filters.quarter && filters.quarter !== 'all') params.append('quarter', filters.quarter)
       if (filters.status && filters.status !== 'all') params.append('status', filters.status)
-      
+
       params.append('limit', '200')
       const response = await fetch(`/api/teacher-performance?${params}`)
       const result = await response.json()
@@ -187,10 +181,30 @@ export default function TeacherPerformanceManagement() {
     communication_score: number
   }) => {
     return Math.round(
-      (scores.teaching_quality + scores.student_satisfaction + scores.attendance_score + 
+      (scores.teaching_quality + scores.student_satisfaction + scores.attendance_score +
        scores.punctuality_score + scores.teamwork_score + scores.communication_score) / 6
     )
   }, [])
+
+  const resetForm = () => {
+    setEvaluationForm({
+      teacher_id: '',
+      evaluation_period: '',
+      year: new Date().getFullYear(),
+      quarter: 1,
+      teaching_quality: 5,
+      student_satisfaction: 5,
+      attendance_score: 5,
+      punctuality_score: 5,
+      teamwork_score: 5,
+      communication_score: 5,
+      strengths: [],
+      areas_for_improvement: [],
+      goals_next_period: [],
+      recommendations: [],
+      notes: ''
+    })
+  }
 
   // 处理绩效评估表单
   const handleEvaluationSubmit = async (e: React.FormEvent) => {
@@ -213,28 +227,12 @@ export default function TeacherPerformanceManagement() {
           ? { id: editingEvaluation!.id, ...evaluationForm, overall_score: overallScore }
           : { ...evaluationForm, evaluator_id: userProfile?.id, overall_score: overallScore })
       })
-      
+
       const result = await response.json()
       if (result.success) {
         setEvaluationDialogOpen(false)
         setEditingEvaluation(null)
-        setEvaluationForm({
-          teacher_id: '',
-          evaluation_period: '',
-          year: new Date().getFullYear(),
-          quarter: 1,
-          teaching_quality: 5,
-          student_satisfaction: 5,
-          attendance_score: 5,
-          punctuality_score: 5,
-          teamwork_score: 5,
-          communication_score: 5,
-          strengths: [],
-          areas_for_improvement: [],
-          goals_next_period: [],
-          recommendations: [],
-          notes: ''
-        })
+        resetForm()
         fetchEvaluations()
       } else {
         setError(result.error)
@@ -242,6 +240,28 @@ export default function TeacherPerformanceManagement() {
     } catch (error) {
       setError(t("创建绩效评估失败"))
     }
+  }
+
+  const openEdit = (evaluation: TeacherPerformanceEvaluation) => {
+    setEditingEvaluation(evaluation)
+    setEvaluationForm({
+      teacher_id: evaluation.teacher_id,
+      evaluation_period: evaluation.evaluation_period,
+      year: evaluation.year,
+      quarter: evaluation.quarter,
+      teaching_quality: evaluation.teaching_quality,
+      student_satisfaction: evaluation.student_satisfaction,
+      attendance_score: evaluation.attendance_score,
+      punctuality_score: evaluation.punctuality_score,
+      teamwork_score: evaluation.teamwork_score,
+      communication_score: evaluation.communication_score,
+      strengths: evaluation.strengths || [],
+      areas_for_improvement: evaluation.areas_for_improvement || [],
+      goals_next_period: evaluation.goals_next_period || [],
+      recommendations: evaluation.recommendations || [],
+      notes: evaluation.notes || ''
+    })
+    setEvaluationDialogOpen(true)
   }
 
   // 状态流转：草稿 → 已提交 → 已审核 → 已确认
@@ -294,44 +314,22 @@ export default function TeacherPerformanceManagement() {
   // 统计数据
   const stats = useMemo(() => {
     const totalEvaluations = evaluations.length
-    const draftEvaluations = evaluations.filter(evaluation => evaluation.status === 'draft').length
     const submittedEvaluations = evaluations.filter(evaluation => evaluation.status === 'submitted').length
-    const reviewedEvaluations = evaluations.filter(evaluation => evaluation.status === 'reviewed').length
     const finalizedEvaluations = evaluations.filter(evaluation => evaluation.status === 'finalized').length
-    
-    const averageScore = totalEvaluations > 0 
-      ? evaluations.reduce((sum, evaluation) => sum + evaluation.overall_score, 0) / totalEvaluations 
+
+    const averageScore = totalEvaluations > 0
+      ? evaluations.reduce((sum, evaluation) => sum + evaluation.overall_score, 0) / totalEvaluations
       : 0
-    
-    const scoreDistribution = evaluations.reduce((acc, evaluation) => {
-      const range = Math.floor(evaluation.overall_score / 2) * 2
-      acc[range] = (acc[range] || 0) + 1
-      return acc
-    }, {} as Record<number, number>)
 
     return {
       totalEvaluations,
-      draftEvaluations,
       submittedEvaluations,
-      reviewedEvaluations,
       finalizedEvaluations,
-      averageScore,
-      scoreDistribution
+      averageScore
     }
   }, [evaluations])
 
-  // 获取状态颜色
-  const getStatusColor = (status: string) => {
-    const colorMap: Record<string, string> = {
-      'draft': 'bg-gray-100 text-gray-800',
-      'submitted': 'bg-blue-100 text-blue-800',
-      'reviewed': 'bg-yellow-100 text-yellow-800',
-      'finalized': 'bg-green-100 text-green-800'
-    }
-    return colorMap[status] || 'bg-gray-100 text-gray-800'
-  }
-
-  // 获取状态中文名称
+  // 状态中文名称
   const getStatusName = (status: string) => {
     const statusMap: Record<string, string> = {
       'draft': '草稿',
@@ -342,264 +340,226 @@ export default function TeacherPerformanceManagement() {
     return statusMap[status] || status
   }
 
-  // 获取评分等级
-  const getScoreLevel = (score: number) => {
-    if (score >= 9) return { level: '优秀', color: 'text-green-600' }
-    if (score >= 7) return { level: '良好', color: 'text-blue-600' }
-    if (score >= 5) return { level: '一般', color: 'text-yellow-600' }
-    return { level: '需改进', color: 'text-red-600' }
-  }
+  // 草稿标琥珀，其余普通文字
+  const statusClass = (status: string) => (status === 'draft' ? 'text-amber-700' : 'text-gray-500')
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-2 text-gray-600">{t('teacher.loading')}</p>
-        </div>
-      </div>
-    )
+  // 评分等级（只有需加强标红）
+  const getScoreLevel = (score: number) => {
+    if (score >= 9) return '优秀'
+    if (score >= 7) return '良好'
+    if (score >= 5) return '一般'
+    return '需加强'
   }
+  const levelClass = (score: number) => (score >= 5 ? 'text-gray-500' : 'text-red-600')
+
+  const hasFilter = !!(filters.teacher_id || filters.quarter || filters.status)
+
+  const rowActions = (evaluation: TeacherPerformanceEvaluation) => [
+    { label: t("查看"), onClick: () => setViewingEvaluation(evaluation) },
+    { label: t("编辑"), onClick: () => openEdit(evaluation) },
+    NEXT_STATUS[evaluation.status]
+      ? { label: t(STATUS_ACTION_LABEL[evaluation.status]), onClick: () => handleAdvanceStatus(evaluation) }
+      : null,
+    { label: t("删除"), destructive: true, onClick: () => handleDeleteEvaluation(evaluation.id) },
+  ]
 
   return (
-    <div className="space-y-6">
-      {/* 标题和操作 */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">{t("教师绩效评估")}</h1>
-          <p className="text-gray-600">{t("管理教师绩效评估和考核记录")}</p>
-        </div>
-        <div className="flex gap-2">
-          <Button onClick={() => { setEditingEvaluation(null); setEvaluationDialogOpen(true) }}>
-            <Plus className="w-4 h-4 mr-2" />
-            {t("新建绩效评估")}
-          </Button>
-        </div>
-      </div>
-
-      {/* 统计卡片 */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <BarChart3 className="h-8 w-8 text-blue-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{t("总评估数")}</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.totalEvaluations}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Star className="h-8 w-8 text-yellow-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{t("平均评分")}</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.averageScore.toFixed(1)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <CheckCircle className="h-8 w-8 text-green-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{t('teacher.confirmed')}</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.finalizedEvaluations}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Clock className="h-8 w-8 text-orange-600" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">{t('admin.pending_review')}</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.submittedEvaluations}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 筛选器 */}
+    <div className="space-y-4">
       <Card>
-        <CardContent className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <Label htmlFor="teacher_filter">{t('teacher.teacher')}</Label>
-              <Select value={filters.teacher_id} onValueChange={(value) => 
-                setFilters(prev => ({ ...prev, teacher_id: value }))
-              }>
-                <SelectTrigger>
-                  <SelectValue placeholder={t('teacher.select_teacher')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t('teacher.all_teachers')}</SelectItem>
-                    {Array.isArray(teachers) && teachers.map((teacher) => (
-                      <SelectItem key={teacher.id} value={teacher.id}>
-                        {teacher.name}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+        <CardContent className="p-4">
+          {/* 汇总 + 新建 */}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <div className="text-sm text-gray-600">
+              {t("总评估数")}
+              <span className="ml-1.5 text-base font-semibold text-gray-900 tabular-nums">{stats.totalEvaluations}</span>
             </div>
-            
-            <div>
-              <Label htmlFor="year_filter">{t('teacher.year')}</Label>
+            <div className="text-sm text-gray-600">
+              {t("平均评分")}
+              <span className="ml-1.5 text-base font-semibold text-gray-900 tabular-nums">{stats.averageScore.toFixed(1)}</span>
+            </div>
+            <div className="text-sm text-gray-600">
+              {t('admin.pending_review')}
+              <span className={`ml-1.5 text-base font-semibold tabular-nums ${stats.submittedEvaluations > 0 ? 'text-amber-700' : 'text-gray-900'}`}>{stats.submittedEvaluations}</span>
+            </div>
+            <div className="text-sm text-gray-600">
+              {t('teacher.confirmed')}
+              <span className="ml-1.5 text-base font-semibold text-gray-900 tabular-nums">{stats.finalizedEvaluations}</span>
+            </div>
+            <Button
+              className="ml-auto h-9 gap-1.5"
+              onClick={() => { setEditingEvaluation(null); resetForm(); setEvaluationDialogOpen(true) }}
+            >
+              <Plus className="w-4 h-4" />
+              {t("新建绩效评估")}
+            </Button>
+          </div>
+
+          {/* 筛选一行 */}
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+            <Select value={filters.teacher_id} onValueChange={(value) =>
+              setFilters(prev => ({ ...prev, teacher_id: value }))
+            }>
+              <SelectTrigger className="h-9 w-[150px]">
+                <SelectValue placeholder={t('teacher.all_teachers')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t('teacher.all_teachers')}</SelectItem>
+                {Array.isArray(teachers) && teachers.map((teacher) => (
+                  <SelectItem key={teacher.id} value={teacher.id}>
+                    {teacher.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <div className="flex items-center gap-1">
+              <span className="text-xs text-gray-500">{t('teacher.year')}</span>
               <Input
                 id="year_filter"
                 type="number"
+                className="h-9 w-20"
                 value={filters.year}
-                onChange={(e) => setFilters(prev => ({ 
-                  ...prev, 
-                  year: parseInt(e.target.value) || new Date().getFullYear() 
+                onChange={(e) => setFilters(prev => ({
+                  ...prev,
+                  year: parseInt(e.target.value) || new Date().getFullYear()
                 }))}
               />
             </div>
-            
-            <div>
-              <Label htmlFor="quarter_filter">{t("季度")}</Label>
-              <Select value={filters.quarter} onValueChange={(value) => 
-                setFilters(prev => ({ ...prev, quarter: value }))
-              }>
-                <SelectTrigger>
-                  <SelectValue placeholder={t("选择季度")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("全部季度")}</SelectItem>
-                  <SelectItem value="1">{t("第一季度")}</SelectItem>
-                  <SelectItem value="2">{t("第二季度")}</SelectItem>
-                  <SelectItem value="3">{t("第三季度")}</SelectItem>
-                  <SelectItem value="4">{t("第四季度")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            
-            <div>
-              <Label htmlFor="status_filter">{t('teacher.status')}</Label>
-              <Select value={filters.status} onValueChange={(value) => 
-                setFilters(prev => ({ ...prev, status: value }))
-              }>
-                <SelectTrigger>
-                  <SelectValue placeholder={t("选择状态")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t('common.all_status')}</SelectItem>
-                  <SelectItem value="draft">{t('teacher.draft')}</SelectItem>
-                  <SelectItem value="submitted">{t('teacher.submitted')}</SelectItem>
-                  <SelectItem value="reviewed">{t('admin.reviewed')}</SelectItem>
-                  <SelectItem value="finalized">{t('teacher.confirmed')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
 
-      {/* 绩效评估列表 */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("绩效评估列表")}</CardTitle>
-          <CardDescription>{t("查看和管理教师的绩效评估记录")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('teacher.teacher')}</TableHead>
-                <TableHead>{t("评估期间")}</TableHead>
-                <TableHead>{t("总分")}</TableHead>
-                <TableHead>{t("等级")}</TableHead>
-                <TableHead>{t('teacher.status')}</TableHead>
-                <TableHead>{t("评估日期")}</TableHead>
-                <TableHead>{t('teacher.actions')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {evaluations.map((evaluation) => {
-                const scoreLevel = getScoreLevel(evaluation.overall_score)
-                return (
-                  <TableRow key={evaluation.id}>
-                    <TableCell>
-                      <div>
-                        <p className="font-medium">{evaluation.expand?.teacher_id?.name}</p>
-                        <p className="text-sm text-gray-500">{evaluation.expand?.teacher_id?.email}</p>
+            <Select value={filters.quarter} onValueChange={(value) =>
+              setFilters(prev => ({ ...prev, quarter: value }))
+            }>
+              <SelectTrigger className="h-9 w-[120px]">
+                <SelectValue placeholder={t("全部季度")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("全部季度")}</SelectItem>
+                <SelectItem value="1">{t("第一季度")}</SelectItem>
+                <SelectItem value="2">{t("第二季度")}</SelectItem>
+                <SelectItem value="3">{t("第三季度")}</SelectItem>
+                <SelectItem value="4">{t("第四季度")}</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={filters.status} onValueChange={(value) =>
+              setFilters(prev => ({ ...prev, status: value }))
+            }>
+              <SelectTrigger className="h-9 w-[120px]">
+                <SelectValue placeholder={t('common.all_status')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t('common.all_status')}</SelectItem>
+                <SelectItem value="draft">{t('teacher.draft')}</SelectItem>
+                <SelectItem value="submitted">{t('teacher.submitted')}</SelectItem>
+                <SelectItem value="reviewed">{t('admin.reviewed')}</SelectItem>
+                <SelectItem value="finalized">{t('teacher.confirmed')}</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {hasFilter && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9"
+                onClick={() => setFilters(prev => ({ ...prev, teacher_id: '', quarter: '', status: '' }))}
+              >
+                {t("重置")}
+              </Button>
+            )}
+          </div>
+
+          {/* 列表 */}
+          {loading ? (
+            <div className="mt-3 space-y-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-11 rounded-md bg-gray-100 animate-pulse" />
+              ))}
+            </div>
+          ) : evaluations.length === 0 ? (
+            <p className="py-10 text-center text-sm text-gray-400">{t("暂无记录")}</p>
+          ) : (
+            <div className="mt-3 rounded-md border overflow-hidden">
+              {/* 桌面表格 */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t('teacher.teacher')}</TableHead>
+                      <TableHead>{t("评估期间")}</TableHead>
+                      <TableHead className="w-28">{t("总分")}</TableHead>
+                      <TableHead className="w-20">{t('teacher.status')}</TableHead>
+                      <TableHead className="w-28">{t("评估日期")}</TableHead>
+                      <TableHead className="w-12"></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {evaluations.map((evaluation) => (
+                      <TableRow
+                        key={evaluation.id}
+                        className="cursor-pointer"
+                        onClick={() => setViewingEvaluation(evaluation)}
+                      >
+                        <TableCell
+                          className="py-2 text-sm font-medium truncate max-w-[180px]"
+                          title={evaluation.expand?.teacher_id?.email || ''}
+                        >
+                          {evaluation.expand?.teacher_id?.name || '—'}
+                        </TableCell>
+                        <TableCell className="py-2 text-sm text-gray-600">
+                          <span className="whitespace-nowrap">{evaluation.year}{t("年Q")}{evaluation.quarter}</span>
+                          {evaluation.evaluation_period && (
+                            <span className="ml-2 text-xs text-gray-400">{evaluation.evaluation_period}</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2 text-sm whitespace-nowrap">
+                          <span className="tabular-nums">{evaluation.overall_score}</span>
+                          <span className="text-xs text-gray-400">/10</span>
+                          <span className={`ml-2 text-xs ${levelClass(evaluation.overall_score)}`}>{t(getScoreLevel(evaluation.overall_score))}</span>
+                        </TableCell>
+                        <TableCell className={`py-2 text-xs whitespace-nowrap ${statusClass(evaluation.status)}`}>
+                          {t(getStatusName(evaluation.status))}
+                        </TableCell>
+                        <TableCell className="py-2 text-sm text-gray-600 whitespace-nowrap">
+                          {fmtDate(evaluation.evaluation_date)}
+                        </TableCell>
+                        <TableCell className="py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                          <RowActions actions={rowActions(evaluation)} />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* 手机：一条一份 */}
+              <div className="md:hidden divide-y">
+                {evaluations.map((evaluation) => (
+                  <div key={evaluation.id} className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <div className="min-w-0 flex-1" onClick={() => setViewingEvaluation(evaluation)}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium truncate">{evaluation.expand?.teacher_id?.name || '—'}</span>
+                        <span className={`text-xs shrink-0 ${statusClass(evaluation.status)}`}>{t(getStatusName(evaluation.status))}</span>
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <div>
-                        <p className="font-medium">{evaluation.year}{t("年Q")}{evaluation.quarter}</p>
-                        <p className="text-sm text-gray-500">{evaluation.evaluation_period}</p>
+                      <div className="mt-0.5 text-xs text-gray-500 truncate">
+                        {[
+                          `${evaluation.year}${t("年Q")}${evaluation.quarter}`,
+                          `${evaluation.overall_score}/10 ${t(getScoreLevel(evaluation.overall_score))}`,
+                          fmtDate(evaluation.evaluation_date),
+                        ].join(" · ")}
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center">
-                        <Star className="w-4 h-4 text-yellow-500 mr-1" />
-                        <span className="font-bold text-lg">{evaluation.overall_score}</span>
-                        <span className="text-sm text-gray-500 ml-1">/10</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge className={`${scoreLevel.color} bg-opacity-20`}>
-                        {t(scoreLevel.level)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge className={getStatusColor(evaluation.status)}>
-                        {getStatusName(evaluation.status)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{formatDate(evaluation.evaluation_date)}</TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="outline" onClick={() => setViewingEvaluation(evaluation)}>
-                          <Eye className="w-4 h-4" />
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => {
-                          setEditingEvaluation(evaluation)
-                          setEvaluationForm({
-                            teacher_id: evaluation.teacher_id,
-                            evaluation_period: evaluation.evaluation_period,
-                            year: evaluation.year,
-                            quarter: evaluation.quarter,
-                            teaching_quality: evaluation.teaching_quality,
-                            student_satisfaction: evaluation.student_satisfaction,
-                            attendance_score: evaluation.attendance_score,
-                            punctuality_score: evaluation.punctuality_score,
-                            teamwork_score: evaluation.teamwork_score,
-                            communication_score: evaluation.communication_score,
-                            strengths: evaluation.strengths || [],
-                            areas_for_improvement: evaluation.areas_for_improvement || [],
-                            goals_next_period: evaluation.goals_next_period || [],
-                            recommendations: evaluation.recommendations || [],
-                            notes: evaluation.notes || ''
-                          })
-                          setEvaluationDialogOpen(true)
-                        }}>
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        {NEXT_STATUS[evaluation.status] && (
-                          <Button size="sm" onClick={() => handleAdvanceStatus(evaluation)}>
-                            {t(STATUS_ACTION_LABEL[evaluation.status])}
-                          </Button>
-                        )}
-                        <Button size="sm" variant="outline" onClick={() => handleDeleteEvaluation(evaluation.id)}>
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
+                    </div>
+                    <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <RowActions actions={rowActions(evaluation)} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!loading && (
+            <div className="mt-3 text-sm text-gray-500">{t("共")} {evaluations.length} {t("份")}</div>
+          )}
         </CardContent>
       </Card>
 
@@ -613,77 +573,58 @@ export default function TeacherPerformanceManagement() {
             </DialogDescription>
           </DialogHeader>
           {viewingEvaluation && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2">
                 <div>
-                  <Label>{t('teacher.teacher')}</Label>
-                  <p className="font-medium">{viewingEvaluation.expand?.teacher_id?.name}</p>
+                  <p className="text-xs text-gray-500">{t('teacher.teacher')}</p>
+                  <p className="text-sm">{viewingEvaluation.expand?.teacher_id?.name || '—'}</p>
                 </div>
                 <div>
-                  <Label>{t("评估期间")}</Label>
-                  <p className="font-medium">{viewingEvaluation.evaluation_period}</p>
+                  <p className="text-xs text-gray-500">{t("评估期间")}</p>
+                  <p className="text-sm">{viewingEvaluation.evaluation_period || '—'}</p>
                 </div>
                 <div>
-                  <Label>{t("评估人")}</Label>
-                  <p className="font-medium">
+                  <p className="text-xs text-gray-500">{t("评估人")}</p>
+                  <p className="text-sm">
                     {viewingEvaluation.expand?.evaluator_id?.name
                       || viewingEvaluation.expand?.evaluator_id?.email
                       || '—'}
                   </p>
                 </div>
                 <div>
-                  <Label>{t('teacher.status')}</Label>
-                  <p>
-                    <Badge className={getStatusColor(viewingEvaluation.status)}>
-                      {getStatusName(viewingEvaluation.status)}
-                    </Badge>
+                  <p className="text-xs text-gray-500">{t('teacher.status')}</p>
+                  <p className={`text-sm ${statusClass(viewingEvaluation.status)}`}>
+                    {t(getStatusName(viewingEvaluation.status))}
                   </p>
                 </div>
                 <div>
-                  <Label>{t("评估日期")}</Label>
-                  <p className="font-medium">{formatDate(viewingEvaluation.evaluation_date)}</p>
+                  <p className="text-xs text-gray-500">{t("评估日期")}</p>
+                  <p className="text-sm">{fmtDate(viewingEvaluation.evaluation_date)}</p>
                 </div>
                 <div>
-                  <Label>{t("审核日期")}</Label>
-                  <p className="font-medium">{(viewingEvaluation as any).review_date ? formatDate((viewingEvaluation as any).review_date) : '—'}</p>
-                </div>
-                <div>
-                  <Label>{t("总分")}</Label>
-                  <p className="text-2xl font-bold text-blue-600">{viewingEvaluation.overall_score}/10</p>
-                </div>
-                <div>
-                  <Label>{t("等级")}</Label>
-                  <Badge className={getScoreLevel(viewingEvaluation.overall_score).color}>
-                    {getScoreLevel(viewingEvaluation.overall_score).level}
-                  </Badge>
+                  <p className="text-xs text-gray-500">{t("审核日期")}</p>
+                  <p className="text-sm">{fmtDate((viewingEvaluation as any).review_date)}</p>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <Label>{t("教学质量")}</Label>
-                  <p>{viewingEvaluation.teaching_quality}/10</p>
-                </div>
-                <div className="space-y-1">
-                  <Label>{t("学生满意度")}</Label>
-                  <p>{viewingEvaluation.student_satisfaction}/10</p>
-                </div>
-                <div className="space-y-1">
-                  <Label>{t("出勤情况")}</Label>
-                  <p>{viewingEvaluation.attendance_score}/10</p>
-                </div>
-                <div className="space-y-1">
-                  <Label>{t("守时情况")}</Label>
-                  <p>{viewingEvaluation.punctuality_score}/10</p>
-                </div>
-                <div className="space-y-1">
-                  <Label>{t("团队合作")}</Label>
-                  <p>{viewingEvaluation.teamwork_score}/10</p>
-                </div>
-                <div className="space-y-1">
-                  <Label>{t("沟通能力")}</Label>
-                  <p>{viewingEvaluation.communication_score}/10</p>
-                </div>
+
+              <div className="flex items-baseline gap-2 border-t pt-3">
+                <span className="text-sm text-gray-500">{t("总分")}</span>
+                <span className="text-xl font-semibold tabular-nums">{viewingEvaluation.overall_score}</span>
+                <span className="text-sm text-gray-400">/10</span>
+                <span className={`text-sm ${levelClass(viewingEvaluation.overall_score)}`}>
+                  {t(getScoreLevel(viewingEvaluation.overall_score))}
+                </span>
               </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4">
+                {SCORE_FIELDS.map(([key, label]) => (
+                  <div key={key} className="flex items-baseline justify-between border-b border-gray-100 py-1.5 text-sm">
+                    <span className="text-gray-500">{t(label)}</span>
+                    <span className="tabular-nums">{viewingEvaluation[key]}/10</span>
+                  </div>
+                ))}
+              </div>
+
               {([
                 ["优点", viewingEvaluation.strengths],
                 ["待改进", viewingEvaluation.areas_for_improvement],
@@ -691,48 +632,48 @@ export default function TeacherPerformanceManagement() {
                 ["建议", viewingEvaluation.recommendations],
               ] as Array<[string, any]>).map(([label, arr]) => (
                 Array.isArray(arr) && arr.length > 0 ? (
-                  <div key={label}>
-                    <Label>{t(label)}</Label>
-                    <ul className="list-disc pl-5 text-sm text-gray-600 mt-1 space-y-0.5">
+                  <div key={label} className="border-t pt-2">
+                    <p className="text-xs text-gray-500">{t(label)}</p>
+                    <ul className="list-disc pl-5 text-sm text-gray-700 mt-1 space-y-0.5">
                       {arr.map((x: string, i: number) => <li key={i}>{x}</li>)}
                     </ul>
                   </div>
                 ) : null
               ))}
               {viewingEvaluation.notes && (
-                <div>
-                  <Label>{t("评估备注")}</Label>
-                  <p className="text-sm text-gray-600 mt-1">{viewingEvaluation.notes}</p>
+                <div className="border-t pt-2">
+                  <p className="text-xs text-gray-500">{t("评估备注")}</p>
+                  <p className="text-sm text-gray-700 mt-1 whitespace-pre-wrap">{viewingEvaluation.notes}</p>
                 </div>
               )}
               <div className="flex justify-end gap-2">
                 {NEXT_STATUS[viewingEvaluation.status] && (
-                  <Button onClick={() => handleAdvanceStatus(viewingEvaluation)}>
+                  <Button className="h-9" onClick={() => handleAdvanceStatus(viewingEvaluation)}>
                     {t(STATUS_ACTION_LABEL[viewingEvaluation.status])}
                   </Button>
                 )}
-                <Button variant="outline" onClick={() => setViewingEvaluation(null)}>{t('teacher.close')}</Button>
+                <Button variant="outline" className="h-9" onClick={() => setViewingEvaluation(null)}>{t('teacher.close')}</Button>
               </div>
             </div>
           )}
         </DialogContent>
       </Dialog>
 
-      {/* 绩效评估对话框 */}
+      {/* 新建 / 编辑绩效评估对话框 */}
       <Dialog open={evaluationDialogOpen} onOpenChange={setEvaluationDialogOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t(editingEvaluation ? "编辑绩效评估" : "新建绩效评估")}</DialogTitle>
             <DialogDescription>{t("对教师进行全面的绩效评估")}</DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleEvaluationSubmit} className="space-y-6">
-            <div className="grid grid-cols-2 gap-4">
+          <form onSubmit={handleEvaluationSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="teacher_id">{t('teacher.select_teacher')}</Label>
-                <Select value={evaluationForm.teacher_id} onValueChange={(value) => 
+                <Select value={evaluationForm.teacher_id} onValueChange={(value) =>
                   setEvaluationForm(prev => ({ ...prev, teacher_id: value }))
                 }>
-                  <SelectTrigger>
+                  <SelectTrigger className="mt-1">
                     <SelectValue placeholder={t('teacher.select_teacher')} />
                   </SelectTrigger>
                   <SelectContent>
@@ -744,42 +685,43 @@ export default function TeacherPerformanceManagement() {
                   </SelectContent>
                 </Select>
               </div>
-              
+
               <div>
                 <Label htmlFor="evaluation_period">{t("评估期间")}</Label>
                 <Input
                   id="evaluation_period"
+                  className="mt-1"
                   value={evaluationForm.evaluation_period}
-                  onChange={(e) => setEvaluationForm(prev => ({ 
-                    ...prev, 
-                    evaluation_period: e.target.value 
+                  onChange={(e) => setEvaluationForm(prev => ({
+                    ...prev,
+                    evaluation_period: e.target.value
                   }))}
                   placeholder={t("例如：2024年第一季度")}
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-3 gap-3 items-end">
               <div>
                 <Label htmlFor="year">{t('teacher.year')}</Label>
                 <Input
                   id="year"
                   type="number"
-              step="0.01"
+                  className="mt-1"
                   value={evaluationForm.year}
-                  onChange={(e) => setEvaluationForm(prev => ({ 
-                    ...prev, 
-                    year: parseInt(e.target.value) || new Date().getFullYear() 
+                  onChange={(e) => setEvaluationForm(prev => ({
+                    ...prev,
+                    year: parseInt(e.target.value) || new Date().getFullYear()
                   }))}
                 />
               </div>
-              
+
               <div>
                 <Label htmlFor="quarter">{t("季度")}</Label>
-                <Select value={evaluationForm.quarter.toString()} onValueChange={(value) => 
+                <Select value={evaluationForm.quarter.toString()} onValueChange={(value) =>
                   setEvaluationForm(prev => ({ ...prev, quarter: parseInt(value) }))
                 }>
-                  <SelectTrigger>
+                  <SelectTrigger className="mt-1">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -790,161 +732,91 @@ export default function TeacherPerformanceManagement() {
                   </SelectContent>
                 </Select>
               </div>
-              
-              <div className="flex items-end">
-                <div className="text-center">
-                  <p className="text-sm font-medium text-gray-600">{t("总分")}</p>
-                  <p className="text-2xl font-bold text-blue-600">
-                    {calculateOverallScore({
-                      teaching_quality: evaluationForm.teaching_quality,
-                      student_satisfaction: evaluationForm.student_satisfaction,
-                      attendance_score: evaluationForm.attendance_score,
-                      punctuality_score: evaluationForm.punctuality_score,
-                      teamwork_score: evaluationForm.teamwork_score,
-                      communication_score: evaluationForm.communication_score
-                    })}
-                  </p>
-                </div>
+
+              <div className="pb-2">
+                <span className="text-sm text-gray-500">{t("总分")}</span>
+                <span className="ml-1.5 text-lg font-semibold tabular-nums">
+                  {calculateOverallScore({
+                    teaching_quality: evaluationForm.teaching_quality,
+                    student_satisfaction: evaluationForm.student_satisfaction,
+                    attendance_score: evaluationForm.attendance_score,
+                    punctuality_score: evaluationForm.punctuality_score,
+                    teamwork_score: evaluationForm.teamwork_score,
+                    communication_score: evaluationForm.communication_score
+                  })}
+                </span>
+                <span className="text-sm text-gray-400">/10</span>
               </div>
             </div>
 
             {/* 评分部分 */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold">{t("评分项目")}</h3>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <Label>{t("教学质量 (当前:")} {evaluationForm.teaching_quality})</Label>
-                  <Slider
-                    value={[evaluationForm.teaching_quality]}
-                    onValueChange={([value]) => setEvaluationForm(prev => ({ 
-                      ...prev, 
-                      teaching_quality: value 
-                    }))}
-                    max={10}
-                    min={1}
-                    step={1}
-                    className="w-full"
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label>{t("学生满意度 (当前:")} {evaluationForm.student_satisfaction})</Label>
-                  <Slider
-                    value={[evaluationForm.student_satisfaction]}
-                    onValueChange={([value]) => setEvaluationForm(prev => ({ 
-                      ...prev, 
-                      student_satisfaction: value 
-                    }))}
-                    max={10}
-                    min={1}
-                    step={1}
-                    className="w-full"
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label>{t("出勤情况 (当前:")} {evaluationForm.attendance_score})</Label>
-                  <Slider
-                    value={[evaluationForm.attendance_score]}
-                    onValueChange={([value]) => setEvaluationForm(prev => ({ 
-                      ...prev, 
-                      attendance_score: value 
-                    }))}
-                    max={10}
-                    min={1}
-                    step={1}
-                    className="w-full"
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label>{t("守时情况 (当前:")} {evaluationForm.punctuality_score})</Label>
-                  <Slider
-                    value={[evaluationForm.punctuality_score]}
-                    onValueChange={([value]) => setEvaluationForm(prev => ({ 
-                      ...prev, 
-                      punctuality_score: value 
-                    }))}
-                    max={10}
-                    min={1}
-                    step={1}
-                    className="w-full"
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label>{t("团队合作 (当前:")} {evaluationForm.teamwork_score})</Label>
-                  <Slider
-                    value={[evaluationForm.teamwork_score]}
-                    onValueChange={([value]) => setEvaluationForm(prev => ({ 
-                      ...prev, 
-                      teamwork_score: value 
-                    }))}
-                    max={10}
-                    min={1}
-                    step={1}
-                    className="w-full"
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label>{t("沟通能力 (当前:")} {evaluationForm.communication_score})</Label>
-                  <Slider
-                    value={[evaluationForm.communication_score]}
-                    onValueChange={([value]) => setEvaluationForm(prev => ({ 
-                      ...prev, 
-                      communication_score: value 
-                    }))}
-                    max={10}
-                    min={1}
-                    step={1}
-                    className="w-full"
-                  />
-                </div>
+            <div className="border-t pt-3">
+              <p className="text-sm font-medium text-gray-700">{t("评分项目")}</p>
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                {SCORE_FIELDS.map(([key, label]) => (
+                  <div key={key} className="space-y-1">
+                    <div className="flex items-baseline justify-between text-sm">
+                      <span className="text-gray-600">{t(label)}</span>
+                      <span className="tabular-nums text-gray-900">{evaluationForm[key]}/10</span>
+                    </div>
+                    <Slider
+                      value={[evaluationForm[key]]}
+                      onValueChange={([value]) => setEvaluationForm(prev => ({ ...prev, [key]: value }))}
+                      max={10}
+                      min={1}
+                      step={1}
+                      className="w-full"
+                    />
+                  </div>
+                ))}
               </div>
             </div>
 
-            <div>
-              {([
-                ["优点", "strengths"],
-                ["待改进", "areas_for_improvement"],
-                ["下期目标", "goals_next_period"],
-                ["建议", "recommendations"],
-              ] as Array<[string, "strengths" | "areas_for_improvement" | "goals_next_period" | "recommendations"]>).map(([label, key]) => (
-                <div key={key}>
-                  <Label htmlFor={key}>{t(label)}</Label>
-                  <p className="text-xs text-gray-400 mb-1">{t("一行一条")}</p>
-                  <Textarea
-                    id={key}
-                    rows={2}
-                    value={((evaluationForm as any)[key] || []).join("\n")}
-                    onChange={(e) => setEvaluationForm(prev => ({
-                      ...prev,
-                      [key]: e.target.value.split("\n").map(x => x.trim()).filter(Boolean),
-                    }))}
-                    placeholder={t(label)}
-                  />
-                </div>
-              ))}
-              <Label htmlFor="notes">{t("评估备注")}</Label>
-              <Textarea
-                id="notes"
-                value={evaluationForm.notes}
-                onChange={(e) => setEvaluationForm(prev => ({ 
-                  ...prev, 
-                  notes: e.target.value 
-                }))}
-                rows={4}
-                placeholder={t("详细的评估意见和改进建议...")}
-              />
+            <div className="border-t pt-3 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {([
+                  ["优点", "strengths"],
+                  ["待改进", "areas_for_improvement"],
+                  ["下期目标", "goals_next_period"],
+                  ["建议", "recommendations"],
+                ] as Array<[string, "strengths" | "areas_for_improvement" | "goals_next_period" | "recommendations"]>).map(([label, key]) => (
+                  <div key={key}>
+                    <Label htmlFor={key}>{t(label)}</Label>
+                    <Textarea
+                      id={key}
+                      rows={2}
+                      className="mt-1"
+                      value={((evaluationForm as any)[key] || []).join("\n")}
+                      onChange={(e) => setEvaluationForm(prev => ({
+                        ...prev,
+                        [key]: e.target.value.split("\n").map(x => x.trim()).filter(Boolean),
+                      }))}
+                      placeholder={t("一行一条")}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div>
+                <Label htmlFor="notes">{t("评估备注")}</Label>
+                <Textarea
+                  id="notes"
+                  className="mt-1"
+                  value={evaluationForm.notes}
+                  onChange={(e) => setEvaluationForm(prev => ({
+                    ...prev,
+                    notes: e.target.value
+                  }))}
+                  rows={3}
+                  placeholder={t("详细的评估意见和改进建议...")}
+                />
+              </div>
             </div>
 
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setEvaluationDialogOpen(false)}>
+            <div className="flex justify-end gap-2 border-t pt-3">
+              <Button type="button" variant="outline" className="h-9" onClick={() => setEvaluationDialogOpen(false)}>
                 {t("取消")}
               </Button>
-              <Button type="submit">{t(editingEvaluation ? "保存修改" : "创建评估")}</Button>
+              <Button type="submit" className="h-9">{t(editingEvaluation ? "保存修改" : "创建评估")}</Button>
             </div>
           </form>
         </DialogContent>
