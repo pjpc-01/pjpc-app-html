@@ -1,16 +1,14 @@
 "use client"
 import { localDateKey } from '@/lib/date-utils'
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, type ReactNode } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import PageLayout from "@/components/layouts/PageLayout"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
@@ -23,9 +21,9 @@ import { GRADE_OPTIONS_ZH, gradeLabel, gradeRank } from "@/lib/grades"
 import { useCurrentTeacher } from "@/hooks/useCurrentTeacher"
 import { useTeachers } from "@/hooks/useTeachers"
 import {
-  FileText, Save, Send, Plus, Trash2, Edit, ArrowLeft,
-  Users, BookOpen, Target, AlertTriangle,
-  ClipboardList, User, Calendar, Image, Printer, Search, Layers, X } from "lucide-react"
+  FileText, Save, Send, Plus, Trash2, Edit,
+  Printer, Search, Layers, X } from "lucide-react"
+import { RowActions } from "@/components/ui/row-actions"
 import { toast } from "sonner"
 import { useLanguage } from "@/contexts/language-context"
 import { fetchAllPaged } from '@/lib/paged-client'
@@ -252,7 +250,7 @@ async function fetchReports(opts: { teacherId?: string; grade?: string; q?: stri
   // 真分页（以前 perPage=500，报告超过 500 条后列表就少东西）
   let items: any[] = []
   try {
-    items = await fetchAllPaged('student_reports', '')
+    items = await fetchAllPaged('teacher_teaching_reports', '')
   } catch {
     return { items: [], totalPages: 1, totalItems: 0 }
   }
@@ -631,18 +629,33 @@ export default function TeacherTeachingReportPage() {
     }
   }
 
-  const statusBadge = (status: string) => {
-    const map: Record<string, { label: string; variant: "default" | "secondary" | "outline" | "destructive" }> = {
-      draft: { label: "草稿", variant: "secondary" },
-      submitted: { label: "已提交", variant: "default" },
-      reviewed: { label: "已审核", variant: "outline" },
-    }
-    const s = map[status] || { label: status, variant: "secondary" as const }
-    return <Badge variant={s.variant}>{t(s.label)}</Badge>
+  // 状态：草稿（未提交）标琥珀，已提交 / 已审核用普通文字
+  const statusText = (status: string) => {
+    const map: Record<string, string> = { draft: "草稿", submitted: "已提交", reviewed: "已审核" }
+    return t(map[status] || status)
   }
+  const statusClass = (status: string) => (status === "draft" ? "text-amber-700" : "text-gray-500")
+
+  const periodLabel = (v: string) => {
+    const p = ASSESSMENT_PERIODS.find(x => x.value === v)
+    return p ? t(p.label) : (v || "—")
+  }
+  const fmtDate = (s: string) => String(s || "").slice(0, 10) || "—"
 
   // ── Render: List View ──
   if (viewMode === "list") {
+    const openReport = (r: any) => {
+      setViewReportId(r.id)
+      // 草稿直接进编辑态 —— 之前一律进「查看」，框全是灰的，老师以为填不了
+      setViewMode(r.status === "draft" && !binTab ? "edit" : "view")
+    }
+    const rowActions = (r: any): any[] => binTab
+      ? [
+          { label: t("还原"), onClick: () => handleRestore(r.id) },
+          { label: t("永久删除"), destructive: true, onClick: () => handlePermanentDelete(r.id) },
+        ]
+      : [{ label: t("删除"), destructive: true, onClick: () => handleDelete(r.id) }]
+
     return (
       <PageLayout
         title={t("教学进度与评估报告")}
@@ -652,30 +665,34 @@ export default function TeacherTeachingReportPage() {
         background="bg-gray-50"
         backUrl={user?.role === "teacher" ? "/teacher-workspace" : "/"}
         actions={
-          <Button onClick={handleStartNew} className="gap-2">
+          <Button onClick={handleStartNew} className="h-9 gap-1.5">
             <Plus className="h-4 w-4" />
             {t("新建报告")}
           </Button>
         }
       >
         <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5" />
-                {binTab ? t("🗑️ 回收站") : t("报告列表")}
-              </CardTitle>
-              <div className="flex gap-1">
-                <Button size="sm" variant={!binTab ? "default" : "ghost"} onClick={() => { setBinTab(false); setPage(1); }}>{t("报告列表")}</Button>
-                <Button size="sm" variant={binTab ? "default" : "ghost"} onClick={() => { setBinTab(true); setPage(1); }}>{t("🗑️ 回收站")}</Button>
+          <CardContent className="p-4">
+            {/* 工具栏：报告列表 / 回收站 + 筛选，一行 */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex h-9 shrink-0 items-center rounded-md border border-gray-200 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => { setBinTab(false); setPage(1) }}
+                  className={`h-8 rounded px-3 text-sm ${!binTab ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}
+                >
+                  {t("报告列表")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setBinTab(true); setPage(1) }}
+                  className={`h-8 rounded px-3 text-sm ${binTab ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"}`}
+                >
+                  {t("回收站")}
+                </button>
               </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {/* 筛选栏 */}
-            <div className="flex flex-wrap gap-3 mb-4">
-              <Select value={filterTeacher} onValueChange={(v) => { setFilterTeacher(v); setPage(1); }}>
-                <SelectTrigger className="w-[180px]">
+              <Select value={filterTeacher} onValueChange={(v) => { setFilterTeacher(v); setPage(1) }}>
+                <SelectTrigger className="h-9 w-[160px]">
                   <SelectValue placeholder={t("全部教师")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -687,8 +704,8 @@ export default function TeacherTeachingReportPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={filterGrade} onValueChange={(v) => { setFilterGrade(v); setPage(1); }}>
-                <SelectTrigger className="w-[140px]">
+              <Select value={filterGrade} onValueChange={(v) => { setFilterGrade(v); setPage(1) }}>
+                <SelectTrigger className="h-9 w-[120px]">
                   <SelectValue placeholder={t("全部年级")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -699,99 +716,101 @@ export default function TeacherTeachingReportPage() {
                 </SelectContent>
               </Select>
               <div className="relative">
-                <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
                 <Input
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setPage(1) }}
                   placeholder={t("搜索教师 / 科目 / 日期")}
-                  className="h-9 w-[220px] pl-7 text-sm"
+                  className="h-9 w-[200px] pl-8 text-sm"
                 />
               </div>
-              <Button variant="outline" size="sm" onClick={() => { setFilterTeacher(""); setFilterGrade(""); setSearch(""); setPage(1); }}>
-                {t("重置")}
-              </Button>
-            </div>
-            {loading ? (
-              <p className="text-gray-500 text-center py-8">{t("加载中...")}</p>
-            ) : reports.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
-                <FileText className="h-12 w-12 mx-auto mb-3 text-gray-300" />
-                <p>{t("暂无教学报告")}</p>
-                <Button onClick={handleStartNew} variant="outline" className="mt-3 gap-2">
-                  <Plus className="h-4 w-4" />
-                  {t("创建第一份报告")}
+              {(filterTeacher || filterGrade || search) && (
+                <Button variant="ghost" size="sm" className="h-9" onClick={() => { setFilterTeacher(""); setFilterGrade(""); setSearch(""); setPage(1) }}>
+                  {t("重置")}
                 </Button>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {reports.map((r: any) => (
-                  <div
-                    key={r.id}
-                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 cursor-pointer"
-                    onClick={() => {
-                      setViewReportId(r.id)
-                      // 草稿直接进编辑态 —— 之前一律进「查看」，框全是灰的，老师以为填不了
-                      setViewMode(r.status === "draft" && !binTab ? "edit" : "view")
-                    }}
-                  >
-                    <div className="flex items-center gap-4">
-                      <FileText className="h-8 w-8 text-blue-500" />
-                      <div>
-                        <div className="font-medium">
-                          {t(r.subject) || t("未指定科目")} — {t(r.grade) || t("未指定年级")}
-                        </div>
-                        <div className="text-sm text-gray-500">
-                          {r.teacher_name} · {r.date} · {ASSESSMENT_PERIODS.find(p => p.value === r.assessment_period)?.label ? t(ASSESSMENT_PERIODS.find(p => p.value === r.assessment_period)!.label) : r.assessment_period}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {statusBadge(r.status)}
-                      {binTab ? (
-                        <>
-                          <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); handleRestore(r.id); }}>
-                            {t("还原")}
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); handlePermanentDelete(r.id); }}>
-                            <Trash2 className="h-4 w-4 text-red-500" />
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleDelete(r.id)
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4 text-red-500" />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
+              )}
+            </div>
+
+            {loading ? (
+              <div className="mt-3 space-y-2">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="h-11 rounded-md bg-gray-100 animate-pulse" />
                 ))}
               </div>
-            )}
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between mt-6 pt-4 border-t">
-                <span className="text-sm text-gray-500">
-                  {t("共")} {totalItems} {t("条，每页")} {PER_PAGE} {t("条")}
-                </span>
-                <div className="flex gap-1">
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-                    <Button
-                      key={p}
-                      size="sm"
-                      variant={p === page ? "default" : "outline"}
-                      onClick={() => loadReports(p)}
-                      className="min-w-[32px] h-8"
-                    >
-                      {p}
-                    </Button>
+            ) : reports.length === 0 ? (
+              <p className="py-10 text-center text-sm text-gray-400">{t("暂无教学报告")}</p>
+            ) : (
+              <>
+                {/* 桌面表格 */}
+                <div className="hidden md:block mt-3 rounded-md border overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t("科目")}</TableHead>
+                        <TableHead className="w-24">{t("年级")}</TableHead>
+                        <TableHead>{t("教师")}</TableHead>
+                        <TableHead className="w-28">{t("日期")}</TableHead>
+                        <TableHead className="w-40">{t("评估期间")}</TableHead>
+                        <TableHead className="w-20">{t("状态")}</TableHead>
+                        <TableHead className="w-12"></TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {reports.map((r: any) => (
+                        <TableRow key={r.id} className="cursor-pointer" onClick={() => openReport(r)}>
+                          <TableCell className="py-2 text-sm font-medium">{t(r.subject) || t("未指定科目")}</TableCell>
+                          <TableCell className="py-2 text-sm text-gray-600 whitespace-nowrap">{t(r.grade) || t("未指定年级")}</TableCell>
+                          <TableCell className="py-2 text-sm text-gray-600 truncate max-w-[180px]" title={r.teacher_name || ""}>{r.teacher_name || "—"}</TableCell>
+                          <TableCell className="py-2 text-sm text-gray-600 whitespace-nowrap">{fmtDate(r.date)}</TableCell>
+                          <TableCell className="py-2 text-sm text-gray-600 whitespace-nowrap">{periodLabel(r.assessment_period)}</TableCell>
+                          <TableCell className={`py-2 text-xs whitespace-nowrap ${statusClass(r.status)}`}>{statusText(r.status)}</TableCell>
+                          <TableCell className="py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                            <RowActions actions={rowActions(r)} />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* 手机：一条一份 */}
+                <div className="md:hidden mt-3 rounded-md border divide-y">
+                  {reports.map((r: any) => (
+                    <div key={r.id} className="flex items-center justify-between gap-2 px-3 py-2.5">
+                      <div className="min-w-0 flex-1 cursor-pointer" onClick={() => openReport(r)}>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium truncate">{t(r.subject) || t("未指定科目")}</span>
+                          <span className={`text-xs shrink-0 ${statusClass(r.status)}`}>{statusText(r.status)}</span>
+                        </div>
+                        <div className="mt-0.5 text-xs text-gray-500 truncate">
+                          {[r.grade ? t(r.grade) : t("未指定年级"), r.teacher_name, fmtDate(r.date)].filter(Boolean).join(" · ")}
+                        </div>
+                        <div className="text-xs text-gray-500 truncate">{periodLabel(r.assessment_period)}</div>
+                      </div>
+                      <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <RowActions actions={rowActions(r)} />
+                      </div>
+                    </div>
                   ))}
                 </div>
+              </>
+            )}
+
+            {/* 数量 / 翻页常显 */}
+            {!loading && (
+              <div className="mt-3 flex items-center justify-between text-sm text-gray-500">
+                <span>{t("共")} {totalItems} {t("份")}</span>
+                {totalPages > 1 && (
+                  <div className="flex items-center gap-1">
+                    <Button size="sm" variant="outline" className="h-8" disabled={page <= 1} onClick={() => loadReports(page - 1)}>
+                      {t("上一页")}
+                    </Button>
+                    <span className="px-2 text-xs text-gray-500">{page} / {totalPages}</span>
+                    <Button size="sm" variant="outline" className="h-8" disabled={page >= totalPages} onClick={() => loadReports(page + 1)}>
+                      {t("下一页")}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </CardContent>
@@ -819,11 +838,11 @@ export default function TeacherTeachingReportPage() {
         body: JSON.stringify({ [field]: remaining }),
       })
       if (!res.ok) throw new Error(await res.text())
-      const urls = remaining.map(f => `/api/pocketbase-proxy/api/files/teacher_teaching_reports/${rec.id}/${f}`)
+      const newUrls = remaining.map(f => `/api/pocketbase-proxy/api/files/teacher_teaching_reports/${rec.id}/${f}`)
       setReport(prev => ({
         ...(prev as any),
         [field]: remaining,
-        [field === "photos" ? "_photos" : "_documents"]: urls,
+        [field === "photos" ? "_photos" : "_documents"]: newUrls,
       }))
       toast.success(t("已删除"))
     } catch (e: any) {
@@ -835,9 +854,14 @@ export default function TeacherTeachingReportPage() {
 
   const isView = viewMode === "view"
 
-  // Rating badge variant
-  const ratingVariant = (r: string) =>
-    r === "优秀" ? "default" : r === "良好" ? "secondary" : r === "中等" ? "outline" : "destructive"
+  // 只读时字段直接用文字，不用灰框
+  const readText = (v?: string) => (
+    <p className="text-sm text-gray-800 whitespace-pre-line py-1">{v || "—"}</p>
+  )
+
+  const SectionTitle = ({ children }: { children: ReactNode }) => (
+    <h3 className="mb-3 text-sm font-semibold text-gray-900">{children}</h3>
+  )
 
   return (
     <PageLayout
@@ -852,26 +876,22 @@ export default function TeacherTeachingReportPage() {
         <div className="flex gap-2">
           {isView ? (
             <>
-              <Button variant="outline" onClick={() => window.print()} className="gap-2">
+              <Button variant="outline" onClick={() => window.print()} className="h-9 gap-1.5">
                 <Printer className="h-4 w-4" />
                 {t("打印 / 存 PDF")}
               </Button>
-              <Button variant="outline" onClick={() => setViewMode("edit")} className="gap-2">
+              <Button onClick={() => setViewMode("edit")} className="h-9 gap-1.5">
                 <Edit className="h-4 w-4" />
                 {t("编辑")}
-              </Button>
-              <Button variant="outline" onClick={() => setViewMode("list")} className="gap-2">
-                <ArrowLeft className="h-4 w-4" />
-                {t("返回列表")}
               </Button>
             </>
           ) : (
             <>
-              <Button variant="outline" onClick={() => handleSave("draft")} disabled={saving} className="gap-2">
+              <Button variant="outline" onClick={() => handleSave("draft")} disabled={saving} className="h-9 gap-1.5">
                 <Save className="h-4 w-4" />
                 {t("保存草稿")}
               </Button>
-              <Button onClick={() => handleSave("submitted")} disabled={saving} className="gap-2">
+              <Button onClick={() => handleSave("submitted")} disabled={saving} className="h-9 gap-1.5">
                 <Send className="h-4 w-4" />
                 {t("提交报告")}
               </Button>
@@ -880,68 +900,49 @@ export default function TeacherTeachingReportPage() {
         </div>
       }
     >
-      <div className={"space-y-6" + (isView ? " print-area" : "")}>
+      <div className={isView ? "print-area" : ""}>
         {isView && (
-          <div className="no-print flex items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-            <span>{t("只读模式 —— 下面这些框点不动，要改请点右上角「编辑」。")}</span>
-            <Button size="sm" variant="outline" onClick={() => setViewMode("edit")} className="gap-1.5 shrink-0">
-              <Edit className="h-3.5 w-3.5" />
-              {t("编辑")}
-            </Button>
-          </div>
+          <p className="no-print mb-2 text-xs text-gray-500">
+            {t("只读模式 —— 下面这些框点不动，要改请点右上角「编辑」。")}
+          </p>
         )}
-        {/* ── SECTION 1: Header ── */}
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-center text-lg">{t("教学进度与学生学习评估表")}</CardTitle>
-          </CardHeader>
-        </Card>
+          <CardContent className="p-5 space-y-6">
+            {/* 打印时才出表头，屏幕上页头已经有标题 */}
+            <h2 className="hidden print:block text-center text-lg font-semibold">{t("教学进度与学生学习评估表")}</h2>
 
-        {/* ── SECTION 2: 评估期间 + 基本信息 ── */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Calendar className="h-4 w-4" />
-              {t("评估期间 & 基本信息")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {/* 评估期间 */}
-              <div>
-                <Label className="mb-2 block font-semibold">{t("评估期间 Assessment Period")}</Label>
-                <div className="flex gap-4 flex-wrap">
-                  {ASSESSMENT_PERIODS.map(p => (
-                    <label key={p.value} className="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        name="assessment_period"
-                        value={p.value}
-                        checked={report.assessment_period === p.value}
-                        onChange={() => updateField("assessment_period", p.value)}
-                        disabled={isView}
-                        className="h-4 w-4"
-                      />
-                      <span className="text-sm">{t(p.label)}</span>
-                    </label>
-                  ))}
-                </div>
+            {/* ── 评估期间 & 基本信息 ── */}
+            <section>
+              <SectionTitle>{t("评估期间 & 基本信息")}</SectionTitle>
+              <div className="mb-3">
+                {isView ? (
+                  <p className="text-sm text-gray-800">{report.assessment_period ? periodLabel(report.assessment_period) : "—"}</p>
+                ) : (
+                  <div className="flex gap-x-6 gap-y-2 flex-wrap">
+                    {ASSESSMENT_PERIODS.map(p => (
+                      <label key={p.value} className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name="assessment_period"
+                          value={p.value}
+                          checked={report.assessment_period === p.value}
+                          onChange={() => updateField("assessment_period", p.value)}
+                          className="h-4 w-4"
+                        />
+                        <span className="text-sm">{t(p.label)}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
-
-              <Separator />
-
-              {/* 基本信息 grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div>
-                  <Label>{t("教师 Teacher")}</Label>
+                  <Label className="text-xs text-gray-500">{t("教师 Teacher")}</Label>
                   {isView ? (
-                    <Input value={report.teacher_name} disabled />
+                    <p className="mt-1 text-sm text-gray-900">{report.teacher_name || "—"}</p>
                   ) : (
-                    <Select
-                      value={report.teacher_id || ""}
-                      onValueChange={selectTeacher}
-                    >
-                      <SelectTrigger>
+                    <Select value={report.teacher_id || ""} onValueChange={selectTeacher}>
+                      <SelectTrigger className="mt-1 h-9">
                         <SelectValue placeholder={t("选择教师...")} />
                       </SelectTrigger>
                       <SelectContent className="max-h-64 overflow-y-auto">
@@ -955,15 +956,12 @@ export default function TeacherTeachingReportPage() {
                   )}
                 </div>
                 <div>
-                  <Label>{t("科目 Subject")}</Label>
+                  <Label className="text-xs text-gray-500">{t("科目 Subject")}</Label>
                   {isView ? (
-                    <Input value={t(report.subject) || ""} disabled />
+                    <p className="mt-1 text-sm text-gray-900">{t(report.subject) || "—"}</p>
                   ) : (
-                    <Select
-                      value={report.subject || ""}
-                      onValueChange={v => updateField("subject", v)}
-                    >
-                      <SelectTrigger>
+                    <Select value={report.subject || ""} onValueChange={v => updateField("subject", v)}>
+                      <SelectTrigger className="mt-1 h-9">
                         <SelectValue placeholder={t("选择科目...")} />
                       </SelectTrigger>
                       <SelectContent className="max-h-64 overflow-y-auto">
@@ -975,15 +973,12 @@ export default function TeacherTeachingReportPage() {
                   )}
                 </div>
                 <div>
-                  <Label>{t("年级 Grade")}</Label>
+                  <Label className="text-xs text-gray-500">{t("年级 Grade")}</Label>
                   {isView ? (
-                    <Input value={t(report.grade) || ""} disabled />
+                    <p className="mt-1 text-sm text-gray-900">{t(report.grade) || "—"}</p>
                   ) : (
-                    <Select
-                      value={report.grade || ""}
-                      onValueChange={v => updateField("grade", v)}
-                    >
-                      <SelectTrigger>
+                    <Select value={report.grade || ""} onValueChange={v => updateField("grade", v)}>
+                      <SelectTrigger className="mt-1 h-9">
                         <SelectValue placeholder={t("选择年级...")} />
                       </SelectTrigger>
                       <SelectContent className="max-h-64 overflow-y-auto">
@@ -995,235 +990,231 @@ export default function TeacherTeachingReportPage() {
                   )}
                 </div>
                 <div>
-                  <Label>{t("填写日期 Date")}</Label>
-                  <Input
-                    type="date"
-                    value={report.date}
-                    onChange={e => updateField("date", e.target.value)}
-                    disabled={isView}
-                  />
+                  <Label className="text-xs text-gray-500">{t("填写日期 Date")}</Label>
+                  {isView ? (
+                    <p className="mt-1 text-sm text-gray-900">{fmtDate(report.date)}</p>
+                  ) : (
+                    <Input
+                      type="date"
+                      value={report.date}
+                      onChange={e => updateField("date", e.target.value)}
+                      className="mt-1 h-9"
+                    />
+                  )}
                 </div>
               </div>
-            </div>
-          </CardContent>
-        </Card>
+            </section>
 
-        {/* ── SECTION 3: 教学进度 ── */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <BookOpen className="h-4 w-4" />
-              {t("教学进度 Teaching Progress")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div>
-                <Label>{t("本阶段已完成的教学内容")}</Label>
-                <Textarea
-                  value={report.teaching_content}
-                  onChange={e => updateField("teaching_content", e.target.value)}
-                  disabled={isView}
-                  placeholder={t("教材 / 单元 / 章节，每行一个")}
-                  rows={4}
-                />
-              </div>
-
-              <Separator />
-
-              <div>
-                <Label className="mb-2 block font-semibold">{t("目前教学进度")}</Label>
-                <div className="flex gap-4 flex-wrap mb-3">
-                  {PROGRESS_STATUSES.map(p => (
-                    <label key={p.value} className="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        name="progress_status"
-                        value={p.value}
-                        checked={report.progress_status === p.value}
-                        onChange={() => updateField("progress_status", p.value)}
-                        disabled={isView}
-                        className="h-4 w-4"
-                      />
-                      <span className="text-sm">{t(p.label)}</span>
-                    </label>
-                  ))}
+            {/* ── 教学进度 ── */}
+            <section className="border-t pt-5">
+              <SectionTitle>{t("教学进度 Teaching Progress")}</SectionTitle>
+              <div className="space-y-3">
+                <div>
+                  <Label>{t("本阶段已完成的教学内容")}</Label>
+                  {isView ? readText(report.teaching_content) : (
+                    <Textarea
+                      value={report.teaching_content}
+                      onChange={e => updateField("teaching_content", e.target.value)}
+                      placeholder={t("教材 / 单元 / 章节，每行一个")}
+                      rows={4}
+                      className="mt-1"
+                    />
+                  )}
                 </div>
-              </div>
-
-              <div>
-                <Label>{t("原因 Reason")}</Label>
-                <Textarea
-                  value={report.progress_reason}
-                  onChange={e => updateField("progress_reason", e.target.value)}
-                  disabled={isView}
-                  rows={2}
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* ── SECTION 4: 学生程度分析（打分 + 程度分类） ── */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Target className="h-4 w-4" />
-              {t("学生程度分析 Student Performance Analysis")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-            {/* 选学生：下拉按年级分组排序；批量添加 = 年级打勾 + 单个打勾 */}
-            {!isView && (() => {
-              const notAdded = (list: any[]) => list.filter((s: any) =>
-                !report.student_performances.some(p => p.student_name === (s.name || s.student_name)))
-              const gradeOf = (s: any) => toGradeDisplay(s.grade) || t("未填年级")
-              const allStudents = notAdded(centerStudents).slice().sort((a: any, b: any) => {
-                const d = gradeRank(gradeOf(a)) - gradeRank(gradeOf(b))
-                return d !== 0 ? d : String(a.name || a.student_name || "").localeCompare(String(b.name || b.student_name || ""))
-              })
-              const groups = Array.from(new Set(allStudents.map((s: any) => gradeOf(s))))
-                .sort((a: string, b: string) => gradeRank(a) - gradeRank(b))
-                .map((g: string) => ({ grade: g, students: allStudents.filter((s: any) => gradeOf(s) === g) }))
-              const pendingIds = new Set(bulkPending.map(x => x.id))
-              const toggleOne = (s: any) => setBulkPending(prev =>
-                prev.some(x => x.id === s.id) ? prev.filter(x => x.id !== s.id) : [...prev, s])
-              const toggleGrade = (gStu: any[]) => setBulkPending(prev => {
-                const allIn = gStu.every(s => prev.some(x => x.id === s.id))
-                return allIn ? prev.filter(x => !gStu.some(s => s.id === x.id)) : [...prev, ...gStu.filter(s => !prev.some(x => x.id === s.id))]
-              })
-              return (
-                <div className="space-y-3 mb-4">
-                  <div className="flex gap-2 flex-wrap items-center">
-                    <Select value="" onValueChange={addStudentToPerformance}>
-                      <SelectTrigger className="w-[300px]">
-                        <SelectValue placeholder={`${t("选择学生添加...")}（${t("全部")} ${allStudents.length} ${t("人")}）`} />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-80 overflow-y-auto">
-                        {allStudents.length === 0 ? (
-                          <div className="px-2 py-4 text-sm text-gray-400 text-center">{t("没有可添加的学生")}</div>
-                        ) : (
-                          groups.map(g => (
-                            <SelectGroup key={g.grade}>
-                              <SelectLabel>{`${g.grade} — ${g.students.length} ${t("人")}`}</SelectLabel>
-                              {g.students.map((s: any) => (
-                                <SelectItem key={s.id} value={s.id}>{s.name || s.student_name}</SelectItem>
-                              ))}
-                            </SelectGroup>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
-
-                    <Button type="button" size="sm" variant={bulkOpen ? "default" : "outline"}
-                      onClick={() => { setBulkOpen(!bulkOpen); setBulkPending([]) }}>
-                      <Layers className="h-4 w-4 mr-1" />
-                      {t("批量添加")}
-                    </Button>
-
-                    {report.student_performances.length > 0 && (
-                      <Button type="button" size="sm" variant="ghost" onClick={clearPerformances} className="text-red-600 hover:bg-red-50">
-                        {t("清空名单")}
-                      </Button>
-                    )}
-                    <span className="text-xs text-gray-400 self-center">
-                      {`${t("名单已有")} ${report.student_performances.length} ${t("人")}`}
-                    </span>
-                  </div>
-
-                  {bulkOpen && (
-                    <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3 space-y-2">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="flex items-center gap-2 text-sm font-medium text-amber-900">
-                          <Layers className="h-4 w-4" />{t("打勾选择（点年级＝整级，点名字＝单人）")}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <Button type="button" size="sm" variant="outline" className="h-7 text-xs bg-white"
-                            onClick={() => setBulkPending(bulkPending.length === allStudents.length ? [] : allStudents.slice())}>
-                            {bulkPending.length === allStudents.length && allStudents.length > 0 ? t("全不选") : t("全选")}
-                          </Button>
-                          <Button type="button" variant="ghost" size="sm" className="h-6 text-xs" onClick={() => { setBulkOpen(false); setBulkPending([]) }}>
-                            <X className="h-3 w-3 mr-1" />{t("关闭")}
-                          </Button>
-                        </div>
-                      </div>
-
-                      <div className="max-h-80 overflow-y-auto rounded border bg-white">
-                        {groups.length === 0 && <p className="px-3 py-4 text-xs text-gray-500">{t("没有可添加的学生")}</p>}
-                        {groups.map(g => {
-                          const selCount = g.students.filter(s => pendingIds.has(s.id)).length
-                          const allIn = selCount === g.students.length && g.students.length > 0
-                          return (
-                            <div key={g.grade}>
-                              <div className="flex items-center gap-2 border-b bg-gray-50 px-2 py-1.5">
-                                <Checkbox
-                                  checked={allIn ? true : selCount > 0 ? "indeterminate" : false}
-                                  onCheckedChange={() => toggleGrade(g.students)}
-                                />
-                                <span className="text-xs font-semibold text-gray-800">{t(g.grade)}</span>
-                                <span className="text-[11px] text-gray-500">
-                                  {selCount > 0 ? `${selCount}/` : ""}{g.students.length} {t("人")}
-                                </span>
-                              </div>
-                              {g.students.map((s: any) => (
-                                <label key={s.id} className="flex items-center gap-2 border-b border-gray-50 px-2 py-1 text-xs hover:bg-amber-50 cursor-pointer">
-                                  <Checkbox checked={pendingIds.has(s.id)} onCheckedChange={() => toggleOne(s)} />
-                                  <span className="flex-1 truncate">{s.name || s.student_name}</span>
-                                  <span className="text-[11px] text-gray-400 shrink-0">{t(g.grade)}</span>
-                                </label>
-                              ))}
-                            </div>
-                          )
-                        })}
-                      </div>
-
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Button type="button" size="sm" disabled={bulkPending.length === 0}
-                          onClick={() => { addAllStudentsToPerformance(bulkPending); setBulkPending([]); setBulkOpen(false) }}>
-                          {`${t("加入名单")} ${bulkPending.length} ${t("人")}`}
-                        </Button>
-                        {bulkPending.length > 0 && (
-                          <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setBulkPending([])}>
-                            {t("清空选择")}
-                          </Button>
-                        )}
-                      </div>
+                <div>
+                  <Label className="mb-2 block">{t("目前教学进度")}</Label>
+                  {isView ? (
+                    <p className="text-sm text-gray-800">
+                      {report.progress_status
+                        ? t(PROGRESS_STATUSES.find(p => p.value === report.progress_status)?.label || report.progress_status)
+                        : "—"}
+                    </p>
+                  ) : (
+                    <div className="flex gap-x-6 gap-y-2 flex-wrap">
+                      {PROGRESS_STATUSES.map(p => (
+                        <label key={p.value} className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="progress_status"
+                            value={p.value}
+                            checked={report.progress_status === p.value}
+                            onChange={() => updateField("progress_status", p.value)}
+                            className="h-4 w-4"
+                          />
+                          <span className="text-sm">{t(p.label)}</span>
+                        </label>
+                      ))}
                     </div>
                   )}
                 </div>
-              )
-            })()}
-              {/* 学生程度表格 */}
+                <div>
+                  <Label>{t("原因 Reason")}</Label>
+                  {isView ? readText(report.progress_reason) : (
+                    <Textarea
+                      value={report.progress_reason}
+                      onChange={e => updateField("progress_reason", e.target.value)}
+                      rows={2}
+                      className="mt-1"
+                    />
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* ── 学生程度分析（打分 + 分类 + 评语合成一张表） ── */}
+            <section className="border-t pt-5">
+              <SectionTitle>{t("学生程度分析 Student Performance Analysis")}</SectionTitle>
+
+              {/* 选学生：下拉按年级分组排序；批量添加 = 年级打勾 + 单个打勾 */}
+              {!isView && (() => {
+                const notAdded = (list: any[]) => list.filter((s: any) =>
+                  !report.student_performances.some(p => p.student_name === (s.name || s.student_name)))
+                const gradeOf = (s: any) => toGradeDisplay(s.grade) || t("未填年级")
+                const allStudents = notAdded(centerStudents).slice().sort((a: any, b: any) => {
+                  const d = gradeRank(gradeOf(a)) - gradeRank(gradeOf(b))
+                  return d !== 0 ? d : String(a.name || a.student_name || "").localeCompare(String(b.name || b.student_name || ""))
+                })
+                const groups = Array.from(new Set(allStudents.map((s: any) => gradeOf(s))))
+                  .sort((a: string, b: string) => gradeRank(a) - gradeRank(b))
+                  .map((g: string) => ({ grade: g, students: allStudents.filter((s: any) => gradeOf(s) === g) }))
+                const pendingIds = new Set(bulkPending.map(x => x.id))
+                const toggleOne = (s: any) => setBulkPending(prev =>
+                  prev.some(x => x.id === s.id) ? prev.filter(x => x.id !== s.id) : [...prev, s])
+                const toggleGrade = (gStu: any[]) => setBulkPending(prev => {
+                  const allIn = gStu.every(s => prev.some(x => x.id === s.id))
+                  return allIn ? prev.filter(x => !gStu.some(s => s.id === x.id)) : [...prev, ...gStu.filter(s => !prev.some(x => x.id === s.id))]
+                })
+                return (
+                  <div className="space-y-3 mb-3">
+                    <div className="flex gap-2 flex-wrap items-center">
+                      <Select value="" onValueChange={addStudentToPerformance}>
+                        <SelectTrigger className="h-9 w-full sm:w-[260px]">
+                          <SelectValue placeholder={`${t("选择学生添加...")}（${t("全部")} ${allStudents.length} ${t("人")}）`} />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-80 overflow-y-auto">
+                          {allStudents.length === 0 ? (
+                            <div className="px-2 py-4 text-center text-sm text-gray-400">{t("没有可添加的学生")}</div>
+                          ) : (
+                            groups.map(g => (
+                              <SelectGroup key={g.grade}>
+                                <SelectLabel>{`${g.grade} — ${g.students.length} ${t("人")}`}</SelectLabel>
+                                {g.students.map((s: any) => (
+                                  <SelectItem key={s.id} value={s.id}>{s.name || s.student_name}</SelectItem>
+                                ))}
+                              </SelectGroup>
+                            ))
+                          )}
+                        </SelectContent>
+                      </Select>
+
+                      <Button type="button" size="sm" variant={bulkOpen ? "default" : "outline"} className="h-9"
+                        onClick={() => { setBulkOpen(!bulkOpen); setBulkPending([]) }}>
+                        <Layers className="h-4 w-4 mr-1" />
+                        {t("批量添加")}
+                      </Button>
+
+                      <span className="text-xs text-gray-500">
+                        {`${t("名单已有")} ${report.student_performances.length} ${t("人")}`}
+                      </span>
+                      {report.student_performances.length > 0 && (
+                        <button type="button" onClick={clearPerformances} className="text-xs text-gray-400 hover:text-red-600">
+                          {t("清空名单")}
+                        </button>
+                      )}
+                    </div>
+
+                    {bulkOpen && (
+                      <div className="rounded-md border bg-gray-50 p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-xs text-gray-600">{t("打勾选择（点年级＝整级，点名字＝单人）")}</span>
+                          <div className="flex items-center gap-2">
+                            <Button type="button" size="sm" variant="outline" className="h-7 text-xs bg-white"
+                              onClick={() => setBulkPending(bulkPending.length === allStudents.length ? [] : allStudents.slice())}>
+                              {bulkPending.length === allStudents.length && allStudents.length > 0 ? t("全不选") : t("全选")}
+                            </Button>
+                            <button type="button" className="text-xs text-gray-500 hover:text-gray-800" onClick={() => { setBulkOpen(false); setBulkPending([]) }}>
+                              <X className="h-3 w-3 inline mr-0.5" />{t("关闭")}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="max-h-80 overflow-y-auto rounded border bg-white">
+                          {groups.length === 0 && <p className="px-3 py-4 text-xs text-gray-500">{t("没有可添加的学生")}</p>}
+                          {groups.map(g => {
+                            const selCount = g.students.filter(s => pendingIds.has(s.id)).length
+                            const allIn = selCount === g.students.length && g.students.length > 0
+                            return (
+                              <div key={g.grade}>
+                                <div className="flex items-center gap-2 border-b bg-gray-50 px-2 py-1.5">
+                                  <Checkbox
+                                    checked={allIn ? true : selCount > 0 ? "indeterminate" : false}
+                                    onCheckedChange={() => toggleGrade(g.students)}
+                                  />
+                                  <span className="text-xs font-semibold text-gray-800">{t(g.grade)}</span>
+                                  <span className="text-[11px] text-gray-500">
+                                    {selCount > 0 ? `${selCount}/` : ""}{g.students.length} {t("人")}
+                                  </span>
+                                </div>
+                                {g.students.map((s: any) => (
+                                  <label key={s.id} className="flex items-center gap-2 border-b border-gray-50 px-2 py-1 text-xs hover:bg-gray-50 cursor-pointer">
+                                    <Checkbox checked={pendingIds.has(s.id)} onCheckedChange={() => toggleOne(s)} />
+                                    <span className="flex-1 truncate">{s.name || s.student_name}</span>
+                                    <span className="text-[11px] text-gray-400 shrink-0">{t(g.grade)}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )
+                          })}
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Button type="button" size="sm" disabled={bulkPending.length === 0}
+                            onClick={() => { addAllStudentsToPerformance(bulkPending); setBulkPending([]); setBulkOpen(false) }}>
+                            {`${t("加入名单")} ${bulkPending.length} ${t("人")}`}
+                          </Button>
+                          {bulkPending.length > 0 && (
+                            <button type="button" className="text-xs text-gray-500 hover:text-gray-800" onClick={() => setBulkPending([])}>
+                              {t("清空选择")}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
+
               {report.student_performances.length === 0 ? (
-                <p className="text-gray-400 text-center py-4">{t("尚未添加学生")}</p>
+                <p className="py-4 text-center text-sm text-gray-400">{t("尚未添加学生")}</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <Table>
+                <div className="overflow-x-auto rounded-md border">
+                  <Table className="min-w-[900px]">
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-10">No</TableHead>
-                        <TableHead>Name</TableHead>
-                        <TableHead>{t("年级")}</TableHead>
+                        <TableHead>{t("姓名")}</TableHead>
+                        <TableHead className="w-16">{t("年级")}</TableHead>
                         {PERFORMANCE_COLUMNS.map(col => (
                           <TableHead key={col.key} className="text-center">{t(col.label)}</TableHead>
                         ))}
-                        <TableHead className="text-center w-32">{t("程度分类")}</TableHead>
+                        <TableHead className="text-center w-24">{t("程度分类")}</TableHead>
+                        <TableHead className="min-w-[220px]">{t("评语（自动进学生报告）")}</TableHead>
+                        {!isView && <TableHead className="w-8"></TableHead>}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {report.student_performances.map((perf, idx) => (
                         <TableRow key={idx}>
-                          <TableCell>{idx + 1}</TableCell>
-                          <TableCell className="font-medium">{perf.student_name}</TableCell>
-                          <TableCell className="text-sm text-gray-500">{perf.student_grade}</TableCell>
+                          <TableCell className="text-sm text-gray-500">{idx + 1}</TableCell>
+                          <TableCell className="py-2 text-sm font-medium">{perf.student_name}</TableCell>
+                          <TableCell className="text-sm text-gray-500 whitespace-nowrap">{perf.student_grade}</TableCell>
                           {PERFORMANCE_COLUMNS.map(col => (
-                            <TableCell key={col.key} className="text-center">
+                            <TableCell key={col.key} className="text-center py-2">
                               {isView ? (
                                 perf[col.key] ? (
-                                  <Badge variant={ratingVariant(perf[col.key])}>
+                                  <span className={`text-xs ${perf[col.key] === "待改善" ? "text-red-600" : "text-gray-700"}`}>
                                     {t(perf[col.key])}
-                                  </Badge>
+                                  </span>
                                 ) : (
                                   <span className="text-xs text-gray-300">—</span>
                                 )
@@ -1232,7 +1223,7 @@ export default function TeacherTeachingReportPage() {
                                   value={perf[col.key] || undefined}
                                   onValueChange={v => updatePerformance(idx, col.key, v)}
                                 >
-                                  <SelectTrigger className="w-24 h-8 text-xs">
+                                  <SelectTrigger className="w-[84px] h-8 text-xs">
                                     <SelectValue placeholder="—" />
                                   </SelectTrigger>
                                   <SelectContent>
@@ -1244,442 +1235,368 @@ export default function TeacherTeachingReportPage() {
                               )}
                             </TableCell>
                           ))}
-                          <TableCell className="text-center">
+                          <TableCell className="text-center py-2">
                             {isView ? (
                               analysisLevels[idx] === "excellent" ? (
-                                <Badge variant="default" className="bg-green-600">{t("掌握良好")}</Badge>
+                                <span className="text-xs text-gray-700">{t("掌握良好")}</span>
                               ) : analysisLevels[idx] === "attention" ? (
-                                <Badge variant="destructive">{t("需关注")}</Badge>
+                                <span className="text-xs text-red-600">{t("需关注")}</span>
                               ) : (
-                                <span className="text-gray-400 text-sm">—</span>
+                                <span className="text-xs text-gray-300">—</span>
                               )
                             ) : (
-                              <div className="flex gap-1 justify-center">
-                                <Button
-                                  size="sm"
-                                  variant={analysisLevels[idx] === "excellent" ? "default" : "outline"}
-                                  className="h-7 text-xs px-2"
+                              <div className="flex gap-2 justify-center">
+                                <button
+                                  type="button"
                                   onClick={() => setAnalysisForStudent(idx, "excellent")}
+                                  className={`text-xs ${analysisLevels[idx] === "excellent" ? "font-semibold text-gray-900" : "text-gray-400 hover:text-gray-700"}`}
                                 >
                                   {t("优秀")}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant={analysisLevels[idx] === "attention" ? "destructive" : "outline"}
-                                  className="h-7 text-xs px-2"
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => setAnalysisForStudent(idx, "attention")}
+                                  className={`text-xs ${analysisLevels[idx] === "attention" ? "font-semibold text-red-600" : "text-gray-400 hover:text-gray-700"}`}
                                 >
                                   {t("关注")}
-                                </Button>
+                                </button>
                               </div>
                             )}
                           </TableCell>
+                          <TableCell className="py-2 align-top">
+                            {isView ? (
+                              perf.comment ? (
+                                <p className="whitespace-pre-line text-xs text-gray-700">{perf.comment}</p>
+                              ) : (
+                                <span className="text-xs text-gray-300">—</span>
+                              )
+                            ) : (
+                              <Textarea
+                                rows={2}
+                                value={perf.comment || ""}
+                                onChange={e => updatePerformance(idx, "comment", e.target.value)}
+                                placeholder={t("写一句评语，提交后自动写进该学期学生报告")}
+                                className="min-h-[48px] w-[220px] text-xs"
+                              />
+                            )}
+                          </TableCell>
+                          {!isView && (
+                            <TableCell className="py-2">
+                              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => removePerformance(idx)}>
+                                <Trash2 className="h-3.5 w-3.5 text-gray-400" />
+                              </Button>
+                            </TableCell>
+                          )}
                         </TableRow>
                       ))}
                     </TableBody>
                   </Table>
                 </div>
               )}
-              <Separator />
 
               {/* 学生普遍遇到的问题 */}
-              <div>
-                <Label className="font-semibold mb-2 block">{t("学生普遍遇到的问题")}</Label>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                  {PROBLEM_OPTIONS.map(problem => (
-                    <label key={problem} className="flex items-center gap-2">
-                      <Checkbox
-                        checked={report.common_problems.includes(problem)}
-                        onCheckedChange={() => toggleArrayField("common_problems", problem)}
-                        disabled={isView}
-                      />
-                      <span className="text-sm">{t(problem)}</span>
-                    </label>
-                  ))}
-                </div>
-                <div className="mt-2 flex items-center gap-2">
-                  <span className="text-sm">{t("其他：")}</span>
-                  <Input
-                    value={report.other_problem}
-                    onChange={e => updateField("other_problem", e.target.value)}
-                    disabled={isView}
-                    className="max-w-xs"
-                  />
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* ── SECTION 5: 学生整体学习表现（只留评语） ── */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Users className="h-4 w-4" />
-              {t("学生整体学习表现 Overall Class Performance")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {report.student_performances.length === 0 ? (
-              <p className="text-gray-400 text-center py-4">{t("尚未添加学生")}</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-10">No</TableHead>
-                      <TableHead>Name</TableHead>
-                      <TableHead>{t("年级")}</TableHead>
-                      <TableHead className="min-w-[240px]">{t("评语（自动进学生报告）")}</TableHead>
-                      {!isView && <TableHead className="w-10"></TableHead>}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {report.student_performances.map((perf, idx) => (
-                      <TableRow key={idx}>
-                        <TableCell>{idx + 1}</TableCell>
-                        <TableCell className="font-medium">{perf.student_name}</TableCell>
-                        <TableCell className="text-sm text-gray-500">{perf.student_grade}</TableCell>
-                        <TableCell className="align-top">
-                          {isView ? (
-                            <p className="whitespace-pre-line text-xs text-gray-700 max-w-[260px]">
-                              {perf.comment ? perf.comment : <span className="text-gray-300">—</span>}
-                            </p>
-                          ) : (
-                            <Textarea
-                              rows={2}
-                              value={perf.comment || ""}
-                              onChange={e => updatePerformance(idx, "comment", e.target.value)}
-                              placeholder={t("写一句评语，提交后自动写进该学期学生报告")}
-                              className="min-h-[52px] w-[240px] text-xs"
-                            />
-                          )}
-                        </TableCell>
-                        {!isView && (
-                          <TableCell>
-                            <Button size="sm" variant="ghost" onClick={() => removePerformance(idx)}>
-                              <Trash2 className="h-4 w-4 text-red-500" />
-                            </Button>
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-
-        {/* ── SECTION 6: 教学总结 ── */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ClipboardList className="h-4 w-4" />
-              {t("本阶段教学总结 Teacher&apos;s Summary")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div>
-                <Label className="font-semibold">{t("最大进步")}</Label>
-                <Textarea
-                  value={report.biggest_progress}
-                  onChange={e => updateField("biggest_progress", e.target.value)}
-                  disabled={isView}
-                  rows={3}
-                />
-              </div>
-              <div>
-                <Label className="font-semibold">{t("主要挑战")}</Label>
-                <Textarea
-                  value={report.main_challenge}
-                  onChange={e => updateField("main_challenge", e.target.value)}
-                  disabled={isView}
-                  rows={3}
-                />
-              </div>
-              <div>
-                <Label className="font-semibold">{t("教学成效")}</Label>
-                <Textarea
-                  value={report.teaching_effectiveness}
-                  onChange={e => updateField("teaching_effectiveness", e.target.value)}
-                  disabled={isView}
-                  rows={3}
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* ── SECTION 7: 下一阶段教学计划 ── */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Target className="h-4 w-4" />
-              {t("下一阶段教学计划 Next Teaching Plan")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                {PLAN_OPTIONS.map(plan => (
-                  <label key={plan} className="flex items-center gap-2">
-                    <Checkbox
-                      checked={report.next_plan_options.includes(plan)}
-                      onCheckedChange={() => toggleArrayField("next_plan_options", plan)}
-                      disabled={isView}
-                    />
-                    <span className="text-sm">{t(plan)}</span>
-                  </label>
-                ))}
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm">{t("其他：")}</span>
-                <Input
-                  value={report.next_plan_other}
-                  onChange={e => updateField("next_plan_other", e.target.value)}
-                  disabled={isView}
-                  className="max-w-xs"
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* ── SECTION 8: 需中心协助事项 ── */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <AlertTriangle className="h-4 w-4" />
-              {t("需要中心协助事项 (如有)")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Textarea
-              value={report.assistance_needed}
-              onChange={e => updateField("assistance_needed", e.target.value)}
-              disabled={isView}
-              rows={3}
-              placeholder={t("需要中心协助的事项...")}
-            />
-          </CardContent>
-        </Card>
-
-        {/* ── SECTION 9: 签名 ── */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <User className="h-4 w-4" />
-              {t("签名")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <Label>{t("教师签名")}</Label>
-                <Input
-                  value={report.teacher_signature}
-                  onChange={e => updateField("teacher_signature", e.target.value)}
-                  disabled={isView}
-                  placeholder={t("教师签名")}
-                />
-              </div>
-              <div>
-                <Label>{t("审核")}</Label>
-                <Input
-                  value={report.reviewer}
-                  onChange={e => updateField("reviewer", e.target.value)}
-                  disabled={isView}
-                  placeholder={t("审核人")}
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* ── SECTION 10: 照片 & 文档上传 ── */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Image className="h-4 w-4" />
-              {t("照片 & 文档")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {/* 照片上传 */}
-              <div>
-                <Label className="font-semibold mb-2 block">{t("照片（课堂活动、学生作业等）")}</Label>
+              <div className="mt-4">
+                <Label className="mb-2 block font-medium">{t("学生普遍遇到的问题")}</Label>
                 {isView ? (
-                  <div className="flex gap-3 flex-wrap">
-                    {((report as any)._photos || []).length ? (report as any)._photos.map((url: string, i: number) => (
-                      <div key={i} className="flex flex-col items-center gap-1">
-                        <a href={url} target="_blank" rel="noopener noreferrer">
-                          <img src={url} alt={`photo-${i}`} className="h-20 w-20 object-cover rounded border" />
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => removeExistingAttachment("photos", i)}
-                          disabled={saving}
-                          className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[11px] text-red-600 hover:bg-red-100 disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3 w-3" />{t("删除")}
-                        </button>
-                      </div>
-                    )) : <span className="text-sm text-gray-400">{t("无照片")}</span>}
-                  </div>
+                  <p className="text-sm text-gray-800">
+                    {[...report.common_problems, report.other_problem].filter(Boolean).join("、") || "—"}
+                  </p>
                 ) : (
                   <>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                      {PROBLEM_OPTIONS.map(problem => (
+                        <label key={problem} className="flex items-center gap-2">
+                          <Checkbox
+                            checked={report.common_problems.includes(problem)}
+                            onCheckedChange={() => toggleArrayField("common_problems", problem)}
+                          />
+                          <span className="text-sm">{t(problem)}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <div className="mt-2 flex items-center gap-2">
+                      <span className="text-sm text-gray-500">{t("其他：")}</span>
+                      <Input
+                        value={report.other_problem}
+                        onChange={e => updateField("other_problem", e.target.value)}
+                        className="max-w-xs h-9"
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+            </section>
+
+            {/* ── 本阶段教学总结 ── */}
+            <section className="border-t pt-5">
+              <SectionTitle>{t("本阶段教学总结 Teacher&apos;s Summary")}</SectionTitle>
+              <div className="space-y-3">
+                <div>
+                  <Label>{t("最大进步")}</Label>
+                  {isView ? readText(report.biggest_progress) : (
+                    <Textarea value={report.biggest_progress} onChange={e => updateField("biggest_progress", e.target.value)} rows={3} className="mt-1" />
+                  )}
+                </div>
+                <div>
+                  <Label>{t("主要挑战")}</Label>
+                  {isView ? readText(report.main_challenge) : (
+                    <Textarea value={report.main_challenge} onChange={e => updateField("main_challenge", e.target.value)} rows={3} className="mt-1" />
+                  )}
+                </div>
+                <div>
+                  <Label>{t("教学成效")}</Label>
+                  {isView ? readText(report.teaching_effectiveness) : (
+                    <Textarea value={report.teaching_effectiveness} onChange={e => updateField("teaching_effectiveness", e.target.value)} rows={3} className="mt-1" />
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* ── 下一阶段教学计划 ── */}
+            <section className="border-t pt-5">
+              <SectionTitle>{t("下一阶段教学计划 Next Teaching Plan")}</SectionTitle>
+              {isView ? (
+                <p className="text-sm text-gray-800">
+                  {[...report.next_plan_options, report.next_plan_other].filter(Boolean).join("、") || "—"}
+                </p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    {PLAN_OPTIONS.map(plan => (
+                      <label key={plan} className="flex items-center gap-2">
+                        <Checkbox
+                          checked={report.next_plan_options.includes(plan)}
+                          onCheckedChange={() => toggleArrayField("next_plan_options", plan)}
+                        />
+                        <span className="text-sm">{t(plan)}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="text-sm text-gray-500">{t("其他：")}</span>
                     <Input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={(e) => {
-                        const files = Array.from(e.target.files || [])
-                        setPhotoFiles(prev => [...prev, ...files])
-                      }}
-                      className="mb-2"
+                      value={report.next_plan_other}
+                      onChange={e => updateField("next_plan_other", e.target.value)}
+                      className="max-w-xs h-9"
                     />
-                    {photoFiles.length > 0 && (
-                      <div className="flex gap-2 flex-wrap mt-2">
-                        {photoFiles.map((f, i) => (
-                          <div key={i} className="relative group">
-                            <img
-                              src={URL.createObjectURL(f)}
-                              alt={f.name}
-                              className="h-16 w-16 object-cover rounded border"
-                            />
-                            <button
-                              onClick={() => setPhotoFiles(prev => prev.filter((_, j) => j !== i))}
-                              className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 text-xs flex items-center justify-center opacity-0 group-hover:opacity-100"
-                            >
-                              ×
-                            </button>
-                            <span className="text-[10px] text-gray-500 truncate block w-16">{f.name}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {((report as any)._photos || []).length > 0 && (
-                      <div className="mt-2">
-                        <p className="text-xs text-gray-400 mb-1">{t("已有 ")} {(report as any)._photos.length} {t(" 张照片，点「删除」可移除")}</p>
-                        <div className="flex gap-3 flex-wrap">
-                          {(report as any)._photos.map((url: string, i: number) => (
-                            <div key={i} className="flex flex-col items-center gap-1">
-                              <img src={url} alt={`saved-photo-${i}`} className="h-16 w-16 object-cover rounded border" />
+                  </div>
+                </>
+              )}
+            </section>
+
+            {/* ── 需要中心协助事项 ── */}
+            <section className="border-t pt-5">
+              <SectionTitle>{t("需要中心协助事项 (如有)")}</SectionTitle>
+              {isView ? readText(report.assistance_needed) : (
+                <Textarea
+                  value={report.assistance_needed}
+                  onChange={e => updateField("assistance_needed", e.target.value)}
+                  rows={3}
+                  placeholder={t("需要中心协助的事项...")}
+                />
+              )}
+            </section>
+
+            {/* ── 签名 ── */}
+            <section className="border-t pt-5">
+              <SectionTitle>{t("签名")}</SectionTitle>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-xs text-gray-500">{t("教师签名")}</Label>
+                  {isView ? (
+                    <p className="mt-1 text-sm text-gray-900">{report.teacher_signature || "—"}</p>
+                  ) : (
+                    <Input
+                      value={report.teacher_signature}
+                      onChange={e => updateField("teacher_signature", e.target.value)}
+                      placeholder={t("教师签名")}
+                      className="mt-1 h-9"
+                    />
+                  )}
+                </div>
+                <div>
+                  <Label className="text-xs text-gray-500">{t("审核")}</Label>
+                  {isView ? (
+                    <p className="mt-1 text-sm text-gray-900">{report.reviewer || "—"}</p>
+                  ) : (
+                    <Input
+                      value={report.reviewer}
+                      onChange={e => updateField("reviewer", e.target.value)}
+                      placeholder={t("审核人")}
+                      className="mt-1 h-9"
+                    />
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* ── 照片 & 文档 ── */}
+            <section className="border-t pt-5">
+              <SectionTitle>{t("照片 & 文档")}</SectionTitle>
+              <div className="space-y-4">
+                {/* 照片 */}
+                <div>
+                  <Label className="mb-2 block">{t("照片（课堂活动、学生作业等）")}</Label>
+                  {isView ? (
+                    <div className="flex gap-3 flex-wrap">
+                      {((report as any)._photos || []).length ? (report as any)._photos.map((url: string, i: number) => (
+                        <div key={i} className="flex flex-col items-center gap-1">
+                          <a href={url} target="_blank" rel="noopener noreferrer">
+                            <img src={url} alt={`photo-${i}`} className="h-20 w-20 object-cover rounded border" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => removeExistingAttachment("photos", i)}
+                            disabled={saving}
+                            className="text-[11px] text-gray-400 hover:text-red-600 disabled:opacity-50"
+                          >
+                            {t("删除")}
+                          </button>
+                        </div>
+                      )) : <span className="text-sm text-gray-400">{t("无照片")}</span>}
+                    </div>
+                  ) : (
+                    <>
+                      <Input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={(e) => {
+                          const files = Array.from(e.target.files || [])
+                          setPhotoFiles(prev => [...prev, ...files])
+                        }}
+                      />
+                      {photoFiles.length > 0 && (
+                        <div className="flex gap-2 flex-wrap mt-2">
+                          {photoFiles.map((f, i) => (
+                            <div key={i} className="relative group">
+                              <img
+                                src={URL.createObjectURL(f)}
+                                alt={f.name}
+                                className="h-16 w-16 object-cover rounded border"
+                              />
                               <button
-                                type="button"
-                                onClick={() => removeExistingAttachment("photos", i)}
-                                disabled={saving}
-                                className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[11px] text-red-600 hover:bg-red-100 disabled:opacity-50"
+                                onClick={() => setPhotoFiles(prev => prev.filter((_, j) => j !== i))}
+                                className="absolute -top-1 -right-1 bg-gray-900 text-white rounded-full w-5 h-5 text-xs flex items-center justify-center"
                               >
-                                <Trash2 className="h-3 w-3" />{t("删除")}
+                                ×
+                              </button>
+                              <span className="text-[10px] text-gray-500 truncate block w-16">{f.name}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {((report as any)._photos || []).length > 0 && (
+                        <div className="mt-2">
+                          <p className="text-xs text-gray-500 mb-1">{t("已有 ")} {(report as any)._photos.length} {t(" 张照片，点「删除」可移除")}</p>
+                          <div className="flex gap-3 flex-wrap">
+                            {(report as any)._photos.map((url: string, i: number) => (
+                              <div key={i} className="flex flex-col items-center gap-1">
+                                <img src={url} alt={`saved-photo-${i}`} className="h-16 w-16 object-cover rounded border" />
+                                <button
+                                  type="button"
+                                  onClick={() => removeExistingAttachment("photos", i)}
+                                  disabled={saving}
+                                  className="text-[11px] text-gray-400 hover:text-red-600 disabled:opacity-50"
+                                >
+                                  {t("删除")}
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                {/* 文档 */}
+                <div className="border-t pt-4">
+                  <Label className="mb-2 block">{t("文档（教案、习题等）")}</Label>
+                  {isView ? (
+                    <div className="flex flex-col gap-1">
+                      {((report as any)._documents || []).length ? (report as any)._documents.map((url: string, i: number) => (
+                        <div key={i} className="flex items-center gap-2 text-sm">
+                          <FileText className="h-4 w-4 text-gray-400 shrink-0" />
+                          <a href={url} target="_blank" rel="noopener noreferrer" className="text-gray-800 hover:underline truncate">
+                            {decodeURIComponent(url.split('/').pop()?.split('_').slice(1).join('_') || `${t("文档")}${i+1}`)}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => removeExistingAttachment("documents", i)}
+                            disabled={saving}
+                            className="text-[11px] text-gray-400 hover:text-red-600 disabled:opacity-50 shrink-0"
+                          >
+                            {t("删除")}
+                          </button>
+                        </div>
+                      )) : <span className="text-sm text-gray-400">{t("无文档")}</span>}
+                    </div>
+                  ) : (
+                    <>
+                      <Input
+                        type="file"
+                        accept=".pdf,.doc,.docx,.txt"
+                        multiple
+                        onChange={(e) => {
+                          const files = Array.from(e.target.files || [])
+                          setDocFiles(prev => [...prev, ...files])
+                        }}
+                      />
+                      {docFiles.length > 0 && (
+                        <div className="space-y-1 mt-2">
+                          {docFiles.map((f, i) => (
+                            <div key={i} className="flex items-center gap-2 text-sm">
+                              <FileText className="h-4 w-4 text-gray-400" />
+                              <span className="truncate">{f.name}</span>
+                              <button
+                                onClick={() => setDocFiles(prev => prev.filter((_, j) => j !== i))}
+                                className="text-xs text-gray-400 hover:text-red-600"
+                              >
+                                {t("移除")}
                               </button>
                             </div>
                           ))}
                         </div>
-                      </div>
-                    )}
-                  </>
-                )}
+                      )}
+                      {((report as any)._documents || []).length > 0 && (
+                        <div className="mt-2 space-y-1">
+                          <p className="text-xs text-gray-500">{t("已有 ")} {(report as any)._documents.length} {t(" 份文档，点「删除」可移除")}</p>
+                          {(report as any)._documents.map((url: string, i: number) => (
+                            <div key={i} className="flex items-center gap-2 text-sm">
+                              <FileText className="h-4 w-4 text-gray-400 shrink-0" />
+                              <span className="truncate max-w-[280px]">
+                                {decodeURIComponent(url.split('/').pop()?.split('_').slice(1).join('_') || `${t("文档")}${i+1}`)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => removeExistingAttachment("documents", i)}
+                                disabled={saving}
+                                className="text-xs text-gray-400 hover:text-red-600 disabled:opacity-50 shrink-0"
+                              >
+                                {t("删除")}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
-
-              <Separator />
-
-              {/* 文档上传 */}
-              <div>
-                <Label className="font-semibold mb-2 block">{t("文档（教案、习题等）")}</Label>
-                {isView ? (
-                  <div className="flex gap-2 flex-wrap">
-                    {((report as any)._documents || []).length ? (report as any)._documents.map((url: string, i: number) => (
-                      <div key={i} className="flex items-center gap-1 px-2 py-1 bg-blue-50 rounded">
-                        <a href={url} target="_blank" rel="noopener noreferrer"
-                          className="flex items-center gap-1 text-blue-700 text-sm hover:underline"
-                        >
-                          <FileText className="h-4 w-4" />
-                          {decodeURIComponent(url.split('/').pop()?.split('_').slice(1).join('_') || `${t("文档")}${i+1}`)}
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => removeExistingAttachment("documents", i)}
-                          disabled={saving}
-                          className="ml-1 inline-flex items-center gap-0.5 rounded border border-red-200 bg-white px-1.5 py-0.5 text-[11px] text-red-600 hover:bg-red-50 disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3 w-3" />{t("删除")}
-                        </button>
-                      </div>
-                    )) : <span className="text-sm text-gray-400">{t("无文档")}</span>}
-                  </div>
-                ) : (
-                  <>
-                    <Input
-                      type="file"
-                      accept=".pdf,.doc,.docx,.txt"
-                      multiple
-                      onChange={(e) => {
-                        const files = Array.from(e.target.files || [])
-                        setDocFiles(prev => [...prev, ...files])
-                      }}
-                      className="mb-2"
-                    />
-                    {docFiles.length > 0 && (
-                      <div className="space-y-1 mt-2">
-                        {docFiles.map((f, i) => (
-                          <div key={i} className="flex items-center gap-2 text-sm">
-                            <FileText className="h-4 w-4 text-blue-500" />
-                            <span>{f.name}</span>
-                            <button
-                              onClick={() => setDocFiles(prev => prev.filter((_, j) => j !== i))}
-                              className="text-red-500 text-xs hover:underline"
-                            >
-                              {t("移除")}
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {((report as any)._documents || []).length > 0 && (
-                      <div className="mt-2 space-y-1">
-                        <p className="text-xs text-gray-400">{t("已有 ")} {(report as any)._documents.length} {t(" 份文档，点「删除」可移除")}</p>
-                        {(report as any)._documents.map((url: string, i: number) => (
-                          <div key={i} className="flex items-center gap-2 text-sm">
-                            <FileText className="h-4 w-4 text-blue-500" />
-                            <span className="truncate max-w-[280px]">
-                              {decodeURIComponent(url.split('/').pop()?.split('_').slice(1).join('_') || `${t("文档")}${i+1}`)}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => removeExistingAttachment("documents", i)}
-                              disabled={saving}
-                              className="text-red-500 text-xs hover:underline disabled:opacity-50"
-                            >
-                              {t("删除")}
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
+            </section>
           </CardContent>
         </Card>
 
-        {/* Bottom buttons for non-view mode */}
+        {/* 长表单底部再给一组保存按钮 */}
         {!isView && (
-          <div className="flex justify-end gap-3 pb-8">
-            <Button variant="outline" onClick={() => setViewMode("list")}>
-              {t("取消")}
-            </Button>
-            <Button variant="outline" onClick={() => handleSave("draft")} disabled={saving}>
-              <Save className="h-4 w-4 mr-2" />
+          <div className="flex justify-end gap-2 mt-4 pb-8">
+            <Button variant="outline" onClick={() => handleSave("draft")} disabled={saving} className="h-9 gap-1.5">
+              <Save className="h-4 w-4" />
               {t("保存草稿")}
             </Button>
-            <Button onClick={() => handleSave("submitted")} disabled={saving}>
-              <Send className="h-4 w-4 mr-2" />
+            <Button onClick={() => handleSave("submitted")} disabled={saving} className="h-9 gap-1.5">
+              <Send className="h-4 w-4" />
               {t("提交报告")}
             </Button>
           </div>
