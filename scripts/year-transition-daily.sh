@@ -19,6 +19,16 @@ YEAR=$(( $(date +%Y) ))
 
 log() { echo "[$(date '+%F %T')] $*"; }
 
+# WSL 开机时会补跑错过的 timer，但 Next 往往还没起来；等 3001 就绪再调接口
+for i in $(seq 1 90); do
+  if curl -sf -m 2 -o /dev/null "$BASE/login"; then break; fi
+  sleep 2
+done
+if ! curl -sf -m 2 -o /dev/null "$BASE/login"; then
+  log "Next 3001 还没起来，跳过本次（下次 timer 再跑）"
+  exit 0
+fi
+
 # 1) 到期停学
 log "检查到期停学…"
 curl -sS -m 120 -X POST "$BASE/api/admin/year-transition" \
