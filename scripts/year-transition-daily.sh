@@ -20,7 +20,7 @@ YEAR=$(( $(date +%Y) ))
 log() { echo "[$(date '+%F %T')] $*"; }
 
 # WSL 开机时会补跑错过的 timer，但 Next 往往还没起来；等 3001 就绪再调接口
-for i in $(seq 1 90); do
+for i in $(seq 1 150); do
   if curl -sf -m 2 -o /dev/null "$BASE/login"; then break; fi
   sleep 2
 done
