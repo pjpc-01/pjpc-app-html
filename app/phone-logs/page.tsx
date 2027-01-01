@@ -6,7 +6,7 @@ import { useLanguage } from "@/contexts/language-context"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { AlertCircle, ChevronLeft, ChevronRight, Pencil, Printer } from "lucide-react"
+import { AlertCircle, ChevronLeft, ChevronRight, Printer } from "lucide-react"
 
 /**
  * 学生手机使用记录表 / Student Mobile Usage Log（2026-12-08，2026-12-21 改版）
@@ -58,12 +58,6 @@ function dur(min?: number | null) {
   return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`
 }
 
-const DOT: Record<string, string> = {
-  green: "bg-emerald-500",
-  yellow: "bg-amber-500",
-  red: "bg-red-500",
-  gray: "bg-neutral-400",
-}
 function rowLight(r?: Row): "green" | "yellow" | "red" | "gray" {
   if (!r) return "red"
   if (!r.out_time) return String(r.log_date || "").slice(0, 10) < todayStr() ? "gray" : "green"
@@ -83,6 +77,8 @@ export default function PhoneLogsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [q, setQ] = useState("")
+  const [showAll, setShowAll] = useState(false)
+  const [stuLoading, setStuLoading] = useState(false)
   const [edit, setEdit] = useState<Row | null>(null)
   const [editForm, setEditForm] = useState({ in_time: "", out_time: "", purpose: "", remark: "" })
   const [savingEdit, setSavingEdit] = useState(false)
@@ -103,18 +99,20 @@ export default function PhoneLogsPage() {
   }, [t])
 
   useEffect(() => { void load(date, center) }, [date, center, load])
+  useEffect(() => { setShowAll(false) }, [date, center, q])
 
   // 单个学生：一张表就是他全部记录
   useEffect(() => {
-    if (view !== "student" || !studentId) { setStuRows([]); return }
+    if (view !== "student" || !studentId) { setStuRows([]); setStuLoading(false); return }
     let alive = true
+    setStuLoading(true)
     ;(async () => {
       try {
         const r = await fetch(`/api/phone-log?studentId=${encodeURIComponent(studentId)}`, { cache: "no-store" })
         const j = await r.json()
         if (!alive || !j?.success) return
         setStuRows(Array.isArray(j.rows) ? j.rows : [])
-      } catch { /* 上面的当天请求会报错 */ }
+      } catch { /* 上面的当天请求会报错 */ } finally { if (alive) setStuLoading(false) }
     })()
     return () => { alive = false }
   }, [view, studentId, rows])
@@ -197,6 +195,16 @@ export default function PhoneLogsPage() {
     return `${t("营业时间领回")} · ${r.in_time || "—"} → ${r.out_time}`
   }
 
+  // 状态板一行一个人，默认先给 24 个，其余点开
+  const LIMIT = 24
+  const visibleBoard = showAll ? board : board.slice(0, LIMIT)
+  const restCount = board.length - LIMIT
+  function shortStatus(r?: Row, light?: string) {
+    if (!r || light === "red") return t("还没交")
+    if (!r.out_time) return `${String(r.log_date || "").slice(0, 10) < todayStr() ? t("未领回") : t("保管中")} ${r.in_time || "—"}`
+    return `${r.in_time || "—"} → ${r.out_time}`
+  }
+
   return (
     <PageLayout
       title={t("学生手机使用记录表")}
@@ -210,7 +218,7 @@ export default function PhoneLogsPage() {
       }
     >
       {error && (
-        <div className="mb-3 flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-[12.5px] text-red-700">
+        <div className="mb-3 flex items-center gap-1.5 text-[12.5px] text-red-600">
           <AlertCircle className="h-4 w-4" />{error}
         </div>
       )}
@@ -268,114 +276,118 @@ export default function PhoneLogsPage() {
       </div>
 
       {view === "day" && (
-        <>
-          {/* 学生状态：绿 = 保管中 / 18:00 后领回，黄 = 营业时间领回，红 = 还没交 */}
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-3 text-[11.5px] text-neutral-500">
-              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-500" />{t("保管中 / 18:00 后领回")} {count.green}</span>
-              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500" />{t("营业时间领回")} {count.yellow}</span>
-              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-500" />{t("还没交")} {count.red}</span>
-              {count.gray > 0 && <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-neutral-400" />{t("未领回")} {count.gray}</span>}
+        <div className="rounded-xl bg-white ring-1 ring-neutral-200/70">
+          {/* 状态数量 + 搜学生 */}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b px-3 py-2 text-[11.5px] text-neutral-500">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+              <span>{t("保管中 / 18:00 后领回")} {count.green}</span>
+              <span className={count.yellow > 0 ? "text-amber-600" : ""}>{t("营业时间领回")} {count.yellow}</span>
+              <span>{t("还没交")} {count.red}</span>
+              {count.gray > 0 && <span className="text-amber-600">{t("未领回")} {count.gray}</span>}
             </div>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("搜学生")} className="rounded-lg border px-2 py-1 text-[12px] outline-none" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("搜学生")} className="w-36 rounded-md border px-2 py-1 text-[12px] outline-none" />
           </div>
 
-          <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {loading ? (
-              [1, 2, 3, 4].map((i) => <div key={i} className="h-[58px] animate-pulse rounded-xl bg-neutral-200/50" />)
-            ) : board.length === 0 ? (
-              <div className="col-span-full rounded-xl bg-white py-8 text-center text-[12.5px] text-neutral-400 ring-1 ring-neutral-200/70">{t("没有学生")}</div>
-            ) : (
-              board.map(({ s, r, light }) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => { setView("student"); setStudentId(s.id) }}
-                  className="rounded-xl bg-white px-3 py-2.5 text-left ring-1 ring-neutral-200/70 active:bg-neutral-50"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className={"h-2.5 w-2.5 shrink-0 rounded-full " + DOT[light]} />
-                    <span className="truncate text-[12.5px] font-medium text-neutral-900">{s.name}</span>
-                  </div>
-                  <div className="mt-1 truncate pl-[18px] text-[10.5px] text-neutral-400">
-                    {[s.grade, s.center].filter(Boolean).join(" ")}
-                  </div>
-                  <div className="mt-0.5 truncate pl-[18px] text-[10.5px] tabular-nums text-neutral-500">
-                    {statusText(r, light)}
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
-
-          {/* 今日记录 log */}
-          <div className="rounded-xl bg-white ring-1 ring-neutral-200/70">
-            <div className="flex items-center justify-between border-b px-4 py-2.5">
-              <div className="text-[13px] font-semibold text-neutral-900">
-                {t("今日记录")} <span className="font-normal text-neutral-400">· {rows.length}</span>
-              </div>
+          {/* 学生状态：一行一个人 */}
+          {loading ? (
+            <div className="space-y-2 p-3">
+              {[1, 2, 3, 4, 5, 6].map((i) => <div key={i} className="h-7 animate-pulse rounded bg-gray-100" />)}
             </div>
-            {loading ? (
-              <div className="space-y-2 p-3">
-                {[1, 2, 3].map((i) => <div key={i} className="h-10 animate-pulse rounded bg-neutral-200/50" />)}
-              </div>
-            ) : rows.length === 0 ? (
-              <div className="py-10 text-center text-[12.5px] text-neutral-400">{t("这一天还没有人交手机")}</div>
-            ) : (
-              <div className="divide-y divide-neutral-100">
-                {rows.map((r) => (
-                  <div key={r.id} className="flex items-start justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-[13px] font-medium text-neutral-900">{r.student_name || "—"}</span>
-                        <span className="shrink-0 text-[10.5px] text-neutral-400">{r.center || ""}{r.seq && r.seq > 1 ? ` · #${r.seq}` : ""}</span>
-                      </div>
-                      <div className="mt-1 text-[12.5px] tabular-nums text-neutral-800">
-                        {r.in_time || "—"} <span className="text-neutral-300">→</span> {r.out_time || "—"}
-                      </div>
-                      <div className="mt-0.5 text-[10.5px] text-neutral-400">
-                        {t("保管")} {dur(r.custody_min)} · {t("使用")} {r.out_time ? dur(r.usage_min) : "—"} · {purposeLabel(r.purpose)}
-                      </div>
-                      {r.remark ? <div className="mt-0.5 text-[10.5px] text-neutral-500">{r.remark}</div> : null}
-                    </div>
-                    {canFix && (
-                      <button
-                        type="button"
-                        onClick={() => openEdit(r)}
-                        className="shrink-0 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-50 hover:text-neutral-700"
-                        aria-label={t("编辑记录")}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
+          ) : board.length === 0 ? (
+            <div className="py-8 text-center text-[12.5px] text-neutral-400">{t("没有学生")}</div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {visibleBoard.map(({ s, r, light }) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    title={`${s.name}${s.grade ? " · " + s.grade : ""}${s.center ? " · " + s.center : ""} — ${statusText(r, light)}`}
+                    onClick={() => { setView("student"); setStudentId(s.id) }}
+                    className="flex items-center justify-between gap-2 border-t px-3 py-1.5 text-left hover:bg-neutral-50 active:bg-neutral-50"
+                  >
+                    <span className="truncate text-[12.5px] text-neutral-900">
+                      {s.name}
+                      {s.center ? <span className="ml-1 text-[11px] text-neutral-400">{s.center}</span> : null}
+                    </span>
+                    <span className={"shrink-0 text-[11px] tabular-nums " + (light === "yellow" || light === "gray" ? "text-amber-600" : "text-neutral-400")}>
+                      {shortStatus(r, light)}
+                    </span>
+                  </button>
                 ))}
               </div>
-            )}
+              {restCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAll((v) => !v)}
+                  className="w-full border-t px-3 py-2 text-[12px] text-neutral-500 hover:bg-neutral-50"
+                >
+                  {showAll ? t("收起") : `${t("显示更多")} (${restCount})`}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* 今日记录 */}
+      {view === "day" && (
+        <div className="mt-3 rounded-xl bg-white ring-1 ring-neutral-200/70">
+          <div className="border-b px-3 py-2 text-[12px] text-neutral-500">
+            {t("今日记录")} <span className="tabular-nums">{rows.length}</span>
           </div>
-        </>
+          {loading ? (
+            <div className="space-y-2 p-3">
+              {[1, 2, 3].map((i) => <div key={i} className="h-9 animate-pulse rounded bg-gray-100" />)}
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="py-8 text-center text-[12.5px] text-neutral-400">{t("这一天还没有人交手机")}</div>
+          ) : (
+            <div>
+              {rows.map((r) => (
+                <div
+                  key={r.id}
+                  onClick={canFix ? () => openEdit(r) : undefined}
+                  className={"border-t px-3 py-2 " + (canFix ? "cursor-pointer hover:bg-neutral-50" : "")}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-[12.5px] font-medium text-neutral-900">{r.student_name || "—"}</span>
+                      <span className="shrink-0 text-[10.5px] text-neutral-400">{r.center || ""}{r.seq && r.seq > 1 ? ` · #${r.seq}` : ""}</span>
+                    </div>
+                    <div className="shrink-0 text-[12.5px] tabular-nums text-neutral-900">
+                      {r.in_time || "—"} <span className="text-neutral-300">→</span> {r.out_time || "—"}
+                    </div>
+                  </div>
+                  <div className="mt-0.5 text-[10.5px] text-neutral-400">
+                    {t("保管")} {dur(r.custody_min)} · {t("使用")} {r.out_time ? dur(r.usage_min) : "—"} · {purposeLabel(r.purpose)}
+                    {r.remark ? ` · ${r.remark}` : ""}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       {/* 单个学生：一人一张表，跟纸本一样 */}
       {view === "student" && (
-        <div className="rounded-xl bg-white p-4 ring-1 ring-neutral-200/70">
-          <div className="flex flex-wrap items-end justify-between gap-2 border-b pb-2">
-            <div>
-              <div className="text-[14px] font-semibold text-neutral-900">{t("学生手机使用记录表")}</div>
-              <div className="text-[11px] text-neutral-400">Student Mobile Usage Log</div>
-            </div>
-            <div className="text-[12px] text-neutral-700">
-              {t("学生姓名")}{t("：")}<span className="font-medium">{stuName || "—"}</span>
-            </div>
+        <div className="rounded-xl bg-white p-3 ring-1 ring-neutral-200/70">
+          <div className="text-[12.5px] text-neutral-700">
+            {t("学生姓名")}{t("：")}<span className="font-medium">{stuName || "—"}</span>
           </div>
 
           {!studentId ? (
-            <div className="py-10 text-center text-[12.5px] text-neutral-400">{t("选一个学生看他的记录")}</div>
+            <div className="py-8 text-center text-[12.5px] text-neutral-400">{t("选一个学生看他的记录")}</div>
+          ) : stuLoading ? (
+            <div className="mt-2 space-y-2">
+              {[1, 2, 3, 4].map((i) => <div key={i} className="h-6 animate-pulse rounded bg-gray-100" />)}
+            </div>
           ) : stuRows.length === 0 ? (
-            <div className="py-10 text-center text-[12.5px] text-neutral-400">{t("这个学生还没有记录")}</div>
+            <div className="py-8 text-center text-[12.5px] text-neutral-400">{t("这个学生还没有记录")}</div>
           ) : (
             <div className="mt-2 overflow-x-auto">
-              <table className="min-w-[780px] w-full border-collapse text-[12px]">
+              <table className="min-w-[760px] w-full border-collapse text-[12px]">
                 <thead>
                   <tr className="bg-neutral-50 text-[10.5px] text-neutral-500">
                     <th className="border px-1.5 py-1 text-left">No</th>
@@ -403,9 +415,6 @@ export default function PhoneLogsPage() {
                   ))}
                 </tbody>
               </table>
-              <div className="mt-1 text-[10.5px] text-neutral-400">
-                {t("先切到有记录的日期，再点「今天」回到今天")}
-              </div>
             </div>
           )}
         </div>
