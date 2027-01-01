@@ -236,6 +236,8 @@ export const ZH_TO_EN: Record<string, string> = {
   "等待刷学生卡": "Waiting to Scan Student Card",
   "➕ 加分": "➕ Add Points",
   "➖ 减分": "➖ Subtract Points",
+  "加分": "Add Points",
+  "减分": "Subtract Points",
   "最近记录": "Recent Records",
   "查看全部": "View All",
   "全部记录": "All Records",

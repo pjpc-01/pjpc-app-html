@@ -4,24 +4,21 @@ import { localDateKey } from '@/lib/date-utils'
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import PageLayout from "@/components/layouts/PageLayout"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import {
-  Loader2, Star, Trophy, Plus, Minus, Check, GraduationCap,
-  History, LogIn, Users, ChevronLeft, ChevronRight, User, Search,
-  Layers, X, Building,
+  Loader2, Plus, Minus, Check,
+  ChevronLeft, ChevronRight, Search, X,
 } from "lucide-react"
 import { useAuth } from "@/contexts/pocketbase-auth-context"
 import { useCurrentTeacher } from "@/hooks/useCurrentTeacher"
-import { classifySchoolLevel } from "@/lib/utils"
 import PointsNfcScanner from "@/components/attendance/PointsNfcScanner"
 import { gradeLabel } from "@/lib/grades"
 import { useLanguage } from "@/contexts/language-context"
 import { fetchAllPaged } from "@/lib/paged-client"
 
-// 年级显示统一走 @/lib/grades（原来这里自己写了一份 GRADE_DISPLAY，缺 y1–y6、且「预备班」措辞与别处不一致）
+// 年级显示统一走 @/lib/grades
 const toGradeDisplay = (grade: string): string => gradeLabel(grade)
 
 
@@ -200,60 +197,113 @@ export default function PointsPage() {
   return (
     <PageLayout
       title={t("积分操作")}
-      description={isAuthenticated && teacher ? `${teacher.teacher_name || teacher.name} ${t("老师")}` : t("请先登入")}
+      description={teacher ? `${teacher.teacher_name || teacher.name} ${t("老师")}` : undefined}
       backUrl="/"
       userRole="admin"
-      background="from-amber-50 to-yellow-50"
     >
-      <div className="space-y-4">
-        {/* Quick links + batch toggle */}
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => router.push("/points/leaderboard")} className="h-8 text-xs bg-white">
-            <Trophy className="h-3 w-3 mr-1" />{t("排行榜")}
-          </Button>
-          <Button
-            variant={batchMode ? "default" : "outline"}
-            size="sm"
-            onClick={() => setBatchMode(!batchMode)}
-            className={`h-8 text-xs ${batchMode ? "bg-amber-600 hover:bg-amber-700" : "bg-white"}`}
-          >
-            <Layers className="h-3 w-3 mr-1" />{t("批量改积分")}{batchStudents.length > 0 && ` (${batchStudents.length})`}
-          </Button>
+      <div className="space-y-3">
+        {/* 搜索 + 批量 + 排行榜 */}
+        <div className="flex flex-wrap items-center gap-2">
+          {isAuthenticated && (
+            <div className="relative w-full sm:flex-1 min-w-0 order-first sm:order-none">
+              <div className="flex items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5">
+                <Search className="h-4 w-4 shrink-0 text-gray-400" />
+                <Input
+                  placeholder={t("搜索学生姓名或学号...")}
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  className="h-7 border-0 p-0 text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
+                />
+                {searching && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-gray-400" />}
+              </div>
+              {showResults && searchResults.length > 0 && (
+                <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-lg border bg-white shadow-lg">
+                  {searchResults.map((s: any) => (
+                    <button
+                      key={s.id}
+                      onClick={() => {
+                        if (batchMode) {
+                          setBatchStudents(prev => prev.some(x => x.id === s.id)
+                            ? prev.filter(x => x.id !== s.id)
+                            : [...prev, s])
+                        } else {
+                          loadStudent(s.id, s.name)
+                          setSearch('')
+                          setShowResults(false)
+                        }
+                      }}
+                      className="flex w-full items-center gap-2 border-b border-gray-50 px-3 py-2 text-left last:border-0 hover:bg-gray-50"
+                    >
+                      {batchMode && (
+                        <div className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${batchStudents.some(x => x.id === s.id) ? "border-gray-900 bg-gray-900" : "border-gray-300"}`}>
+                          {batchStudents.some(x => x.id === s.id) && <Check className="h-3 w-3 text-white" />}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm text-gray-900">{s.name}</div>
+                        <div className="truncate text-xs text-gray-400">{s.student_id} · {toGradeDisplay(s.grade)} · {s.center}</div>
+                      </div>
+                      <span className="shrink-0 text-xs tabular-nums text-gray-500">{s.points || 0}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {showResults && search.length >= 2 && searchResults.length === 0 && !searching && (
+                <div className="absolute left-0 right-0 top-full z-20 mt-1 rounded-lg border bg-white p-3 text-center text-xs text-gray-400 shadow-lg">
+                  {t("未找到匹配的学生")}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <Button variant="outline" size="sm" onClick={() => router.push("/points/leaderboard")} className="h-9 flex-1 text-xs sm:flex-none">
+              {t("排行榜")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setBatchMode(!batchMode)}
+              className={`h-9 flex-1 text-xs sm:flex-none ${batchMode ? "border-gray-900 bg-gray-900 text-white hover:bg-gray-800 hover:text-white" : ""}`}
+            >
+              {t("批量改积分")}{batchStudents.length > 0 && ` (${batchStudents.length})`}
+            </Button>
+          </div>
         </div>
 
-        {/* Batch mode panel */}
+        {/* 批量模式 */}
         {batchMode && (
-          <Card className="border-2 border-amber-300 bg-amber-50">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm flex items-center justify-between">
-                <span className="flex items-center gap-2"><Layers className="h-4 w-4 text-amber-600" />{t("批量修改积分")}</span>
-                <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={() => setBatchMode(false)}><X className="h-3 w-3 mr-1" />{t("关闭")}</Button>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {/* Selected chips */}
+          <Card>
+            <CardContent className="space-y-3 p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-900">{t("批量修改积分")}</span>
+                <button className="text-xs text-gray-500 hover:text-gray-900" onClick={() => setBatchMode(false)}>
+                  <X className="mr-1 inline h-3 w-3" />{t("关闭")}
+                </button>
+              </div>
+
+              {/* 已选学生 */}
               {batchStudents.length > 0 ? (
                 <div className="flex flex-wrap gap-1">
                   {batchStudents.map(s => (
-                    <Badge key={s.id} variant="secondary" className="flex items-center gap-1 bg-white text-xs cursor-pointer"
+                    <button key={s.id} className="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs text-gray-700 hover:bg-gray-50"
                       onClick={() => setBatchStudents(prev => prev.filter(x => x.id !== s.id))}>
-                      {s.name} <X className="h-2.5 w-2.5" />
-                    </Badge>
+                      {s.name} <X className="h-2.5 w-2.5 text-gray-400" />
+                    </button>
                   ))}
                 </div>
               ) : (
                 <p className="text-xs text-gray-400">{t("搜索学生勾选，或使用快捷按钮：")}</p>
               )}
 
-              {/* Quick select buttons — by center */}
-              <div className="flex items-center gap-2 flex-wrap">
+              {/* 按中心快捷选择 */}
+              <div className="flex flex-wrap items-center gap-2">
                 {[{ code: "PU1", label: t("中学（PU1）") }, { code: "BATU14", label: t("小学（BATU14）") }].map(ctr => (
-                  <Button key={ctr.code} size="sm" variant="outline" className="h-7 text-xs bg-white"
+                  <Button key={ctr.code} size="sm" variant="outline" className="h-7 text-xs"
                     onClick={async () => {
                       const filter = encodeURIComponent(`status='active' && center='${ctr.code}' && points_enabled!=false`)
                       setBatchStudents(await fetchAllPaged('students', `filter=${filter}&fields=id,name,points`))
                     }}>
-                    <Building className="h-3 w-3 mr-1" />{ctr.label}
+                    {ctr.label}
                   </Button>
                 ))}
                 {batchStudents.length > 0 && (
@@ -262,23 +312,22 @@ export default function PointsPage() {
                 )}
               </div>
 
-              {/* Operation controls */}
+              {/* 操作 */}
               {batchStudents.length > 0 && (
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex flex-wrap items-center gap-2">
                   <select value={batchOp} onChange={e => setBatchOp(e.target.value as any)}
-                    className="text-xs border rounded px-2 py-1 h-8 bg-white">
+                    className="h-8 rounded border bg-white px-2 py-1 text-xs">
                     <option value="add">{t("增加")}</option>
                     <option value="subtract">{t("减少")}</option>
                     <option value="set">{t("设置为")}</option>
                   </select>
                   <Input type="number" step="1" min={0} value={batchAmount} onChange={e => setBatchAmount(e.target.value)}
-                    className="w-20 h-8 text-sm" placeholder={t("数量")} />
+                    className="h-8 w-20 text-sm" placeholder={t("数量")} />
                   <Input
                     value={batchReason}
                     onChange={e => setBatchReason(e.target.value)}
-                    className="h-8 text-xs"
+                    className="h-8 w-[120px] text-xs"
                     placeholder={t("原因")}
-                    style={{ width: 120 }}
                   />
                   <Button size="sm" disabled={batchBusy || batchAmount === ""}
                     onClick={async () => {
@@ -298,18 +347,18 @@ export default function PointsPage() {
                           promises.push(p)
                         }
                         await Promise.all(promises)
-                        setBatchMsg(`✅ ${t("已为")} ${batchStudents.length} ${t("名学生")}${batchOp === "add" ? t("增加") : batchOp === "subtract" ? t("减少") : t("设置")} ${val} ${t("分")}`)
+                        setBatchMsg(`${t("已为")} ${batchStudents.length} ${t("名学生")}${batchOp === "add" ? t("增加") : batchOp === "subtract" ? t("减少") : t("设置")} ${val} ${t("分")}`)
                         setBatchStudents([])
                         setBatchAmount("1")
                         fetchTransactions(1)
                       } catch (e: any) {
-                        setBatchMsg(`❌ ${t("操作失败")}: ${e.message}`)
+                        setBatchMsg(`${t("操作失败")}: ${e.message}`)
                       }
                       setBatchBusy(false)
                     }}
-                    className="h-8 text-xs bg-amber-600 hover:bg-amber-700"
+                    className="h-8 text-xs"
                   >
-                    {batchBusy ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Check className="h-3 w-3 mr-1" />}
+                    {batchBusy && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
                     {t("确认修改")}
                   </Button>
                   {batchMsg && <span className="text-xs text-gray-600">{batchMsg}</span>}
@@ -319,157 +368,87 @@ export default function PointsPage() {
           </Card>
         )}
 
-        {/* Search bar — always visible */}
-        {isAuthenticated && (
-          <div className="relative">
-            <div className="flex items-center gap-1 bg-white rounded-lg border px-3 py-2">
-              <Search className="h-4 w-4 text-gray-400 shrink-0" />
-              <Input
-                placeholder={t("搜索学生姓名或学号...")}
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                className="border-0 h-7 text-sm p-0 focus-visible:ring-0 focus-visible:ring-offset-0"
-              />
-              {searching && <Loader2 className="h-4 w-4 animate-spin text-amber-500 shrink-0" />}
-            </div>
-            {showResults && searchResults.length > 0 && (
-              <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white rounded-lg border shadow-lg max-h-60 overflow-y-auto">
-                {searchResults.map((s: any) => (
-                  <button
-                    key={s.id}
-                    onClick={() => {
-                      if (batchMode) {
-                        setBatchStudents(prev => prev.some(x => x.id === s.id)
-                          ? prev.filter(x => x.id !== s.id)
-                          : [...prev, s])
-                      } else {
-                        loadStudent(s.id, s.name)
-                        setSearch('')
-                        setShowResults(false)
-                      }
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-amber-50 flex items-center gap-2 border-b border-gray-50 last:border-0"
-                  >
-                    {batchMode && (
-                      <div className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 ${batchStudents.some(x => x.id === s.id) ? "bg-amber-500 border-amber-500" : "border-gray-300"}`}>
-                        {batchStudents.some(x => x.id === s.id) && <Check className="h-3 w-3 text-white" />}
-                      </div>
-                    )}
-                    <GraduationCap className="h-4 w-4 text-gray-400 shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium text-gray-700 truncate">{s.name}</div>
-                      <div className="text-[10px] text-gray-400">{s.student_id} · {toGradeDisplay(s.grade)} · {s.center}</div>
-                    </div>
-                    <Star className="h-3 w-3 text-amber-400 shrink-0" />
-                    <span className="text-xs text-amber-600 font-medium">{s.points || 0}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {showResults && search.length >= 2 && searchResults.length === 0 && !searching && (
-              <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white rounded-lg border shadow-lg p-4 text-center text-xs text-gray-400">
-                {t("未找到匹配的学生")}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* NFC Adjustment */}
-        <Card className={`border-2 min-h-[280px] transition-colors ${currentStudent ? "border-green-400 bg-gradient-to-b from-green-50" : "border-dashed border-gray-200 bg-white"}`}>
-          <CardContent className="p-6 text-center">
+        {/* 刷学生卡 / 加减分 */}
+        <Card>
+          <CardContent className="p-4">
             {!isAuthenticated ? (
-              <>
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-100 mb-3">
-                  <LogIn className="h-8 w-8 text-amber-500" />
-                </div>
-                <h3 className="text-base font-bold text-gray-700 mb-1">{t("请先登入")}</h3>
-                <p className="text-xs text-gray-400 mb-3">{t("使用 NFC 教师卡或账号密码登入")}</p>
-                <Button onClick={() => router.push("/login")} size="sm" className="bg-amber-600 hover:bg-amber-700">
-                  <LogIn className="h-3.5 w-3.5 mr-1" /> {t("前往登入")}
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm text-gray-500">{t("请先登入")}</p>
+                <Button onClick={() => router.push("/login")} size="sm" className="h-8 text-xs">
+                  {t("前往登入")}
                 </Button>
-              </>
+              </div>
             ) : !currentStudent ? (
-              <>
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-100 mb-3">
-                  <Star className="h-8 w-8 text-amber-500" />
-                </div>
-                <h3 className="text-base font-bold text-gray-700 mb-1">{t("等待刷学生卡")}</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-gray-500">{t("等待刷学生卡")}</p>
                 <PointsNfcScanner />
-              </>
+              </div>
             ) : (
               <>
-                <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-green-100 mb-2">
-                  <GraduationCap className="h-7 w-7 text-green-600" />
-                </div>
-                <h3 className="text-lg font-bold text-gray-900">{currentStudent.name}</h3>
-                <p className="text-xs text-gray-400">{toGradeDisplay(currentStudent.grade)} · {currentStudent.center}</p>
-                <div className="mt-1 inline-flex items-center gap-1 bg-amber-100 rounded-full px-3 py-0.5">
-                  <Star className="h-3.5 w-3.5 text-amber-500" />
-                  <span className="font-bold text-amber-700 text-sm">{currentStudent.points} {t("分")}</span>
+                <div className="flex min-w-0 items-baseline gap-2">
+                  <span className="truncate text-base font-medium text-gray-900">{currentStudent.name}</span>
+                  <span className="truncate text-xs text-gray-400">{toGradeDisplay(currentStudent.grade)} · {currentStudent.center}</span>
+                  <span className="ml-auto shrink-0 text-sm tabular-nums text-gray-900">{currentStudent.points} {t("分")}</span>
                 </div>
 
-                {result && (
-                  <Badge className={`mt-2 text-xs px-2 py-1 ${result.ok ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
-                    {result.msg}
-                  </Badge>
-                )}
-
-                <div className="mt-4 max-w-sm mx-auto space-y-2">
-                  <div className="flex justify-center gap-1 bg-gray-100 rounded-lg p-0.5 w-fit mx-auto">
-                    <button onClick={() => setMode("add")}
-                      className={`px-3 py-1 rounded text-xs font-medium ${mode === "add" ? "bg-white shadow text-green-700" : "text-gray-500"}`}>{t("➕ 加分")}</button>
-                    <button onClick={() => setMode("subtract")}
-                      className={`px-3 py-1 rounded text-xs font-medium ${mode === "subtract" ? "bg-white shadow text-red-700" : "text-gray-500"}`}>{t("➖ 减分")}</button>
+                <div className="mt-3 max-w-lg space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex w-fit items-center gap-0.5 rounded-lg bg-gray-100 p-0.5">
+                      <button onClick={() => setMode("add")}
+                        className={`rounded px-2.5 py-1 text-xs font-medium ${mode === "add" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500"}`}>{t("加分")}</button>
+                      <button onClick={() => setMode("subtract")}
+                        className={`rounded px-2.5 py-1 text-xs font-medium ${mode === "subtract" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500"}`}>{t("减分")}</button>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => setAmount(String(Math.max(1, Number(amount) - 1)))}><Minus className="h-3 w-3" /></Button>
+                      <Input type="text" inputMode="numeric" value={amount} onChange={e => setAmount(e.target.value.replace(/\D/g, ""))} className="h-8 w-14 text-center text-base font-medium tabular-nums" />
+                      <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => setAmount(String(Number(amount) + 1))}><Plus className="h-3 w-3" /></Button>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {[1, 2, 3, 5, 10, 50, 100].map(n => (
+                        <button key={n} onClick={() => setAmount(String(n))}
+                          className={`rounded border px-2 py-0.5 text-xs tabular-nums ${Number(amount) === n ? "border-gray-900 bg-gray-900 text-white" : "bg-white text-gray-500 hover:bg-gray-50"}`}>{n}</button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="flex items-center justify-center gap-2">
-                    <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => setAmount(String(Math.max(1, Number(amount) - 1)))}><Minus className="h-3 w-3" /></Button>
-                    <Input type="text" inputMode="numeric" value={amount} onChange={e => setAmount(e.target.value.replace(/\D/g, ""))} className="w-16 h-9 text-center text-lg font-bold tabular-nums" />
-                    <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => setAmount(String(Number(amount) + 1))}><Plus className="h-3 w-3" /></Button>
+                  <div className="flex items-center gap-2">
+                    <Input placeholder={t("原因")} value={reason} onChange={e => setReason(e.target.value)} className="h-8 flex-1 text-xs" />
+                    <Button onClick={handleConfirm} disabled={submitting || Number(amount) <= 0} size="sm" className="h-8 shrink-0 text-xs">
+                      {submitting && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
+                      {mode === "add" ? `+${amount} ${t("分")}` : `-${amount} ${t("分")}`}
+                    </Button>
                   </div>
-                  <div className="flex gap-1 justify-center">
-                    {[1, 2, 3, 5, 10, 50, 100].map(n => (
-                      <button key={n} onClick={() => setAmount(String(n))}
-                        className={`px-2 py-0.5 rounded text-xs border ${Number(amount) === n ? "bg-amber-100 border-amber-300 text-amber-700" : "bg-white text-gray-400 hover:bg-gray-50"}`}>{n}</button>
-                    ))}
-                  </div>
-                  <Input placeholder={t("原因")} value={reason} onChange={e => setReason(e.target.value)} className="text-xs h-8 text-center" />
-                  <Button onClick={handleConfirm} disabled={submitting || Number(amount) <= 0}
-                    className={`w-full h-8 text-sm ${mode === "add" ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700"}`}>
-                    {submitting ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />}
-                    {mode === "add" ? `+${amount} ${t("分")}` : `-${amount} ${t("分")}`}
-                  </Button>
+                  {result && (
+                    <p className={`text-xs ${result.ok ? "text-gray-600" : "text-red-600"}`}>{result.msg}</p>
+                  )}
                 </div>
               </>
             )}
           </CardContent>
         </Card>
 
-        {/* Student History */}
+        {/* 该学生最近记录 */}
         {currentStudent && logs.length > 0 && (
           <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm flex items-center justify-between">
-                <span className="flex items-center gap-2">
-                  <History className="h-4 w-4" /> {currentStudent.name} — {t("最近记录")}
-                </span>
-                <button
-                  onClick={() => showAllForStudent(currentStudent.id, currentStudent.name)}
-                  className="text-[11px] font-normal text-amber-600 hover:text-amber-700 flex items-center gap-0.5"
-                >
-                  {t("查看全部")} <ChevronRight className="h-3 w-3" />
-                </button>
-              </CardTitle>
-            </CardHeader>
+            <div className="flex items-center justify-between px-4 pt-3">
+              <span className="text-xs text-gray-500">{currentStudent.name} · {t("最近记录")}</span>
+              <button
+                onClick={() => showAllForStudent(currentStudent.id, currentStudent.name)}
+                className="text-xs text-gray-500 hover:text-gray-900"
+              >
+                {t("查看全部")}
+              </button>
+            </div>
             <CardContent className="p-0">
-              <div className="max-h-[200px] overflow-y-auto">
+              <div className="mt-1 max-h-[168px] divide-y divide-gray-50 overflow-y-auto">
                 {logs.map(log => (
-                  <div key={log.id} className={`flex items-center gap-2 px-4 py-1.5 border-b border-gray-50 text-xs ${log.amount > 0 ? "bg-green-50/30" : "bg-red-50/30"}`}>
-                    <span className={`font-bold w-10 text-right ${log.amount > 0 ? "text-green-600" : "text-red-600"}`}>
+                  <div key={log.id} className="flex items-center gap-2 px-4 py-1.5 text-xs">
+                    <span className="w-10 text-right font-medium tabular-nums text-gray-700">
                       {log.amount > 0 ? "+" : ""}{log.amount}
                     </span>
-                    <span className="flex-1 text-gray-600 truncate">{log.reason || "—"}</span>
-                    <span className="text-gray-400 text-[10px]">{log.teacher_name}</span>
-                    <span className="text-gray-300 text-[10px] w-14 text-right">{fmtTime(log.created).split(" ")[0]}</span>
+                    <span className="min-w-0 flex-1 truncate text-gray-600">{log.reason || "—"}</span>
+                    <span className="hidden max-w-[96px] truncate text-gray-400 sm:inline">{log.teacher_name}</span>
+                    <span className="w-14 shrink-0 text-right tabular-nums text-gray-400">{fmtTime(log.created).split(" ")[0]}</span>
                   </div>
                 ))}
               </div>
@@ -480,98 +459,97 @@ export default function PointsPage() {
         {/* ===== 交易记录 ===== */}
         <div ref={txCardRef}>
         <Card>
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <History className="h-4 w-4" /> {txStudentId ? `${txStudentName} — ${t("全部记录")}` : t("全部交易记录")}
-              </CardTitle>
-              <span className="flex items-center gap-3 text-[11px] text-gray-400">
+          <div className="p-4 pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-sm text-gray-900">
+                {txStudentId ? `${txStudentName} · ${t("全部记录")}` : t("全部交易记录")}
+              </span>
+              <span className="flex shrink-0 items-center gap-3 text-xs tabular-nums text-gray-400">
                 {txStudentId && (
-                  <button onClick={backToAllTx} className="text-amber-600 hover:text-amber-700 font-medium flex items-center gap-0.5">
-                    <ChevronLeft className="h-3 w-3" /> {t("返回全部")}
+                  <button onClick={backToAllTx} className="text-gray-500 hover:text-gray-900">
+                    {t("返回全部")}
                   </button>
                 )}
-                <span>{t("今日")} <span className={`font-bold ${todayTotal > 0 ? "text-green-600" : todayTotal < 0 ? "text-red-500" : ""}`}>{todayTotal > 0 ? "+" : ""}{todayTotal}</span></span>
+                <span>{t("今日")} {todayTotal > 0 ? "+" : ""}{todayTotal}</span>
                 <span>{txTotal} {t("条")}</span>
               </span>
             </div>
             {!txStudentId && (
-            <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-0.5 mt-2 w-fit">
-              <button
-                onClick={() => { setTxCenter("all"); setTxPage(1) }}
-                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-                  txCenter === "all" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
-                }`}
-              >{t("全部")}</button>
-              <button
-                onClick={() => { setTxCenter("PU1"); setTxPage(1) }}
-                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-                  txCenter === "PU1" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
-                }`}
-              >{t("中学 PU1")}</button>
-              <button
-                onClick={() => { setTxCenter("BATU14"); setTxPage(1) }}
-                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-                  txCenter === "BATU14" ? "bg-white shadow text-gray-900" : "text-gray-500 hover:text-gray-700"
-                }`}
-              >{t("小学 BATU14")}</button>
-            </div>
+              <div className="mt-2 flex w-fit items-center gap-0.5 rounded-lg bg-gray-100 p-0.5">
+                {([
+                  { key: "all", label: t("全部") },
+                  { key: "PU1", label: t("中学 PU1") },
+                  { key: "BATU14", label: t("小学 BATU14") },
+                ] as const).map(c => (
+                  <button
+                    key={c.key}
+                    onClick={() => { setTxCenter(c.key); setTxPage(1) }}
+                    className={`rounded-md px-3 py-1 text-xs transition-colors ${
+                      txCenter === c.key ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
+                    }`}
+                  >{c.label}</button>
+                ))}
+              </div>
             )}
-          </CardHeader>
+          </div>
           <CardContent className="p-0">
             {txLoading ? (
-              <div className="text-center py-10"><Loader2 className="h-5 w-5 mx-auto animate-spin text-amber-500" /></div>
+              <div className="space-y-2 p-4 pt-2">
+                {[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="h-7 rounded bg-gray-100" />)}
+              </div>
             ) : txLogs.length === 0 ? (
-              <div className="text-center py-10 text-gray-400 text-xs">{t("暂无记录")}</div>
+              <p className="py-8 text-center text-xs text-gray-400">{t("暂无记录")}</p>
             ) : (
               <>
-                <div className="max-h-[400px] overflow-y-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="bg-gray-50 border-b sticky top-0 z-10">
-                        { [t("时间"), t("学生"), t("变动"), t("原因"), t("教师")].map(h => (
-                          <th key={h} className="text-left px-3 py-2 text-[11px] font-semibold text-gray-400">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {txLogs.map(log => (
-                        <tr key={log.id}
-                          className="border-b border-gray-50 hover:bg-gray-50/50 cursor-pointer transition-colors"
-                          onClick={() => loadStudent(log.student_id, log.student_name)}
-                        >
-                          <td className="px-3 py-2 text-[11px] text-gray-400 whitespace-nowrap">{fmtTime(log.created)}</td>
-                          <td className="px-3 py-2">
-                            <div className="flex items-center gap-1.5">
-                              <GraduationCap className="h-3 w-3 text-gray-300" />
-                              <span className="text-xs font-medium text-gray-700">{log.student_name}</span>
-                            </div>
-                          </td>
-                          <td className="px-3 py-2">
-                            <span className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded ${
-                              log.amount > 0 ? "bg-green-50 text-green-600" : "bg-red-50 text-red-600"
-                            }`}>
-                              {log.amount > 0 ? "+" : ""}{log.amount}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2 text-[11px] text-gray-500 max-w-[140px] truncate">{log.reason || "—"}</td>
-                          <td className="px-3 py-2">
-                            <div className="flex items-center gap-1">
-                              <User className="h-2.5 w-2.5 text-gray-300" />
-                              <span className="text-[11px] text-gray-400">{log.teacher_name}</span>
-                            </div>
-                          </td>
+                <div className="max-h-[420px] overflow-y-auto border-t">
+                  {/* 桌面表格 */}
+                  <div className="hidden md:block">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="sticky top-0 z-10 border-b bg-gray-50">
+                          {[t("时间"), t("学生"), t("变动"), t("原因"), t("教师")].map(h => (
+                            <th key={h} className="px-3 py-1.5 text-left text-[11px] font-medium text-gray-400">{h}</th>
+                          ))}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {txLogs.map(log => (
+                          <tr key={log.id}
+                            className="cursor-pointer border-b border-gray-50 hover:bg-gray-50 last:border-0"
+                            onClick={() => loadStudent(log.student_id, log.student_name)}
+                          >
+                            <td className="whitespace-nowrap px-3 py-1.5 text-xs tabular-nums text-gray-400">{fmtTime(log.created)}</td>
+                            <td className="max-w-[220px] px-3 py-1.5 text-xs text-gray-900 truncate" title={log.student_name}>{log.student_name}</td>
+                            <td className="whitespace-nowrap px-3 py-1.5 text-xs font-medium tabular-nums text-gray-700">{log.amount > 0 ? "+" : ""}{log.amount}</td>
+                            <td className="max-w-[240px] px-3 py-1.5 text-xs text-gray-500 truncate" title={log.reason || ""}>{log.reason || "—"}</td>
+                            <td className="whitespace-nowrap px-3 py-1.5 text-xs text-gray-400">{log.teacher_name}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {/* 手机：一条一行 */}
+                  <div className="divide-y divide-gray-50 md:hidden">
+                    {txLogs.map(log => (
+                      <div key={log.id}
+                        className="flex cursor-pointer items-center gap-2 px-4 py-2"
+                        onClick={() => loadStudent(log.student_id, log.student_name)}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm text-gray-900">{log.student_name}</p>
+                          <p className="truncate text-xs tabular-nums text-gray-400">{fmtTime(log.created)} · {log.reason || "—"} · {log.teacher_name}</p>
+                        </div>
+                        <span className="shrink-0 text-sm font-medium tabular-nums text-gray-700">{log.amount > 0 ? "+" : ""}{log.amount}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
                 {txTotalPages > 1 && (
-                  <div className="flex items-center justify-center gap-2 py-2 border-t">
+                  <div className="flex items-center justify-center gap-2 border-t py-2">
                     <Button variant="ghost" size="sm" onClick={() => setTxPage(Math.max(1, txPage - 1))} disabled={txPage <= 1} className="h-7 w-7 p-0">
                       <ChevronLeft className="h-3.5 w-3.5" />
                     </Button>
-                    <span className="text-[11px] text-gray-400">{txPage} / {txTotalPages}</span>
+                    <span className="text-xs tabular-nums text-gray-400">{txPage} / {txTotalPages}</span>
                     <Button variant="ghost" size="sm" onClick={() => setTxPage(Math.min(txTotalPages, txPage + 1))} disabled={txPage >= txTotalPages} className="h-7 w-7 p-0">
                       <ChevronRight className="h-3.5 w-3.5" />
                     </Button>
@@ -582,6 +560,7 @@ export default function PointsPage() {
           </CardContent>
         </Card>
         </div>
-      </div>    </PageLayout>
+      </div>
+    </PageLayout>
   )
 }

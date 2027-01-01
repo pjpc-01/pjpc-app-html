@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useCallback } from "react"
-import { SmartphoneNfc, Loader2, CheckCircle, XCircle } from "lucide-react"
+import { SmartphoneNfc, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/contexts/language-context";
 import { isNativeApp } from "@/lib/native-app";
@@ -52,7 +52,7 @@ export default function PointsNfcScanner() {
 
         const person = tapData.person
         if (tapData.person_type === "student") {
-          setStatus({ ok: true, msg: `🎯 ${person.name}` })
+          setStatus({ ok: true, msg: person.name })
           window.dispatchEvent(new CustomEvent("pjpc:student-scanned", {
             detail: { studentId: person.id, studentName: person.name }
           }))
@@ -158,30 +158,15 @@ export default function PointsNfcScanner() {
   }, [])
 
   return (
-    <div className="text-center py-4">
-      <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-100 mb-3">
-        <SmartphoneNfc className="h-8 w-8 text-blue-500" />
-      </div>
-      <h3 className="text-base font-bold text-gray-700 mb-1">{t("手机 NFC 积分")}</h3>
-      <p className="text-sm text-gray-400 mb-4">{t("将学生 NFC 卡贴近手机背面")}</p>
-
+    <div className="flex flex-wrap items-center justify-end gap-2">
       {status && (
-        <div className={`mb-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs ${
-          status.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"
-        }`}>
-          {scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-           : status.ok ? <CheckCircle className="h-3.5 w-3.5" />
-           : <XCircle className="h-3.5 w-3.5" />}
-          {status.msg}
-        </div>
+        <span className={`text-xs ${status.ok ? "text-gray-600" : "text-red-600"}`}>{status.msg}</span>
       )}
-
-      <div>
-        <Button onClick={handleNfcTap} disabled={scanning} size="sm" className="bg-blue-600 hover:bg-blue-700">
-          <SmartphoneNfc className="h-4 w-4 mr-1" />
-          {scanning ? "扫描中..." : "刷学生卡"}
-        </Button>
-      </div>
+      <Button onClick={handleNfcTap} disabled={scanning} size="sm" className="h-8 text-xs">
+        {scanning ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+          : <SmartphoneNfc className="mr-1 h-3.5 w-3.5" />}
+        {scanning ? "扫描中..." : "刷学生卡"}
+      </Button>
     </div>
   )
 }
