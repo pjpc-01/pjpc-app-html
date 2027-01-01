@@ -1,16 +1,17 @@
 "use client"
 
-import React, { useState } from "react"
+import React from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import PageLayout from "@/components/layouts/PageLayout"
 import { usePersistedState } from "@/lib/use-persisted-filter"
 import { useHomeworkList } from "@/hooks/useHomework"
-import { GRADE_OPTIONS_ZH } from "@/lib/grades"
+import { GRADE_OPTIONS_ZH, gradeLabel } from "@/lib/grades"
 import { useCenters } from "@/hooks/useCenters"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   Select,
   SelectContent,
@@ -19,37 +20,14 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useLanguage } from "@/contexts/language-context"
-import {
-  Plus,
-  BookOpen,
-  Users,
-  Calendar,
-  Clock,
-  FileText,
-  Search,
-  Filter,
-} from "lucide-react"
+import { Plus, Search } from "lucide-react"
 
 const SUBJECTS = ["数学", "英文", "华文", "马来文", "科学", "历史", "地理", "道德", "美术", "音乐", "体育", "其他"]
-// 年级选项统一走 @/lib/grades（原来写死一份：中英混、漏中四~中六、用「预备班」而非「中学预备班」）
 const GRADES = GRADE_OPTIONS_ZH
-
-const subjectColors: Record<string, string> = {
-  "数学": "bg-blue-100 text-blue-800",
-  "英文": "bg-green-100 text-green-800",
-  "华文": "bg-red-100 text-red-800",
-  "马来文": "bg-yellow-100 text-yellow-800",
-  "科学": "bg-purple-100 text-purple-800",
-  "历史": "bg-orange-100 text-orange-800",
-  "地理": "bg-teal-100 text-teal-800",
-  "道德": "bg-indigo-100 text-indigo-800",
-  "美术": "bg-pink-100 text-pink-800",
-  "音乐": "bg-cyan-100 text-cyan-800",
-  "体育": "bg-lime-100 text-lime-800",
-}
 
 export default function HomeworkPage() {
   const { t } = useLanguage()
+  const router = useRouter()
   const { homeworkList, loading, error } = useHomeworkList()
   const { centers } = useCenters()
   const [filterSubject, setFilterSubject] = usePersistedState<string>("hw.subject", "all")
@@ -63,10 +41,17 @@ export default function HomeworkPage() {
     return true
   })
 
+  const submittedTotal = filtered.reduce((sum, hw) => sum + (hw.submissionCount ?? 0), 0)
+
   const getCenterName = (centerId?: string) => {
     if (!centerId) return ""
     const c = centers?.find((c: any) => c.id === centerId)
     return c?.name || c?.code || ""
+  }
+
+  const dueText = (dueDate?: string) => {
+    if (!dueDate) return "—"
+    return new Date(dueDate).toLocaleDateString("zh-CN")
   }
 
   return (
@@ -76,126 +61,126 @@ export default function HomeworkPage() {
       backUrl="/"
       userRole="admin"
     >
-      {/* Toolbar */}
-      <div className="flex flex-col md:flex-row gap-4 mb-6">
-        <div className="flex-1 flex gap-2 flex-wrap">
-          <div className="relative flex-1 min-w-[200px]">
+      <div className="space-y-3">
+        {/* 一行：数量 + 筛选 + 布置作业 */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-gray-900 tabular-nums">{t("共")} {filtered.length} {t("份")}</span>
+          <span className="text-xs text-gray-500 tabular-nums">{t("已提交")} {submittedTotal} {t("份")}</span>
+          <div className="relative ml-auto w-full sm:w-48">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder={t("搜索作业...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9"
+              className="pl-9 h-9"
             />
           </div>
           <Select value={filterSubject} onValueChange={setFilterSubject}>
-            <SelectTrigger className="w-[130px]">
-              <Filter className="h-4 w-4 mr-1" />
-              <SelectValue placeholder={t('exam.subject')} />
+            <SelectTrigger className="w-[120px] h-9">
+              <SelectValue placeholder={t("科目")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{t('course.all_subjects')}</SelectItem>
+              <SelectItem value="all">{t("全部科目")}</SelectItem>
               {SUBJECTS.map((s) => (
                 <SelectItem key={s} value={s}>{s}</SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={filterGrade} onValueChange={setFilterGrade}>
-            <SelectTrigger className="w-[130px]">
-              <SelectValue placeholder={t('student.grade')} />
+            <SelectTrigger className="w-[110px] h-9">
+              <SelectValue placeholder={t("年级")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{t('course.all_grades')}</SelectItem>
+              <SelectItem value="all">{t("全部年级")}</SelectItem>
               {GRADES.map((g) => (
                 <SelectItem key={g} value={g}>{g}</SelectItem>
               ))}
             </SelectContent>
           </Select>
+          <Link href="/homework/new">
+            <Button size="sm" className="h-9">
+              <Plus className="h-4 w-4 mr-1" />
+              {t("布置作业")}
+            </Button>
+          </Link>
         </div>
-        <Link href="/homework/new">
-          <Button>
-            <Plus className="h-4 w-4 mr-2" />
-            {t("布置作业")}
-          </Button>
-        </Link>
-      </div>
 
-      {/* Error */}
-      {error && (
-        <Card className="mb-6 border-red-200 bg-red-50">
-          <CardContent className="pt-6">
-            <p className="text-red-600">{error}</p>
-          </CardContent>
-        </Card>
-      )}
+        {error && <p className="text-xs text-red-600">{error}</p>}
 
-      {/* Loading */}
-      {loading && (
-        <div className="text-center py-12 text-muted-foreground">{t('teacher.loading')}</div>
-      )}
+        {loading ? (
+          <div className="space-y-2">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map(i => <div key={i} className="h-10 rounded bg-gray-100" />)}
+          </div>
+        ) : filtered.length === 0 ? (
+          <p className="rounded border py-6 text-center text-sm text-gray-500">{t("还没有作业")}</p>
+        ) : (
+          <Card>
+            <CardContent className="pt-2 pb-1">
+              {/* 桌面表格 */}
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("作业")}</TableHead>
+                      <TableHead>{t("科目")}</TableHead>
+                      <TableHead>{t("年级")}</TableHead>
+                      <TableHead>{t("截止")}</TableHead>
+                      <TableHead>{t("提交")}</TableHead>
+                      <TableHead>{t("老师")}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((hw) => (
+                      <TableRow
+                        key={hw.id}
+                        className="cursor-pointer hover:bg-gray-50"
+                        onClick={() => router.push(`/homework/${hw.id}`)}
+                      >
+                        <TableCell className="py-2">
+                          <div className="flex items-baseline gap-2">
+                            <span className="text-sm text-gray-900 max-w-[420px] truncate" title={hw.title}>{hw.title}</span>
+                            {hw.description && (
+                              <span className="hidden lg:inline text-xs text-gray-400 max-w-[320px] truncate" title={hw.description}>{hw.description}</span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-2 whitespace-nowrap text-sm text-gray-700">{t(hw.subject)}</TableCell>
+                        <TableCell className="py-2 whitespace-nowrap text-sm text-gray-700">{gradeLabel(hw.grade)}</TableCell>
+                        <TableCell className="py-2 whitespace-nowrap text-sm text-gray-700 tabular-nums">{dueText(hw.dueDate)}</TableCell>
+                        <TableCell className="py-2 whitespace-nowrap text-sm text-gray-700 tabular-nums">{hw.submissionCount ?? 0} {t("份")}</TableCell>
+                        <TableCell className="py-2 whitespace-nowrap text-sm text-gray-500">
+                          {[hw.expand?.teacherId?.name, getCenterName(hw.centerId)].filter(Boolean).join(" · ") || "—"}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
 
-      {/* Empty state */}
-      {!loading && !error && filtered.length === 0 && (
-        <Card>
-          <CardContent className="flex flex-col items-center py-12">
-            <BookOpen className="h-12 w-12 text-muted-foreground mb-4" />
-            <p className="text-lg font-medium mb-2">{t("还没有作业")}</p>
-            <p className="text-muted-foreground mb-4">{t("点击上方按钮布置第一份作业")}</p>
-            <Link href="/homework/new">
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                {t("布置作业")}
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Homework List */}
-      {!loading && filtered.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((hw) => (
-            <Link key={hw.id} href={`/homework/${hw.id}`}>
-              <Card className="h-full hover:shadow-md transition-shadow cursor-pointer">
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between">
-                    <CardTitle className="text-base line-clamp-2">{hw.title}</CardTitle>
-                  </div>
-                  <Badge className={subjectColors[hw.subject] || "bg-gray-100"} variant="secondary">
-                    {t(hw.subject)}
-                  </Badge>
-                </CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Users className="h-4 w-4" />
-                    <span>{t(hw.grade)}</span>
-                    {getCenterName(hw.centerId) && (
-                      <>
-                        <span>·</span>
-                        <span>{getCenterName(hw.centerId)}</span>
-                      </>
+              {/* 手机：一条一行 */}
+              <div className="divide-y divide-gray-100 md:hidden">
+                {filtered.map((hw) => (
+                  <div
+                    key={hw.id}
+                    className="cursor-pointer py-2.5"
+                    onClick={() => router.push(`/homework/${hw.id}`)}
+                  >
+                    <p className="text-sm text-gray-900 truncate">{hw.title}</p>
+                    <p className="mt-0.5 text-xs text-gray-500 tabular-nums truncate">
+                      {t(hw.subject)} · {gradeLabel(hw.grade)} · {dueText(hw.dueDate)} · {hw.submissionCount ?? 0} {t("份")}
+                    </p>
+                    {(hw.expand?.teacherId?.name || getCenterName(hw.centerId)) && (
+                      <p className="mt-0.5 text-xs text-gray-400 truncate">
+                        {[hw.expand?.teacherId?.name, getCenterName(hw.centerId)].filter(Boolean).join(" · ")}
+                      </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Calendar className="h-4 w-4" />
-                    <span>{t("截止:")} {new Date(hw.dueDate).toLocaleDateString("zh-CN")}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <FileText className="h-4 w-4" />
-                    <span>{t("提交:")} {hw.submissionCount ?? 0} {t("份")}</span>
-                  </div>
-                  {hw.expand?.teacherId && (
-                    <div className="flex items-center gap-2 text-muted-foreground">
-                      <Clock className="h-4 w-4" />
-                      <span>{hw.expand.teacherId.name}</span>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      )}
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
     </PageLayout>
   )
 }
